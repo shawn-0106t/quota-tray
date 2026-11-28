@@ -236,7 +236,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 - **单实例**：命名互斥锁 `QuotaTray.SingleInstance`（新名字，迁移期可与两个旧版并存）。
 - **DPI**：窗口尺寸用 `LogicalSize`、位置用 `PhysicalPosition`（tao 在 `WM_DPICHANGED` 上会二次缩放物理尺寸）。
 - **Win11 圆角**：每个窗口 `DWMWA_WINDOW_CORNER_PREFERENCE = DONOTROUND`，圆角由 CSS 自绘。
-- **便携模式**：exe 旁存在 `portable.dat` 时配置写 exe 目录，否则 `%APPDATA%\QuotaTray`。
+- **便携模式**：exe 旁存在 `portable.dat` 时 `config_dir()` 与 `shared_dir()` 都等于 exe 目录，`settings.json`、`deepseek-credentials.json`、`deepseek-endpoints.json`、`deepseek-models.json`、`kimi-usage.json`、`deepseek-cache.json`、`webview.log` 全部留在该目录，否则 `%APPDATA%\QuotaTray`（共享文件在其 `shared\` 下）。便携只搬**文件**：凭证的值按 Windows 账号 DPAPI 封装，换账号/换机器解不开，设置窗显示 `Unreadable — re-enter`，重新登录是预期修法；Kimi 凭证始终来自 `~/.kimi-code`（`KIMI_CODE_HOME` 可覆盖），不随目录搬迁。**WebView2 的 user-data 目录不在便携范围内**（仍是 `%LOCALAPPDATA%\com.shawnqi.quotatray`）：程序不从它读任何状态（主题、间隔、tab、凭证、缓存都在上面那些文件里），它只有浏览器自己的存储，而把它指向可移动/只读卷只会换来空白窗口，所以不做，也不对外宣称「宿主机零残留」。开机自启是 HKCU 值 + 写入时的 exe 路径，不属于便携状态，目录搬走后需重新开关。
 - **开机自启**：HKCU Run，仅用户域，永不请求管理员权限。
 - **面板交互**：托盘左键开合；失焦自动隐藏（settings/skills 打开时抑制）；隐藏后 300ms 内的托盘点击忽略（同一次点击造成的失焦）。**关掉设置窗要补一次收起判定**：抑制期间那次 blur 已经被丢掉，关窗也不会再产生新的 blur，所以 `close_settings` 之后 150ms 检查「面板可见且未获焦点」则收起（150ms 是留给 Windows 把焦点交还面板的时间）。
 - **WebView2 recovery**：沿用 kimi 的策略——`ProcessFailed` 时就地重建窗口，不重启进程，`ExitRequested` 时 `prevent_exit`；重建单飞 + 1/2/5s 退避 + 30s 内 3 次封顶；诊断写 `webview.log`，永不写 token。

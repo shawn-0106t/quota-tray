@@ -54,10 +54,25 @@ bottom-right corner.
 Download `QuotaTray.exe` from [Releases](../../releases), put it anywhere and
 run it. It is a single portable exe — no installer, no service, no admin rights.
 
-- **Portable mode**: create an empty `portable.dat` next to the exe and every
-  setting, credential and cache stays in that folder instead of `%APPDATA%\QuotaTray`.
+- **Portable mode**: create an empty `portable.dat` next to the exe and the app's
+  own files stay in that folder instead of `%APPDATA%\QuotaTray`: `settings.json`,
+  `deepseek-credentials.json`, `deepseek-endpoints.json`, `deepseek-models.json`,
+  `kimi-usage.json`, `deepseek-cache.json` and `webview.log`.
+  - **Only the files travel.** The values inside `deepseek-credentials.json` are
+    sealed with Windows DPAPI under the current account, so carrying the folder to
+    another machine or Windows account leaves them unreadable by design: the
+    settings window shows `Unreadable — re-enter`, and signing in again (or pasting
+    a token) restores them. Kimi's token is not in the folder at all — it stays in
+    `~/.kimi-code/`, so the target machine needs the Kimi Code CLI signed in.
+  - **The browser profile does not.** The WebView2 profile stays in
+    `%LOCALAPPDATA%\com.shawnqi.quotatray`. Nothing the app reads back lives there —
+    theme, interval, tab, credentials and caches are all in the files above — it is
+    the browser's own store (its cache, plus whatever the console page kept), so
+    portable mode is not a "leave no trace on the host" claim.
 - **Start with Windows**: *Settings → Launch at Windows startup* writes a value
-  under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` — user scope only.
+  under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` — user scope only. The
+  value holds the exe path it was written from, so after moving the folder switch
+  it off and on again.
 - The exe is unsigned, so SmartScreen may warn on first launch
   (*More info → Run anyway*).
 
@@ -202,10 +217,21 @@ Topped up 金额）；每个模型一行，含本月消费、token 份额条、�
 从 [Releases](../../releases) 下载 `QuotaTray.exe`，放到任意目录直接运行。
 单文件绿色版：没有安装器、没有服务、不需要管理员权限。
 
-- **便携模式**：在 exe 同级放一个空的 `portable.dat`，设置、凭证与缓存就都留在
-  该目录，不写 `%APPDATA%\QuotaTray`。
+- **便携模式**：在 exe 同级放一个空的 `portable.dat`，本程序自己的文件就都留在该目录，
+  不写 `%APPDATA%\QuotaTray`：`settings.json`、`deepseek-credentials.json`、
+  `deepseek-endpoints.json`、`deepseek-models.json`、`kimi-usage.json`、
+  `deepseek-cache.json` 和 `webview.log`。
+  - **只有文件跟着走。** `deepseek-credentials.json` 里的值按当前 Windows 账号用 DPAPI
+    封装，换台机器或换账号拷过去解不开——这是有意的。设置窗会显示
+    `Unreadable — re-enter`，重新登录（或粘贴 token）即可恢复。Kimi 的 token 根本不在
+    这个目录，它在 `~/.kimi-code/`，所以目标机器仍需已登录 Kimi Code CLI。
+  - **浏览器 profile 不跟着走。** WebView2 的 profile 仍在
+    `%LOCALAPPDATA%\com.shawnqi.quotatray`。程序读回来的东西都不在那里——主题、刷新间隔、
+    选中的 tab、凭证、缓存都在上面那些文件里——它是浏览器自己的存储（缓存，以及控制台页面
+    留在里面的东西），所以便携模式不是「在宿主机上零残留」的承诺。
 - **开机自启**：*Settings → Launch at Windows startup* 只写
-  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，仅当前用户。
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，仅当前用户。值里是写入时的 exe
+  路径，目录搬走后请关掉再打开一次。
 - exe 未签名，首次运行 SmartScreen 可能提示（*More info → Run anyway*）。
 
 ### 数据来源
