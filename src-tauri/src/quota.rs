@@ -216,12 +216,21 @@ fn quota_from_root(root: &Value) -> QuotaResult {
 /// behaviour.
 fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
     let limits = root.get("limits")?.as_array()?;
-    let five_hour = limits.iter().find(|entry| is_five_hour_window(entry));
-    let entry = five_hour.or_else(|| limits.first())?;
-    entry
-        .get("detail")
-        .filter(|d| d.is_object())
-        .map(parse_segment)
+    let detail = |entry: &Value| {
+        entry
+            .get("detail")
+            .filter(|d| d.is_object())
+            .map(parse_segment)
+    };
+    // A descriptor hit without a usable `detail` falls back to the first entry,
+    // the same rule as a payload with no descriptor at all: returning None here
+    // would mark the fetch successful with an empty card, and last-good values
+    // would silently stand in for a fresh timestamp.
+    limits
+        .iter()
+        .find(|entry| is_five_hour_window(entry))
+        .and_then(detail)
+        .or_else(|| limits.first().and_then(detail))
 }
 
 /// `duration` 300 in minutes (the proto also allows seconds, so accept 18000).
@@ -233,9 +242,7 @@ fn is_five_hour_window(entry: &Value) -> bool {
     let unit = window.get("timeUnit").and_then(|u| u.as_str());
     matches!(
         (duration, unit),
-        (Some(300), None | Some("UNIT_MINUTE"))
-            | (Some(300), Some(_))
-            | (Some(18_000), Some("UNIT_SECOND"))
+        (Some(300), None | Some("UNIT_MINUTE")) | (Some(18_000), Some("UNIT_SECOND"))
     )
 }
 
@@ -281,10 +288,12 @@ fn parse_week(root: &Value) -> Option<QuotaSegment> {
 /// snake_case at the top level); `boosterWallet` is the shape every document
 /// used before 2026-11-19 and is kept so an older payload still parses.
 fn parse_extra_from_root(root: &Value) -> ExtraInfo {
-    let wallet = root
-        .get("booster_wallet")
-        .or_else(|| root.get("boosterWallet"));
-    parse_extra(wallet)
+    let live = root.get("booster_wallet");
+    let wallet = live.or_else(|| root.get("boosterWallet"));
+    // Only the live snake_case key is fail-closed: `boosterWallet` (the shape the
+    // documents describe) carries no `status` by design, so "no gate field" is
+    // normal there.
+    parse_extra(wallet, live.is_some())
 }
 
 /// JSON number-or-string -> f64, `None` when the value is absent or unusable.
@@ -357,7 +366,10 @@ fn parse_segment(v: &Value) -> QuotaSegment {
     let used = v
         .get("used")
         .and_then(number)
-        .unwrap_or_else(|| (limit - v.get("remaining").and_then(number).unwrap_or(0.0)).max(0.0));
+        .unwrap_or_else(|| (limit - v.get("remaining").and_then(number).unwrap_or(0.0)).max(0.0))
+        // A negative `used` is not this panel's data; without this the percent
+        // goes out negative and the pane prints "-3%".
+        .max(0.0);
     if limit <= 0.0 {
         limit = 1.0; // guard against division by zero
     }
@@ -381,7 +393,7 @@ fn parse_cents(money: Option<&Value>) -> Option<i64> {
         .and_then(get_i64)
 }
 
-fn parse_extra(wallet: Option<&Value>) -> ExtraInfo {
+fn parse_extra(wallet: Option<&Value>, live_shape: bool) -> ExtraInfo {
     let mut info = ExtraInfo {
         state: ExtraState::NotActivated,
         balance_cents: None,
@@ -393,20 +405,33 @@ fn parse_extra(wallet: Option<&Value>) -> ExtraInfo {
         return info; // not an object -> NotActivated
     };
 
-    // Not-activated defence, two shapes. The documented one is `isEnabled:
-    // false`, where amountLeft is an estimate (monthly limit minus used) and NOT
-    // the real balance. The live wallet (2026-11-19) has no `isEnabled` at all
-    // and carries `status` instead, so anything but STATUS_ACTIVE must be read
-    // as not activated too — otherwise a paused booster's estimate would be
-    // printed as money.
-    if let Some(enabled) = w.get("isEnabled").and_then(|v| v.as_bool()) {
-        if !enabled {
-            return info;
+    // Not-activated defence, read by value. The documented shape is
+    // `isEnabled: false`, where amountLeft is an estimate (monthly limit minus
+    // used) and NOT the real balance. The live wallet (2026-11-19) has no
+    // `isEnabled` and carries `status` instead, so anything but STATUS_ACTIVE is
+    // not activated either. Both are fail-closed: a key that exists with a null,
+    // string or unparseable value is not proof of activation, and the live
+    // snake_case key with neither gate (a third rename) is an estimate too. The
+    // camelCase shape carries no status by design, so "no gate at all" stays
+    // activated there.
+    match w.get("isEnabled") {
+        Some(enabled) => {
+            if enabled.as_bool() != Some(true) {
+                return info;
+            }
         }
-    } else if let Some(status) = w.get("status").and_then(|v| v.as_str()) {
-        if !status.eq_ignore_ascii_case("STATUS_ACTIVE") {
-            return info;
-        }
+        None => match w.get("status") {
+            Some(status) => {
+                if !status
+                    .as_str()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("STATUS_ACTIVE"))
+                {
+                    return info;
+                }
+            }
+            None if live_shape => return info,
+            None => {}
+        },
     }
 
     if let Some(raw) = w
@@ -491,6 +516,19 @@ mod tests {
     fn extra_without_a_wallet_is_not_activated() {
         assert!(matches!(
             parse_extra_from_root(&json!({})).state,
+            ExtraState::NotActivated
+        ));
+    }
+
+    /// A third rename of the live wallet must not turn its estimate into money:
+    /// the snake_case key is fail-closed when neither gate field is present.
+    #[test]
+    fn a_gateless_live_wallet_is_not_activated() {
+        let gateless = json!({
+            "booster_wallet": { "balance": { "amountLeft": "100000000" } }
+        });
+        assert!(matches!(
+            parse_extra_from_root(&gateless).state,
             ExtraState::NotActivated
         ));
     }

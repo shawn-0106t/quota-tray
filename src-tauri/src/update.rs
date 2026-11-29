@@ -92,6 +92,12 @@ pub(crate) fn parse_semver(v: &str) -> Option<(u64, u64, u64)> {
     let a = parts.next()?.parse().ok()?;
     let b = parts.next()?.parse().ok()?;
     let c = parts.next()?.parse().ok()?;
+    // Extra segments mean this is not a plain release version: reading them as
+    // a prefix made `1.0.5.1` compare as `1.0.5` while the label showed the full
+    // string (two different values deciding and displaying the answer).
+    if parts.next().is_some() {
+        return None;
+    }
     Some((a, b, c))
 }
 
@@ -136,10 +142,21 @@ async fn fetch_latest_from_changelog() -> Option<String> {
 /// The page's first `## x.y.z` heading is the newest release (the live page
 /// starts `## 2.8.1 (2026-11-26)`). A bracketed heading (`## [2.9.0]`) would not
 /// match — that is the shape change this parser cannot follow, which is why it
-/// has a test pinning the current one.
+/// has a test pinning the current one. The `(?:\s|$)` tail keeps a pre-release
+/// (`## 2.9.0-rc1`) or a fourth segment out: truncating it to `2.9.0` would
+/// market a beta as a stable release.
 fn latest_from_changelog_text(text: &str) -> Option<String> {
-    let re = Regex::new(r"(?m)^## (\d+\.\d+\.\d+)").ok()?;
+    let re = Regex::new(r"(?m)^## (\d+\.\d+\.\d+)(?:\s|$)").ok()?;
     re.captures(text).map(|c| c[1].to_string())
+}
+
+/// Extract the release version from a tag. Two documented shapes: this app's
+/// own bare `vX.Y.Z`, and the scoped `@moonshot-ai/kimi-code@0.31.1` the CLI
+/// publishes (docs/SPEC.md §17). The version must END the tag — `v2.9.0-rc1`
+/// and `2.9.0.1` are not stable releases and must not be sold as one.
+fn version_from_tag(tag: &str) -> Option<String> {
+    let re = Regex::new(r"(?:^|[^\d.])(\d+\.\d+\.\d+)$").ok()?;
+    re.captures(tag.trim()).map(|c| c[1].to_string())
 }
 
 /// GitHub Releases API fallback (User-Agent header is mandatory).
@@ -156,8 +173,7 @@ async fn fetch_latest_from_github() -> Option<String> {
     }
     let v: serde_json::Value = resp.json().await.ok()?;
     let tag = v.get("tag_name")?.as_str()?;
-    let re = Regex::new(r"\d+\.\d+\.\d+").ok()?;
-    re.find(tag).map(|m| m.as_str().to_string())
+    version_from_tag(tag)
 }
 
 #[cfg(test)]
@@ -188,5 +204,21 @@ mod tests {
         // A bracketed heading is the shape that would silently degrade to the
         // GitHub fallback on every launch.
         assert_eq!(latest_from_changelog_text("## [2.9.0]"), None);
+        // A pre-release heading must not be truncated into a stable 2.9.0.
+        assert_eq!(
+            latest_from_changelog_text("## 2.9.0-rc1 (2026-11-30)"),
+            None
+        );
+    }
+
+    #[test]
+    fn github_tags_accept_bare_and_scoped_forms_but_not_pre_releases() {
+        assert_eq!(version_from_tag("v2.9.0").as_deref(), Some("2.9.0"));
+        assert_eq!(
+            version_from_tag("@moonshot-ai/kimi-code@0.31.1").as_deref(),
+            Some("0.31.1")
+        );
+        assert_eq!(version_from_tag("2.9.0-rc1"), None);
+        assert_eq!(version_from_tag("2.9.0.1"), None);
     }
 }

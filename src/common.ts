@@ -133,6 +133,8 @@ export interface DeepseekCredentialStatus {
   userToken: boolean;
   /** env | file | imported | undecryptable | none */
   source: string;
+  /** A value came from the environment even when `source` is `file`. */
+  env: boolean;
   /** Stored but DPAPI refused it: re-entry is the fix, per field. */
   apiKeyUnreadable: boolean;
   userTokenUnreadable: boolean;
@@ -186,7 +188,9 @@ export async function initTheme(): Promise<AppStateDto> {
   // with this stale value would park the window on the wrong theme until the OS
   // flipped again.
   if (!live) applyTheme(state.theme);
-  await subscription;
+  // A failed subscription only costs the live theme updates; it must not throw
+  // away the snapshot the caller needs for its tab and first render.
+  await subscription.catch(() => undefined);
   return state;
 }
 

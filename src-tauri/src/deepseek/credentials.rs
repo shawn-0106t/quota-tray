@@ -70,6 +70,11 @@ pub struct Credentials {
     pub api_key: Option<String>,
     pub user_token: Option<String>,
     pub source: Source,
+    /// At least one value came from the environment, even when the other half
+    /// completed the pair from the file (which keeps `source: file`). The sheet
+    /// needs it to keep saying "Clear does not remove them" for a half-configured
+    /// env, or a Clear looks like it did nothing (PLAN §5.2).
+    pub env: bool,
     /// The field exists in the file but DPAPI refused it — a copied portable
     /// folder or another Windows account. Re-entry is the fix, so the sheet has
     /// to say so for *that field*: reporting one enum for the whole file read as
@@ -90,6 +95,7 @@ pub fn load() -> Credentials {
             api_key: env_key,
             user_token: env_token,
             source: Source::Env,
+            env: true,
             api_key_unreadable: false,
             user_token_unreadable: false,
         };
@@ -121,6 +127,7 @@ pub fn load() -> Credentials {
             api_key_unreadable: key_unreadable && !key_from_env,
             user_token_unreadable: token_unreadable && !token_from_env,
             source: Source::File,
+            env: key_from_env || token_from_env,
         };
     }
 
@@ -135,24 +142,34 @@ pub fn load() -> Credentials {
                 old_token.as_deref(),
                 Some(OLD_FILE_LABEL),
             );
+            let env_used = env_key.is_some() || env_token.is_some();
             return Credentials {
                 api_key: env_key.or(old_key),
                 user_token: env_token.or(old_token),
                 source: Source::Imported,
+                env: env_used,
                 api_key_unreadable: false,
                 user_token_unreadable: false,
             };
         }
     }
 
+    // Half-configured env: the values come from the environment but no file was
+    // read to complete them. Reporting `None` here made the sheet drop the "Clear
+    // does not remove them" line and made `--test-deepseek --verbose` claim
+    // `source: none` while using the env key.
+    let env_used = env_key.is_some() || env_token.is_some();
     Credentials {
         api_key: env_key,
         user_token: env_token,
         source: if undecryptable {
             Source::Undecryptable
+        } else if env_used {
+            Source::Env
         } else {
             Source::None
         },
+        env: env_used,
         api_key_unreadable: key_unreadable,
         user_token_unreadable: token_unreadable,
     }
@@ -164,6 +181,8 @@ pub struct Status {
     pub api_key: bool,
     pub user_token: bool,
     pub source: Source,
+    /// Whether any value came from the environment (see `Credentials::env`).
+    pub env: bool,
     pub api_key_unreadable: bool,
     pub user_token_unreadable: bool,
 }
@@ -174,6 +193,7 @@ pub fn status() -> Status {
         api_key: creds.api_key.is_some(),
         user_token: creds.user_token.is_some(),
         source: creds.source,
+        env: creds.env,
         api_key_unreadable: creds.api_key_unreadable,
         user_token_unreadable: creds.user_token_unreadable,
     }
@@ -181,7 +201,7 @@ pub fn status() -> Status {
 
 /// Drop both stored values. The file stays behind, empty, so the one-time
 /// legacy import cannot resurrect them on the next poll (see `load`).
-pub fn clear() {
+pub fn clear() -> bool {
     let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let imported_from = read_raw()
         .and_then(|f| f.imported_from)
@@ -203,6 +223,9 @@ pub fn clear() {
     if old != shared_file() && (old.exists() || !wrote) {
         let _ = write_to(&old, &file);
     }
+    // The shared file is what `load()` reads first: a failed write there means
+    // the credentials are still there, and the caller must not report "cleared".
+    wrote
 }
 
 /// Write both values, DPAPI-sealed, preserving fields the caller left alone

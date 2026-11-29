@@ -26,7 +26,7 @@ use selfupdate::AppUpdateStatus;
 use serde::{Deserialize, Serialize};
 use settings::SettingsData;
 use state::AppState;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use update::UpdateStatus;
@@ -172,6 +172,9 @@ pub struct DeepseekCredentialDto {
     pub user_token: bool,
     /// env | file | imported | undecryptable | none
     pub source: String,
+    /// A value came from the environment even if `source` says `file` (a half
+    /// env completed by the file). Drives the "Clear does not remove them" line.
+    pub env: bool,
     /// The field is stored but DPAPI refused it: the sheet says "re-enter" for
     /// that field instead of "Not configured".
     pub api_key_unreadable: bool,
@@ -291,6 +294,7 @@ fn credential_status(app: AppHandle) -> CredentialStatusDto {
             api_key: ds.api_key,
             user_token: ds.user_token,
             source: ds.source.as_str().to_string(),
+            env: ds.env,
             api_key_unreadable: ds.api_key_unreadable,
             user_token_unreadable: ds.user_token_unreadable,
         },
@@ -352,7 +356,7 @@ async fn save_credential(app: AppHandle, field: String, value: String) -> Result
 /// Remove both stored DeepSeek credentials. The file stays (empty) so the
 /// one-time legacy import cannot bring them back (PLAN §5.2).
 #[tauri::command]
-fn clear_credentials(app: AppHandle) {
+fn clear_credentials(app: AppHandle) -> Result<(), String> {
     // Bump the generations BEFORE the file is wiped: a verification that
     // finishes between the wipe and the bump would pass its epoch/clear check
     // and write the token straight back.
@@ -367,18 +371,29 @@ fn clear_credentials(app: AppHandle) {
         // boundary (see `save_credential`).
         st.login.note_clear();
     }
-    deepseek::credentials::clear();
+    let landed = deepseek::credentials::clear();
     // A sign-in window that is still open holds the console's own session: its
     // hook would capture the token again on the next request and the Clear
     // would look like it did nothing. Close it after the wipe.
     let handle = app.clone();
     tauri::async_runtime::spawn(async move { login::close(&handle) });
-    recovery::log("credentials: cleared (apiKey=false userToken=false)");
+    if landed {
+        recovery::log("credentials: cleared (apiKey=false userToken=false)");
+    } else {
+        // The file could not be written (read-only volume, a lock): the stored
+        // values are still there, and the sheet must not claim otherwise.
+        recovery::log("credentials: clear could not be written");
+    }
     let _ = app.emit("deepseek-credentials-changed", ());
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         polling::safe_refresh_deepseek(&handle).await;
     });
+    if landed {
+        Ok(())
+    } else {
+        Err("save-failed".to_string())
+    }
 }
 
 /// DeepSeek sign-in window (PLAN §4): a temporary window, never reused after
@@ -496,9 +511,13 @@ async fn get_skills(app: AppHandle, refresh: bool) -> Result<Vec<skills::SkillIn
             return Ok(cached);
         }
     }
-    let list = tauri::async_runtime::spawn_blocking(skills::scan)
-        .await
-        .unwrap_or_default();
+    let list = match tauri::async_runtime::spawn_blocking(skills::scan).await {
+        Ok(list) => list,
+        // The blocking task panicked or was cancelled. Reporting a failure is the
+        // only honest answer: an empty list would be cached as "no skills" and
+        // the pane could not tell the difference.
+        Err(_) => return Err(()),
+    };
     *st.skills_cache.write().unwrap() = Some(list.clone());
     Ok(list)
 }
@@ -509,7 +528,7 @@ fn save_settings(app: AppHandle, settings: SaveSettingsArgs) {
     {
         let st = app.state::<AppState>();
         let mut cur = st.settings.write().unwrap();
-        cur.theme = settings.theme;
+        cur.theme = settings::normalize_theme(&settings.theme).to_string();
         // Clamp at the IPC boundary: polling multiplies this by 60 seconds
         cur.refresh_minutes = settings::normalize_interval(settings.refresh_minutes);
         cur.auto_start = settings.auto_start;
@@ -629,18 +648,21 @@ pub async fn check_and_emit(app: &AppHandle) {
 }
 
 /// Shared by the `check_app_update` command and the silent startup tick (PLAN
-/// §5.4). Single flight, the same rule as the quota fetches (§5.3): a second
-/// caller gets the cached value instead of stacking an identical request.
+/// §5.4). Background callers get the cache; a forced call waits for an in-flight
+/// check and reuses an answer that landed while it waited, so one click costs at
+/// most one request.
 async fn run_app_update_check(app: &AppHandle, force: bool) -> AppUpdateStatus {
     /// Six hours: long enough that the sheet never spends the anonymous
     /// 60-per-hour budget, short enough that a long-resident tray icon cannot
     /// sit on a verdict from a week ago.
     const FRESH_FOR: Duration = Duration::from_secs(6 * 60 * 60);
-    /// The floor even a forced check obeys — it exists so `force` cannot be used
-    /// as a request amplifier by a looping page. The button is the only intended
-    /// caller and a human cannot out-click this.
+    /// The floor a *background* check obeys — it exists so a page that asks on
+    /// every render cannot be used as a request amplifier. A forced check (the
+    /// button) is allowed past it: "click Check for updates to retry" must
+    /// actually retry.
     const MIN_GAP: Duration = Duration::from_secs(30);
 
+    let started = Instant::now();
     let st = app.state::<AppState>();
     if !force {
         let fresh = st
@@ -657,11 +679,35 @@ async fn run_app_update_check(app: &AppHandle, force: bool) -> AppUpdateStatus {
         .lock()
         .unwrap()
         .is_some_and(|at| at.elapsed() < MIN_GAP);
-    if tried_recently {
+    // The floor is for background callers only. A failed check tells the user to
+    // "click Check for updates to retry"; a forced click that silently returned
+    // the same failure for 30 s made that instruction a lie.
+    if !force && tried_recently {
         return st.app_update.read().unwrap().clone();
     }
-    let Ok(_gate) = st.app_update_gate.try_lock() else {
-        return st.app_update.read().unwrap().clone();
+    // A forced check must really ask: wait for an in-flight check instead of
+    // answering with whatever the state holds (possibly `checked: false`), while
+    // a background caller keeps the cache rather than stacking a request.
+    let _gate = if force {
+        let gate = st.app_update_gate.lock().await;
+        // A check that finished while this one waited has just answered the
+        // question: reuse it instead of spending a second request on the same
+        // release. Only a failure (which clears the stamp) falls through to a
+        // real retry — that is what the retry text promises.
+        let answered = st
+            .app_update_at
+            .lock()
+            .unwrap()
+            .is_some_and(|at| at >= started);
+        if answered {
+            return st.app_update.read().unwrap().clone();
+        }
+        gate
+    } else {
+        match st.app_update_gate.try_lock() {
+            Ok(gate) => gate,
+            Err(_) => return st.app_update.read().unwrap().clone(),
+        }
     };
     let status = selfupdate::check().await;
     *st.app_update_tried.lock().unwrap() = Some(Instant::now());
@@ -674,10 +720,24 @@ async fn run_app_update_check(app: &AppHandle, force: bool) -> AppUpdateStatus {
         Some(Instant::now())
     };
     *st.app_update.write().unwrap() = status.clone();
+    // An open sheet has no other way to learn the answer of a check it did not
+    // start (the startup tick, or the request it was waiting on): without this
+    // event it sits on the placeholder until the window is reopened.
+    let _ = app.emit("app-update-status", &status);
     status
 }
 
 // ---- App wiring ----
+
+/// Set by a `--test-*` run before it builds its headless windows. Distinct from
+/// the app-data override on purpose: that variable also isolates a *normal*
+/// instance (a second copy, a sandbox), which must keep the one-window-at-a-time
+/// behaviour and the sheet restore.
+static HEADLESS_TEST: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn is_headless_test() -> bool {
+    HEADLESS_TEST.load(Ordering::SeqCst)
+}
 
 /// Diagnostic/test override: redirect all app directories (including the
 /// WebView2 user-data folder and `webview.log`) under one root. Used to run a
@@ -748,7 +808,7 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
                 // the close event on the main thread, and showing a window
                 // from there is a nested main-thread dispatch — the kind that
                 // turns "close" into "nothing happens".
-                if crate::app_data_dir_override().is_none() {
+                if !crate::is_headless_test() {
                     let handle = window.app_handle().clone();
                     tauri::async_runtime::spawn(async move {
                         tokio::time::sleep(Duration::from_millis(120)).await;
@@ -869,7 +929,40 @@ pub fn run() {
             // failure during startup is still queued for the coordinator.
             recovery::install_all(&handle);
             recovery::start(&handle);
-            tray::build(app.handle())?;
+            // A tray icon is this app's only entry point, but a shell that is
+            // still starting (an Explorer restart, a session that has not
+            // finished logging in) must not abort the process: swallow the
+            // error per the baseline and keep trying until the icon lands.
+            if let Err(error) = tray::build(app.handle()) {
+                recovery::log(&format!("tray: build failed: {error}"));
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let mut retry_logged = false;
+                    // Bounded: a permanently failing tray must not leave an
+                    // invisible process alive, holding the single-instance
+                    // mutex, with no window and no way to quit. After a minute
+                    // the process exits so the next launch starts clean.
+                    for _ in 0..12 {
+                        tokio::time::sleep(Duration::from_secs(5)).await;
+                        match tray::build(&handle) {
+                            Ok(()) => {
+                                recovery::log("tray: built after retry");
+                                return;
+                            }
+                            Err(error) => {
+                                if !retry_logged {
+                                    recovery::log(&format!("tray: retry failed: {error}"));
+                                    retry_logged = true;
+                                }
+                            }
+                        }
+                    }
+                    recovery::log(
+                        "tray: giving up after 60s; exiting to release the single-instance mutex",
+                    );
+                    handle.exit(1);
+                });
+            }
             let h = app.handle().clone();
             tauri::async_runtime::spawn(async move { polling::run(h).await });
             let h = app.handle().clone();
@@ -882,8 +975,8 @@ pub fn run() {
             // competes with the 2 s first quota fetch on a cold start. `force`
             // is false on purpose — a sheet opened during these five seconds has
             // already stamped the cache, and this tick must reuse that answer
-            // instead of spending a second request on the same release. It only
-            // warms the cache, so there is no event and no listener to miss.
+            // instead of spending a second request on the same release. The
+            // result is still emitted: a sheet that is already open renders it.
             let h = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(Duration::from_secs(5)).await;
@@ -1025,6 +1118,10 @@ pub fn run_usage_test() {
 /// on-demand DeepSeek sign-in window and its channel probe.
 fn run_headless_windows(with_login: bool) {
     cleanup_stale_test_dirs();
+    // Mark the run before any window exists: the "one window at a time" paths
+    // must not hide/restore the sheet for a self-check, and the app-data
+    // override alone is not that signal (a sandboxed normal instance uses it too).
+    HEADLESS_TEST.store(true, Ordering::SeqCst);
     let test_root = std::env::temp_dir().join(format!("quota-tray-testui-{}", std::process::id()));
     let mut context = tauri::generate_context!();
     // Keep the diagnostic log inside the same isolated root (SPEC 22.5), and

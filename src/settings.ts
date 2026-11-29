@@ -143,7 +143,7 @@ function renderDeepseek(ds: CredentialStatus['deepseek']): void {
   // something is configured again — that is when "cleared" stops being true.
   const note = el('ds-note');
   const configured = ds.apiKey || ds.userToken;
-  if (ds.source === 'env') {
+  if (ds.source === 'env' || ds.env) {
     note.textContent =
       'Values come from DEEPSEEK_API_KEY / DEEPSEEK_USER_TOKEN — Clear does not remove them.';
     note.dataset.owner = 'env';
@@ -227,6 +227,11 @@ let appUpdateForced = 0;
 
 async function checkAppUpdate(force: boolean): Promise<void> {
   const button = el<HTMLButtonElement>('btn-check-update');
+  // A background refresh (window open, credential change) must not spend a
+  // request while a click is being served, and its answer must never replace
+  // the click's: a newer background call used to bump the generation and the
+  // forced answer was dropped as stale.
+  if (!force && appUpdateForced > 0) return;
   const call = ++appUpdateCall;
   if (force) {
     appUpdateForced += 1;
@@ -235,11 +240,13 @@ async function checkAppUpdate(force: boolean): Promise<void> {
   }
   try {
     const status = await invoke<AppUpdateStatus>('check_app_update', { force });
-    if (call === appUpdateCall) renderAppUpdate(status);
+    if (call === appUpdateCall && (force || appUpdateForced === 0)) renderAppUpdate(status);
   } catch {
     // A rejection here means IPC itself is gone, not that GitHub was slow: the
     // backend reports its own failures as `checkFailed`.
-    if (call === appUpdateCall) showAppNote(UPDATE_CHECK_FAILED);
+    if (call === appUpdateCall && (force || appUpdateForced === 0)) {
+      showAppNote(UPDATE_CHECK_FAILED);
+    }
   } finally {
     if (force) {
       appUpdateForced -= 1;
@@ -293,7 +300,7 @@ async function saveCredentials(): Promise<void> {
     .map((f) => ({ ...f, value: el<HTMLInputElement>(f.input).value.trim() }))
     .filter((f) => f.value.length > 0);
   if (values.length === 0) {
-    showCredNote('Paste an API key or a usage token first.', true);
+    showCredNote('Paste an API key or a usage token first.', false);
     return;
   }
   const button = el<HTMLButtonElement>('btn-save-cred');
@@ -327,7 +334,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   // race as panel-show in main.ts).
   // Started together, not awaited one by one: an event that lands between the
   // two round trips would be dropped (the same rule panel-show follows).
-  await Promise.all([
+  await Promise.allSettled([
     listen('settings-show', () => {
       backfill().catch(() => undefined);
       refreshStatus().catch(() => undefined);
@@ -335,6 +342,17 @@ window.addEventListener('DOMContentLoaded', async () => {
     // Signing in or clearing changes the statuses while this window is open.
     listen('deepseek-credentials-changed', () => {
       refreshStatus().catch(() => undefined);
+    }),
+    // The startup CLI check finishes a few seconds after launch; a sheet opened
+    // before it landed would otherwise read `Not found` until it is reopened.
+    listen('update-status', () => {
+      refreshStatus().catch(() => undefined);
+    }),
+    // The answer of a check this window did not start (the startup tick, or a
+    // request it was waiting on). While a click is in flight its own result is
+    // authoritative; the backend emits this before the invoke resolves.
+    listen<AppUpdateStatus>('app-update-status', (e) => {
+      if (appUpdateForced === 0) renderAppUpdate(e.payload);
     }),
   ]);
 
@@ -378,7 +396,18 @@ window.addEventListener('DOMContentLoaded', async () => {
         note.hidden = false;
         reportHeight();
       })
-      .catch(() => undefined);
+      .catch((error) => {
+        // The write failed (read-only volume, a lock): the stored values are
+        // still there, so the "Cleared" note would be a lie.
+        const note = el('ds-note');
+        note.textContent =
+          error === 'save-failed'
+            ? 'Could not write the credential file — not cleared.'
+            : 'Clear failed.';
+        note.dataset.owner = 'clear';
+        note.hidden = false;
+        reportHeight();
+      });
   });
 
   el('btn-save-cred').addEventListener('click', () => {

@@ -85,6 +85,16 @@ jobs:
       - name: Type-check the frontend
         run: npx tsc --noEmit
 
+      # The two pure-Python gates `gates.sh` runs as well. Neither needs Node, and
+      # both protect things a build cannot catch: a token regression in
+      # `src/theme.css`, and an ACL grant missing for a command (a silent
+      # promise rejection in the webview that `--test-ui` also cannot see).
+      - name: Design contrast pairs pass
+        run: python demo/check_contrast.py
+
+      - name: Command ACL covers every page
+        run: python scripts/check_command_acl.py
+
       - name: Check Rust formatting
         working-directory: src-tauri
         run: cargo fmt --check
@@ -92,6 +102,10 @@ jobs:
       - name: Lint Rust (deny warnings)
         working-directory: src-tauri
         run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Build Rust (locked)
+        working-directory: src-tauri
+        run: cargo build --locked
 
       - name: Test Rust (pure logic)
         working-directory: src-tauri

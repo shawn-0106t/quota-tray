@@ -188,9 +188,10 @@ fn snap_money(amount: f64) -> f64 {
 
 fn money_units(amount: f64) -> i64 {
     // `as i64` saturates, so a finite-but-absurd value (`{"amount":"1e300"}`,
-    // which `num` accepts) used to print ¥92bn. Anything past ¥100bn is not this
-    // panel's data: read it as missing, the same rule the Kimi wallet follows.
-    if !amount.is_finite() || amount.abs() >= 1e11 {
+    // which `num` accepts) used to print ¥92bn. The threshold is the saturation
+    // point of `amount * 1e8` (i64::MAX / 1e8 ≈ ¥92.2bn), not a rounder number:
+    // anything above it still saturates before the cast.
+    if !amount.is_finite() || amount.abs() >= i64::MAX as f64 / 1e8 {
         return 0;
     }
     (amount * 1e8).round() as i64
@@ -237,7 +238,11 @@ fn biz(root: &Value) -> Option<&Value> {
 /// The envelope `biz()` walks: `data.biz_data` present as an object or an array.
 /// Separate from `biz()` because an *empty* array is a valid "no usage" answer
 /// (and `biz()` returns `None` for it), while a missing or renamed field is not.
-fn has_usage_shape(root: &Value) -> bool {
+///
+/// `pub(crate)` so the usage fetch can reject a wrong-shaped 2xx *before* it
+/// remembers that base: a remembered bad base fails every poll and can only be
+/// cleared by deleting the endpoints file.
+pub(crate) fn has_usage_shape(root: &Value) -> bool {
     root.get("data")
         .filter(|d| d.is_object())
         .and_then(|d| d.get("biz_data"))

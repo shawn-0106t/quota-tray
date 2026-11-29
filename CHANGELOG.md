@@ -38,17 +38,17 @@ the English notes first, then the Chinese mirror.
   failed, so the blank shell stayed showable for the rest of the session. The
   mark is now cleared only on a successful reload, and a failed one escalates to
   a rebuild.
-
-### Fixed
-
 - The settings sheet could call a version check "Up to date." when no check had
   run at all: the single-flight gate answers with the cached value, and "not
   checked yet" was indistinguishable from "nothing newer". It no longer reports
   a verdict until there is one.
 - A **failed** self-update check kept the previous success's timestamp, so the
   sheet served `Check failed` from cache for six hours without retrying.
-- A forced check had no floor, so a looping page could spend the anonymous
-  GitHub budget and leave the sheet on `Check failed` for an hour.
+- A forced check answered with the `checked: false` placeholder when another
+  check was in flight, and the 30 s floor also blocked the retry the sheet
+  itself invites. A forced check now waits for the in-flight one, reuses an
+  answer that landed while it waited (so a click costs at most one request), and
+  only the background check obeys the floor.
 - A DeepSeek usage response without the `data.biz_data` envelope parsed as an
   all-zero month, which overwrote the last-good cache and pinned the endpoint
   that produced it. It is now a parse failure: the last-good numbers stay and
@@ -124,6 +124,66 @@ the English notes first, then the Chinese mirror.
   their page calls. A missing grant is a silent rejection in the webview, so
   `scripts/check_command_acl.py` cross-checks the permissions, the capabilities
   and every `invoke()` in each page — locally and in CI.
+- The Kimi usage index wrote schema `v: 3` while the reader still accepted only
+  `v: 1`, so every load discarded the file it had just written: `scan_known`
+  reported an all-zero window every other minute and the "incremental" path
+  re-read every session log. Reader and writer now share one `INDEX_V`.
+- A `Class::Missing` recovery event rebuilt its window without re-checking it: a
+  shell healed by a reload while the event waited in the queue was destroyed and
+  rebuilt again, spending one of the three slots a crash storm is allowed and
+  delaying the show the user asked for. The event now shows a healthy window.
+- **Check for updates** could not actually re-ask: the 30 s floor applied to
+  `force: true` too, a forced call that met an in-flight check returned the
+  `checked: false` placeholder, and a background call could invalidate the
+  click's answer. Forced checks now wait for the gate and really ask, and the
+  answer is pushed to an open sheet as `app-update-status`.
+- `release.yml` claimed to mirror `gates.sh` but skipped the contrast and
+  command-ACL checks — the two gates a tag push cannot get from `ci.yml`. Both
+  run before the build now.
+- A half-configured environment (only `DEEPSEEK_API_KEY`, or one env value plus
+  one from the file) was reported as `source: file`/`none`, so the sheet dropped
+  its "Clear does not remove them" line and `--test-deepseek --verbose` claimed
+  no environment value was in use.
+- A usage 2xx with a valid envelope but no `data.biz_data` was remembered as the
+  working base before `parse_usage` rejected it, pinning a base that fails every
+  poll. The shape is checked before the base is saved.
+- `/models` was refetched on a 24 h/1 h timer; one attempt per process is the
+  rule (a rename reaches the panel on the next launch). Restored, and the
+  always-true "unknown id" trigger went with it.
+- A live `booster_wallet` with neither `isEnabled` nor `status` (a third rename)
+  was rendered as activated, printing the monthly-limit estimate as money. The
+  snake_case key is fail-closed; the documented camelCase shape is unchanged.
+- The settings sheet registered its listeners with `Promise.all`, so one
+  rejection left every control unwired. It uses `allSettled`, like the panel.
+- DeepSeek usage amounts were always printed in `¥` while the balance honoured
+  `currency`; a USD account now sees `$` in both.
+- A tray icon that failed to build aborted the process (`setup`'s `?` plus
+  `panic = "abort"`); it now retries every 5 s and logs once.
+- The command-ACL script was blind to a capability for the sign-in window, any
+  `remote` block, and aliased `invoke` imports. All three fail the check now.
+- Smaller: theme values are normalised on load and save like the tab and the
+  interval; `parse_semver` rejects a fourth segment; the CLI's GitHub fallback
+  no longer truncates `v2.9.0-rc1` to `2.9.0` (while still accepting the scoped
+  `@moonshot-ai/kimi-code@0.31.1` tag); a failed skills scan is reported
+  instead of cached as an empty list; a `get_state` snapshot can no longer
+  overwrite a newer `quota-updated`/`update-status`; a Refresh clicked during a
+  scan runs afterwards; an empty credential form is neutral, not red; the Kimi
+  pane's last row keeps its 10px; the CSP names the IPC origin; a learned usage
+  base is sanitised before it reaches `webview.log`; and `gates.sh` runs
+  `--locked` like CI.
+- The second review round's fixes: `show_healed` now consumes its `pending_show`
+  record (a later round could re-show a window nobody asked for); both providers
+  refill last-good values only on a real fetch failure (an unconfigured provider
+  no longer keeps stale numbers on screen, and the usage-error line is reachable
+  again); the remembered DeepSeek usage base is re-validated against the platform
+  host before a token is sent to it; the live wallet's gate is read by value (a
+  null or string gate is not "activated"); a failed `Clear` reports failure
+  instead of "cleared"; a permanently failing tray build exits after a minute so
+  it cannot leave an invisible process holding the single-instance mutex; the
+  command-ACL check understands every capability shape, `webviews`, inline
+  capabilities and glob labels; the CLI tag parser keeps the scoped
+  `@moonshot-ai/kimi-code@0.31.1` form; and the changelog heading parser no
+  longer truncates a pre-release heading into a stable version.
 
 ### 中文
 
@@ -144,8 +204,9 @@ the English notes first, then the Chinese mirror.
 
 - **修复**（自更新检查）：① 一次都没查过的状态被渲染成「Up to date.」——闸门被占用时返回的是缓存，
   而「没查过」和「没有更新」在载荷里长得一样；现在没有答案就不给结论。② **失败**的检查保留着上一次
-  成功的时间戳，于是「Check failed」会被缓存供应六小时、不再重试。③ 强制检查没有下限，页面循环调用
-  就能把匿名的 GitHub 额度烧光。
+  成功的时间戳，于是「Check failed」会被缓存供应六小时、不再重试。③ 强制检查在另一轮检查进行中
+  会返回 `checked: false` 占位，30 秒地板连界面自己邀请的重试也挡住；现在强制检查等待在途检查，
+  等待期间已有答案就直接复用（一次点击最多一个请求），地板只约束后台调用。
 - **修复**（DeepSeek 数据层）：④ 没有 `data.biz_data` 信封的 200 会被解析成全零月份，覆盖 last-good
   并把产出它的端点记成首选；现在是解析失败。⑤ 记住的端点原来只在 404/410 才放弃，一个返回
   401/403/429/5xx 的旧 base 能永久挡住健康候选（面板显示「token 过期」，而平台其实接受这个 token）
@@ -188,6 +249,40 @@ the English notes first, then the Chinese mirror.
 - **变更**：命令面按窗口拆开。`quit_app` 只有面板能调；设置窗、skills 窗、托盘菜单各自只拿到
   本页真正用到的命令。授权缺失是 webview 里的静默 reject，所以新增
   `scripts/check_command_acl.py` 交叉校验权限、capability 与每页的 `invoke()`，本地与 CI 都跑。
+
+- **修复**（本轮 review，Critical）：Kimi 用量索引的写端升到 `v: 3`，读端仍只认 `v: 1`——每次
+  加载都把自己刚写的索引丢掉。结果 `scan_known` 每两分钟报一次全零、Kimi 缓存块每分钟消失一次，
+  所谓「增量」变成每两分钟全量重扫。读写现在共用一个 `INDEX_V`，并补了 round-trip 测试。
+- **修复**（recovery）：`Class::Missing` 事件不再无条件重建——窗口可能在事件排队期间已被 reload
+  救活；现在出手前复查存活，健康的窗直接 show，不再白白消耗「30 秒 3 次」的重建配额。
+- **修复**（自更新检查）：点 Check for updates 现在真的会重新问——30 秒地板只约束后台调用；
+  force 撞上进行中的检查会等这一轮，不再返回 `checked: false` 占位；后台调用也不能再把点击的
+  答案顶掉。检查完成会发 `app-update-status`，开着的设置窗自己更新。
+- **修复**（发布链路）：`release.yml` 补回 contrast 与 command-ACL 两道门禁——tag push 不触发
+  `ci.yml`，这两项此前在发版前完全没跑。
+- **修复**（DeepSeek 凭证）：只设半个环境变量（或 env + 文件各一半）时，`source` 不再报成
+  `file`/`none`；设置窗「Clear 不会移除环境变量」那行恢复显示，`--test-deepseek --verbose`
+  也不再谎报。
+- **修复**（DeepSeek 数据）：没有 `data.biz_data` 的 2xx 不再被记为可用 base（此前会钉死坏端点、
+  每次轮询都 parse-error）；`/models` 回到「每次启动最多一次」，去掉 24h/1h 定时重抓；钱包的
+  snake_case 形态缺两个 gate 字段时按未开通处理。
+- **修复**（前端/运行时）：设置窗的 listen 改 `allSettled`（一个失败不再让整窗控件失效）；USD
+  账号的用量金额也显示 `$`；托盘创建失败改为 5 秒重试而不是 abort；`get_state` 快照不再覆盖
+  更新的事件；扫描中点的 Refresh 会在扫描结束后补跑；空输入改中性色；Kimi 页最后一行恢复 10px。
+- **修复**（护栏/周边）：ACL 脚本现在对「给 login 窗的 capability」「任何 remote 块」「别名
+  invoke」直接失败；`Theme` 与 tab/interval 一样归一化；`parse_semver` 拒绝四段版本；CLI 的
+  GitHub 兜底不再把 `v2.9.0-rc1` 当成 `2.9.0`；skills 扫描失败返回失败而不是缓存空列表；学到的
+  usage base 进日志前先清洗；CSP 补 `connect-src ipc: http://ipc.localhost`；`gates.sh` 与 CI
+  一样用 `--locked`。
+
+- **修复**（第二轮复审）：`show_healed` 现在消费 `pending_show`（否则后续某一轮会重弹一个
+  没人请求的窗口）；两个 provider 的 last-good 回填都只在真实抓取失败时发生（未配置不再留着
+  旧数字，「usage error」那行恢复可达）；记住的 DeepSeek usage base 在使用前重新校验 host
+  （防止被改过的端点文件把 token 送到别处）；钱包的 gate 改成按值判（null/字符串不再算
+  「已开通」）；`Clear` 写盘失败会报失败而不是「已清除」；托盘构建永久失败会在 60 秒后退出，
+  不再留下一个隐形进程占着单实例 mutex；ACL 脚本能识别所有 capability 形态、`webviews`、
+  内联 capability 与 glob 标签；CLI 的 tag 解析保留 `@moonshot-ai/kimi-code@0.31.1` 这种
+  scoped 形态；changelog 标题解析不再把预发布标题截成稳定版。
 
 ## [1.0.4] — 2026-11-21
 

@@ -30,7 +30,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-TAG_RE = re.compile(r"^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
+TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
 
 
 def text(rel: str) -> str:

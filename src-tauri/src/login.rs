@@ -36,6 +36,23 @@ const STATUS_VERIFYING: &str = "DeepSeek sign-in — verifying…";
 const STATUS_SAVED: &str = "DeepSeek sign-in — verified, saved";
 const STATUS_NOT_SAVED: &str = "DeepSeek sign-in — verified, not saved";
 
+/// Hide the settings sheet a beat after the sign-in window opens. Off the
+/// calling thread on purpose: the sheet's hide path schedules a settle timer that
+/// hops onto the main thread ~150 ms later, which is exactly when the new window
+/// is being created — nesting the two dispatches is how a "sign in" click could
+/// hang the app with a blank, unclosable window. A `--test-*` run is left alone:
+/// it shows every window on purpose.
+fn hide_settings_soon(app: &AppHandle) {
+    if crate::is_headless_test() {
+        return;
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        crate::close_settings(handle);
+    });
+}
+
 /// What the settings window calls (PLAN §4).
 pub fn open(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {
@@ -47,6 +64,10 @@ pub fn open(app: &AppHandle) {
         let _ = w.show();
         let _ = w.set_focus();
         recovery::log("login: sign-in window refocused");
+        // PLAN §4's "never more than one app window" rule applies to this path
+        // too: a sheet opened from the tray menu would otherwise sit next to the
+        // sign-in window the user just asked for.
+        hide_settings_soon(app);
         return;
     }
     {
@@ -100,20 +121,10 @@ pub fn open(app: &AppHandle) {
     // overlay. Leaving it up either covers the page or hides under it, so it
     // is hidden here and restored when the sign-in window closes (lib.rs).
     //
-    // Deliberately *after* `build()` and off the calling thread: the sheet's
-    // hide path schedules a settle timer that hops onto the main thread ~150ms
-    // later, which is exactly when the new window is being created — nesting
-    // the two dispatches is how a "sign in" click could hang the app with a
-    // blank, unclosable window. If the build itself goes wrong, the user keeps
-    // the sheet instead of losing it. A `--test-*` run is left alone: it shows
-    // every window on purpose.
-    if crate::app_data_dir_override().is_none() {
-        let handle = app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(80)).await;
-            crate::close_settings(handle);
-        });
-    }
+    // Deliberately *after* `build()` and off the calling thread (see
+    // `hide_settings_soon`). If the build itself goes wrong, the user keeps the
+    // sheet instead of losing it.
+    hide_settings_soon(app);
 }
 
 /// Close the sign-in window for real: it is recreated on the next open, so a
@@ -177,7 +188,15 @@ fn on_navigation(app: &AppHandle, url: &tauri::Url, expected_nonce: &str) -> boo
             // teach the app an endpoint the console never used (PLAN §6.3).
             if !request_url.contains("quotatray=probe") {
                 if let Some(learned) = client::learn_request(&request_url, &app_version) {
-                    recovery::log(&format!("login: learned {learned}"));
+                    // The base comes back from a page-supplied URL, so it lands in
+                    // webview.log: `query_pairs()` percent-decodes `%0A`, and an
+                    // unsanitised value could forge a log line.
+                    let safe: String = learned
+                        .chars()
+                        .filter(char::is_ascii_graphic)
+                        .take(120)
+                        .collect();
+                    recovery::log(&format!("login: learned {safe}"));
                 }
             }
         }
@@ -260,14 +279,9 @@ async fn verify_and_save(app: &AppHandle, mut token: String, epoch: u64) {
         }
         match result {
             Ok(()) => {
-                // Clear ran while this verification was in flight: the user
-                // asked for no credential at all, so do not put one back. The
-                // flag belongs to the live session now — clearing it here would
-                // break its single-flight guard.
-                if st.login.epoch.load(Ordering::SeqCst) != epoch {
-                    recovery::log("login: cleared while verifying, candidate dropped");
-                    return;
-                }
+                // Clear ran while this verification was in flight is already
+                // covered by the epoch check above (Clear bumps it); a second
+                // comparison here would be the same test twice.
                 // The write reports its own success. Inferring it from
                 // `status()` would read an older token and claim a save that
                 // never happened; on failure keep the window open so the user

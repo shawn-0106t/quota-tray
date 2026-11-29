@@ -56,13 +56,18 @@ function render(skills: SkillInfo[]): void {
 /** A scan is in flight: a second Refresh would run a second `skills::scan` and
     the last resolver would win both the list and the backend cache. */
 let loading = false;
+/** A Refresh clicked while a scan was running; served when that scan lands. */
+let pendingRefresh = false;
 
 /** Load from the backend cache; refresh=true forces a rescan (SPEC 21.2). */
 async function load(refresh: boolean): Promise<void> {
-  if (loading) return;
+  if (loading) {
+    // Dropping the click made the Refresh button a no-op for the whole first
+    // scan; remember it instead and run it once.
+    if (refresh) pendingRefresh = true;
+    return;
+  }
   loading = true;
-  const button = el<HTMLButtonElement>('btn-refresh');
-  button.disabled = true;
   try {
     render(await invoke<SkillInfo[]>('get_skills', { refresh }));
   } catch {
@@ -72,7 +77,10 @@ async function load(refresh: boolean): Promise<void> {
     el('summary-text').textContent = 'Failed to load skills';
   } finally {
     loading = false;
-    button.disabled = false;
+  }
+  if (pendingRefresh) {
+    pendingRefresh = false;
+    load(true).catch(() => undefined);
   }
 }
 

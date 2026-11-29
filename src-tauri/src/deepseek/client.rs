@@ -38,42 +38,16 @@ const ENDPOINTS_FILE: &str = "deepseek-endpoints.json";
 const MODELS_FILE: &str = "deepseek-models.json";
 const MODELS_TTL_HOURS: i64 = 24;
 
-/// Claim the next `/models` attempt, atomically: a successful refresh is good
-/// for the cache TTL, a failed one retries after an hour, and two concurrent
-/// fetches (a scheduled poll and a hover prefetch) cannot both issue it. The
-/// old "once per process" flag either froze the official names for the session
-/// (a startup blip) or, after the first 24 h, for good — PLAN §6.1 promises a
-/// vendor rename reaches the panel within a day.
-static MODELS_ATTEMPT: std::sync::Mutex<Option<(std::time::Instant, bool)>> =
-    std::sync::Mutex::new(None);
+/// The `/models` endpoint is metadata, not a quota source: one attempt per
+/// process (AGENTS: "do not 'fix' that by refetching on a timer"). A stale or
+/// unknown cache is refreshed on the next launch, and the 24 h TTL decides
+/// whether that launch may reuse the cached names (PLAN §6.1). A timer here
+/// spent an anonymous request every 24 h for names nothing had asked to change.
+static MODELS_ATTEMPTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn claim_models_attempt() -> bool {
-    // A poisoned lock would mean a panic inside the critical section, which
-    // cannot happen here (no panicking calls); recover instead of taking the
-    // poller down with it.
-    let mut guard = match MODELS_ATTEMPT.lock() {
-        Ok(guard) => guard,
-        Err(poisoned) => poisoned.into_inner(),
-    };
-    if let Some((at, landed)) = *guard {
-        let wait = if landed {
-            std::time::Duration::from_secs(MODELS_TTL_HOURS as u64 * 3600)
-        } else {
-            std::time::Duration::from_secs(3600)
-        };
-        if at.elapsed() < wait {
-            return false;
-        }
-    }
-    // Pessimistic stamp: a panic or an early return still counts as an attempt.
-    *guard = Some((std::time::Instant::now(), false));
-    true
-}
-
-fn note_models_landed() {
-    if let Ok(mut guard) = MODELS_ATTEMPT.lock() {
-        *guard = Some((std::time::Instant::now(), true));
-    }
+    // Pessimistic: a panic or an early return still counts as the attempt.
+    !MODELS_ATTEMPTED.swap(true, std::sync::atomic::Ordering::SeqCst)
 }
 
 fn client() -> Option<&'static Client> {
@@ -182,13 +156,13 @@ async fn fetch_usage_body(
         // response) is useless, and remembering it as this month's endpoint
         // would pin the app to it: `parse_usage` fails, the next poll hits the
         // same remembered base, and only deleting the file recovers.
-        if serde_json::from_str::<Value>(&body).is_err() {
+        let Ok(body_json) = serde_json::from_str::<Value>(&body) else {
             diag.log(format!(
                 "usage/{kind} {url} -> 200 that is not JSON, next candidate"
             ));
             last_error = "parse-error".to_string();
             continue;
-        }
+        };
         // A 2xx is not a success: the platform answers 200 with
         // `{"code":40003,…,"data":null}` for a dead token, which parses as an
         // all-zero month if accepted. Reject it before this base is remembered
@@ -201,6 +175,18 @@ async fn fetch_usage_body(
                 "usage/{kind} {url} -> 200 with an error envelope, next candidate"
             ));
             refused = true;
+            continue;
+        }
+        // A 2xx with a valid envelope can still be the wrong document: a stale
+        // base answering a soft 200, or a proxy page that happens to be JSON.
+        // `parse_usage` rejects it later, but by then the base has been
+        // remembered and the healthy candidates are never tried. Check the
+        // shape here, before this base can be pinned.
+        if !parse::has_usage_shape(&body_json) {
+            diag.log(format!(
+                "usage/{kind} {url} -> 200 without data.biz_data, next candidate"
+            ));
+            last_error = "parse-error".to_string();
             continue;
         }
         log_top_level_keys(&body, kind, diag);
@@ -472,8 +458,17 @@ fn save_endpoints(memo: &Endpoints) {
 
 /// The base the last successful request (or the console, via the sign-in
 /// window) settled on; surfaced by `--test-login --verbose` (PLAN §6.2).
+///
+/// Re-validated on read. The file lives in a shared, user-writable directory
+/// (portable mode: next to the exe) and every poll sends the user token to
+/// whatever it names, so it gets the same host boundary as a page-supplied URL:
+/// a tampered file must not be able to redirect a credential.
 pub fn load_usage_base() -> Option<String> {
-    Some(load_endpoints().usage_base).filter(|b| !b.is_empty())
+    let base = load_endpoints().usage_base;
+    if base.is_empty() {
+        return None;
+    }
+    usage_base_from(&base)
 }
 fn save_usage_base(base: &str) {
     let mut memo = load_endpoints();
@@ -594,8 +589,10 @@ pub async fn apply_display_names(usage: &mut UsageInfo, api_key: Option<&str>, d
     let fresh = cache.fetched_at.is_some_and(|at| {
         Local::now().signed_duration_since(at) < Duration::hours(MODELS_TTL_HOURS)
     });
-    // Refresh when the cache is stale, or when a model showed up that the
-    // cache has never seen (a release can ship a new id mid-day).
+    // Refresh when the cache is stale, or when a model showed up that the cache
+    // has never seen. Either trigger is worth exactly one attempt per process
+    // (`MODELS_ATTEMPTED`): no timer, and a long-resident instance does not keep
+    // spending requests on names that are already cached.
     let unknown = usage
         .by_model
         .iter()
@@ -612,7 +609,6 @@ pub async fn apply_display_names(usage: &mut UsageInfo, api_key: Option<&str>, d
                     cache.names = names;
                     cache.fetched_at = Some(Local::now());
                     save_models(&cache);
-                    note_models_landed();
                 }
             }
         }

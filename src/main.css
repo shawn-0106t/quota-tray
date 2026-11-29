@@ -129,7 +129,8 @@ body.panel > #root:hover::-webkit-scrollbar-thumb {
   border: 0;
   border-top: 1px solid var(--hair);
   background: none;
-  padding: 9px 0;
+  /* matches `.pane > .row:last-child` (10px): the ID selector wins otherwise */
+  padding: 9px 0 10px;
   font: inherit;
   text-align: left;
   color: inherit;

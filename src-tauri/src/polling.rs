@@ -45,7 +45,10 @@ pub async fn safe_refresh(app: &AppHandle) -> QuotaResult {
         };
         quota::fetch().await
     };
-    if r.error.is_some() {
+    // Same rule as the DeepSeek counterpart: only a real failure keeps the
+    // last-good numbers. `no-token` means "not configured", and refilling it
+    // left the previous percentages on screen under a "Not configured" header.
+    if r.is_failure() {
         let last = st.last_quota.read().unwrap().clone();
         if let Some(l) = &last {
             r.fill_missing_from(l);
@@ -79,7 +82,11 @@ pub async fn safe_refresh_deepseek(app: &AppHandle) -> DeepseekResult {
         };
         deepseek::fetch().await
     };
-    if r.has_error() {
+    // Keep the last-known-good halves only on a real fetch failure. An
+    // unconfigured provider (`no-api-key` / `no-user-token`) is not a failure:
+    // refilling there kept stale numbers on screen after Clear and made the
+    // PLAN §5.2 "Not configured" text unreachable.
+    if r.is_failure() {
         let last = st.last_deepseek.read().unwrap().clone();
         if let Some(l) = &last {
             r.fill_missing_from(l);

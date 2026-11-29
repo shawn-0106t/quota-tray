@@ -534,6 +534,19 @@ pub fn start(app: &AppHandle) {
     });
 }
 
+/// Show a window that turned out to be healthy after all: a `Class::Missing`
+/// event whose shell was healed by a reload while it waited in the queue.
+fn show_healed(app: &AppHandle, label: &str) {
+    match label {
+        "main" => crate::panel::show_panel(app),
+        "settings" => crate::show_settings_window(app),
+        "skills" => crate::show_skills_window(app),
+        // The tray menu is positioned from the cursor, so a healthy one needs no
+        // action here.
+        _ => {}
+    }
+}
+
 async fn handle_batch(app: &AppHandle, batch: Vec<FailureEvent>) {
     let st = app.state::<AppState>();
     if st.recovery.disabled.load(Ordering::SeqCst) {
@@ -560,6 +573,38 @@ async fn handle_batch(app: &AppHandle, batch: Vec<FailureEvent>) {
         }
         let window_present = app.get_webview_window(&event.label).is_some();
         let class = classify(event.kind);
+        // `Class::Missing` is a synthetic request from `gate_show`: the window
+        // was missing or a dead shell when the click arrived. A reload can heal
+        // a shell while the event waits in the queue (`dead` is cleared only
+        // once the reload is accepted), and the requeue at the end of `rebuild`
+        // sends the same kind. Destroying a healed window burns one of the three
+        // recovery slots and delays the show the user asked for, so re-check
+        // liveness here: show a healthy shell, rebuild only a dead or gone one.
+        if matches!(class, Class::Missing) {
+            let healthy = window_present
+                && !st
+                    .recovery
+                    .inner
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .dead
+                    .contains(&event.label);
+            if healthy {
+                // The request is served by showing the window: consume the
+                // pending record exactly like `do_rebuild` does. Leaving it
+                // behind would make a later round re-show a window nobody asked
+                // for (and steal focus from whatever the user is typing in).
+                st.recovery
+                    .inner
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .pending_show
+                    .remove(&event.label);
+                show_healed(app, &event.label);
+                actions.push((event, "already healthy, shown instead".to_string()));
+                continue;
+            }
+        }
         {
             let mut inner = st.recovery.inner.lock().unwrap_or_else(|e| e.into_inner());
             match class {
@@ -642,6 +687,15 @@ async fn handle_batch(app: &AppHandle, batch: Vec<FailureEvent>) {
     }
 
     if rebuild_all {
+        // BrowserProcessExited kills the sign-in window's webview too, but that
+        // window is not in tauri.conf.json and has no handler: leaving it would
+        // strand a blank, always-on-top shell over the panel. `destroy()` not
+        // `close()`: no CloseRequested dance, and no settings sheet re-shown in
+        // the middle of the rebuild.
+        if let Some(login) = app.get_webview_window(crate::login::LABEL) {
+            let _ = login.destroy();
+            log("recovery: destroyed the sign-in window with the browser process");
+        }
         let labels = app
             .config()
             .app
@@ -788,7 +842,9 @@ async fn rebuild(app: &AppHandle, labels: Vec<String>) {
         let inner = st.recovery.inner.lock().unwrap_or_else(|e| e.into_inner());
         // No `labels.contains` filter: `do_rebuild` removes exactly the requests
         // it served, so anything still here — this round's labels included — is a
-        // click nobody answered.
+        // click nobody answered. `handle_batch` re-checks liveness when it picks
+        // this event up, so a shell healed in the meantime is shown instead of
+        // being destroyed again.
         for label in &inner.pending_show {
             extra.push((
                 label.clone(),

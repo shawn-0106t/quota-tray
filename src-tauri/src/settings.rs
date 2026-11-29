@@ -121,6 +121,7 @@ pub fn load() -> SettingsData {
     // (PLAN §7).
     data.active_tab = normalize_tab(&data.active_tab).to_string();
     data.refresh_minutes = normalize_interval(data.refresh_minutes);
+    data.theme = normalize_theme(&data.theme).to_string();
     data
 }
 
@@ -161,6 +162,18 @@ pub fn normalize_interval(minutes: i64) -> i64 {
         .copied()
         .find(|allowed| *allowed >= minutes)
         .unwrap_or(30)
+}
+
+/// Theme names as persisted in `Theme` (PLAN §7). Anything else reads as
+/// `system` — the same rule the tab and the interval follow: a hand-edited value
+/// must not survive as a third state no control can show (and that
+/// `theme_watch::effective` would silently treat as "follow the system").
+pub fn normalize_theme(theme: &str) -> &'static str {
+    match theme {
+        "light" => "light",
+        "dark" => "dark",
+        _ => "system",
+    }
 }
 
 /// HKCU Run key autostart (per-user, no UAC). All errors silently swallowed.

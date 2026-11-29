@@ -158,10 +158,10 @@ pub struct AppState {
     /// for the whole six-hour window, and a launch that began offline must retry
     /// on the next open.
     pub app_update_at: Mutex<Option<Instant>>,
-    /// When a check was last *attempted*, successful or not. `force` means "do
-    /// not serve the cached verdict", not "spend a request per call": without a
-    /// floor, a local page looping on the command could exhaust the anonymous
-    /// GitHub budget and leave the sheet on "Check failed" for an hour.
+    /// When a check was last *attempted*, successful or not. The floor it feeds
+    /// constrains background callers only: a forced (button) check is how the
+    /// user retries a failed one, and the in-flight wait plus the answer reuse
+    /// is what keeps a forced call from spending more than one request.
     pub app_update_tried: Mutex<Option<Instant>>,
     /// One self-update check at a time: the startup tick and a sheet opening in
     /// the same second would otherwise fire two identical requests.

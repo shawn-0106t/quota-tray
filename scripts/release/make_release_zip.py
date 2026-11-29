@@ -15,10 +15,11 @@ or when `git ls-files` answered for some other enclosing repository.
 The version comes from `src-tauri/tauri.conf.json` - one source of truth, so
 a tag and the thing it names cannot disagree.
 
-The big outputs are staged as `<name>.part` and renamed only once complete: the
-zip last, so a failure there removes the checksum file instead of leaving a
-pair that fails `sha256sum -c`. A failed run therefore never advertises a
-checksum for a file that is not there.
+The big outputs are staged as `<name>.part` and renamed only once complete:
+the exes, then the zip, then the checksum file last, so a failure during the
+renames removes the checksum file instead of leaving a pair that fails
+`sha256sum -c`. A failed run therefore never advertises a checksum for a file
+that is not there.
 """
 import hashlib
 import json

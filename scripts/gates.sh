@@ -31,9 +31,12 @@ step "rust format"
 (cd src-tauri && cargo fmt --check)
 
 step "rust lint"
-(cd src-tauri && cargo clippy --all-targets -- -D warnings)
+(cd src-tauri && cargo clippy --all-targets --locked -- -D warnings)
+
+step "rust build"
+(cd src-tauri && cargo build --locked)
 
 step "rust tests"
-(cd src-tauri && cargo test)
+(cd src-tauri && cargo test --locked)
 
 printf '\nall gates passed\n'

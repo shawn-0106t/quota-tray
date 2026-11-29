@@ -25,6 +25,11 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, Manager};
 
 const INDEX_FILE: &str = "kimi-usage.json";
+/// Schema version of `kimi-usage.json`. One constant for both the reader and the
+/// writer: bumping only the writer discards the index on every load, which turns
+/// the incremental scan into a full re-read every other minute and reports an
+/// all-zero window in between (STATUS C1).
+const INDEX_V: u32 = 3;
 /// Days kept per file. Long enough for the 7-day window plus a diagnosis, short
 /// enough that the index cannot grow without bound.
 const KEEP_DAYS: i32 = 30;
@@ -209,12 +214,14 @@ fn absorb(days: &mut BTreeMap<i32, Bucket>, bytes: &[u8]) -> bool {
     // Speed figures: the call timed its own decode step.
     if let Some(event) = line.event {
         if let (Some(c), Some(decode)) = (event.usage, event.llm_server_decode_ms) {
-            if decode > 0.0 {
+            // `serde_json` parses `1e999` as `+inf`; one such row would be
+            // written into the index and pin TTFT at u64::MAX for 30 days.
+            if decode.is_finite() && decode > 0.0 {
                 bucket.rate_out = bucket.rate_out.saturating_add(c.output);
                 bucket.decode_ms += decode;
                 bucket.calls = bucket.calls.saturating_add(1);
                 if let Some(first) = event.llm_server_first_token_ms {
-                    if first > 0.0 {
+                    if first.is_finite() && first > 0.0 {
                         bucket.first_ms += first;
                         bucket.first_n = bucket.first_n.saturating_add(1);
                     }
@@ -260,16 +267,19 @@ fn sessions_root() -> Option<PathBuf> {
 }
 
 fn load_index() -> Index {
-    let index: Index = fs::read_to_string(index_path())
+    fs::read_to_string(index_path())
         .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
-    // The version field exists to be read: an unknown schema is discarded
-    // instead of being interpreted with the wrong counter meanings.
-    if index.v == 1 {
-        index
-    } else {
-        Index::default()
+        .map(|text| parse_index(&text))
+        .unwrap_or_default()
+}
+
+/// The version field exists to be read: an unknown schema is discarded instead
+/// of being interpreted with the wrong counter meanings. Split out of
+/// `load_index` so a test can prove the writer's own output is accepted.
+fn parse_index(text: &str) -> Index {
+    match serde_json::from_str::<Index>(text) {
+        Ok(index) if index.v == INDEX_V => index,
+        _ => Index::default(),
     }
 }
 
@@ -277,7 +287,7 @@ fn save_index(index: &Index, today: i32) {
     let dir = crate::settings::shared_dir();
     let _ = fs::create_dir_all(&dir);
     let mut pruned = Index {
-        v: 3,
+        v: INDEX_V,
         files: BTreeMap::new(),
     };
     for (path, state) in &index.files {
@@ -539,12 +549,12 @@ fn window_of(bucket: &Bucket) -> CacheWindow {
     } else {
         None
     };
-    let decode_tps = if bucket.decode_ms > 0.0 {
+    let decode_tps = if bucket.decode_ms.is_finite() && bucket.decode_ms > 0.0 {
         Some(bucket.rate_out as f64 / (bucket.decode_ms / 1000.0))
     } else {
         None
     };
-    let first_token_ms = if bucket.first_n > 0 {
+    let first_token_ms = if bucket.first_n > 0 && bucket.first_ms.is_finite() {
         Some((bucket.first_ms / bucket.first_n as f64).round() as u64)
     } else {
         None
@@ -698,6 +708,43 @@ mod tests {
         assert_eq!(back.days.len(), 2);
         let total: u64 = back.days.values().map(|b| b.hit).sum();
         assert_eq!(total, 150);
+    }
+
+    /// The writer and the reader must agree on the schema version: a bump on one
+    /// side alone discards the index on every load, so `scan_known` reports zeros
+    /// and the "incremental" path re-reads everything (STATUS C1).
+    #[test]
+    fn the_writer_output_is_accepted_by_the_reader() {
+        let mut index = Index {
+            v: INDEX_V,
+            files: BTreeMap::new(),
+        };
+        index.files.insert(
+            "wire.jsonl".to_string(),
+            FileState {
+                len: 42,
+                tail: "00ff".to_string(),
+                mtime_ms: 1,
+                days: BTreeMap::new(),
+            },
+        );
+        let json = serde_json::to_string(&index).expect("index serialises");
+        let back = parse_index(&json);
+        assert_eq!(back.v, INDEX_V);
+        assert_eq!(back.files.len(), 1, "the writer's own output must load");
+
+        let old = json.replace(
+            &format!("\"v\":{INDEX_V}"),
+            &format!("\"v\":{}", INDEX_V - 1),
+        );
+        assert!(
+            old.contains("\"v\":2"),
+            "the fixture must hold an old version"
+        );
+        assert!(
+            parse_index(&old).files.is_empty(),
+            "an unknown schema is discarded, not misread"
+        );
     }
 
     /// A file rewritten in place to a *longer* size used to be read from inside
