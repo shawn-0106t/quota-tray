@@ -73,6 +73,10 @@ run it. It is a single portable exe — no installer, no service, no admin right
   under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` — user scope only. The
   value holds the exe path it was written from, so after moving the folder switch
   it off and on again.
+- **Updating**: *Settings → App* shows the version you are running and whether a
+  newer release exists; **Open release page** goes straight there. Download the
+  new exe and replace the old one — the app checks only, it never downloads or
+  patches itself (there is no installer for it to run).
 - The exe is unsigned, so SmartScreen may warn on first launch
   (*More info → Run anyway*).
 
@@ -83,6 +87,7 @@ run it. It is a single portable exe — no installer, no service, no admin right
 | Kimi plan windows, Extra Usage | `GET https://api.kimi.com/coding/v1/usages` with the Kimi Code OAuth token |
 | Kimi cache / decode | this machine's CLI session logs (`~/.kimi-code/sessions/…`), hence the `local` label |
 | Kimi CLI version | `kimi --version`, plus the official changelog for the update badge |
+| Quota Tray version | its own build number, compared with this repository's latest published release on the GitHub API |
 | DeepSeek balance | `GET https://api.deepseek.com/user/balance` with the API key |
 | DeepSeek usage | the platform console's usage endpoint, with the browser token captured by the sign-in window |
 | DeepSeek model names | `GET https://api.deepseek.com/models` (falls back to a built-in table, then to the raw id) |
@@ -105,8 +110,8 @@ local to this machine. The Kimi quota API carries no token data at all.
 - Nothing is logged beyond local diagnostics: `webview.log` and the Kimi usage
   index record counts and states, never tokens, keys or message content. The app
   talks only to `api.kimi.com`, `api.deepseek.com` and `platform.deepseek.com`,
-  and the GitHub API when checking for CLI updates. There is no telemetry
-  endpoint.
+  plus the GitHub API for two anonymous version checks (the Kimi CLI's, and its
+  own). There is no telemetry endpoint.
 
 ## Command line
 
@@ -118,6 +123,7 @@ a live tray instance:
 | `QuotaTray.exe --test-fetch` | Kimi quota once, JSON on stdout |
 | `QuotaTray.exe --test-deepseek [--verbose]` | DeepSeek balance + usage once as JSON; `--verbose` adds endpoint/credential-source/aggregation diagnostics on stderr |
 | `QuotaTray.exe --test-update` | one line: `local=… latest=… updateAvailable=… checkFailed=…` |
+| `QuotaTray.exe --test-app-update` | one line: `current=… latest=… updateAvailable=… checkFailed=…` for this app (needs network; offline reports `checkFailed=True`) |
 | `QuotaTray.exe --test-usage` | Kimi local usage aggregated twice (tree walk, then stat-only) — the two request counts must match |
 | `QuotaTray.exe --test-ui` | builds every window and prints `… OK` lines |
 | `QuotaTray.exe --test-login [--verbose]` | credential source, a real token verification and a probe through the sign-in window's capture channel |
@@ -232,6 +238,9 @@ Topped up 金额）；每个模型一行，含本月消费、token 份额条、�
 - **开机自启**：*Settings → Launch at Windows startup* 只写
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，仅当前用户。值里是写入时的 exe
   路径，目录搬走后请关掉再打开一次。
+- **更新**：*Settings → App* 显示当前版本以及是否有新版本，**Open release page**
+  直接打开那个 Release。下载新 exe 覆盖旧的即可——本程序只做检查，不会自己下载或打补丁
+  （也没有安装器给它跑）。
 - exe 未签名，首次运行 SmartScreen 可能提示（*More info → Run anyway*）。
 
 ### 数据来源
@@ -241,6 +250,7 @@ Topped up 金额）；每个模型一行，含本月消费、token 份额条、�
 | Kimi 套餐窗口、Extra Usage | `GET https://api.kimi.com/coding/v1/usages`，带 Kimi Code OAuth token |
 | Kimi 缓存 / 解码 | 本机 CLI 会话日志（`~/.kimi-code/sessions/…`），所以标签写 `local` |
 | Kimi CLI 版本 | `kimi --version`，更新标记来自官方 changelog |
+| Quota Tray 版本 | 自身的构建版本号，与本仓库最新已发布 Release 在 GitHub API 上比对 |
 | DeepSeek 余额 | `GET https://api.deepseek.com/user/balance`，带 API Key |
 | DeepSeek 用量 | 平台控制台的用量接口，带登录窗捕获的浏览器 token |
 | DeepSeek 模型名 | `GET https://api.deepseek.com/models`（拿不到时回落内置表，再回落原始 id） |
@@ -260,7 +270,7 @@ Kimi 的缓存 / 解码是**本机**数字。Kimi 的额度接口本身没有任
 - 不记录 token、密钥、对话内容：`webview.log` 与本机用量索引只有计数与状态，
   里面没有它们，`--test-*` 也只打印状态。
   程序只访问 `api.kimi.com`、`api.deepseek.com`、`platform.deepseek.com`，以及
-  检查 CLI 版本时的 GitHub API，没有遥测端点。
+  两条匿名的版本检查所走的 GitHub API（Kimi CLI 的，和它自己的），没有遥测端点。
 
 ### 命令行自检
 
@@ -271,6 +281,7 @@ Kimi 的缓存 / 解码是**本机**数字。Kimi 的额度接口本身没有任
 | `QuotaTray.exe --test-fetch` | 拉一次 Kimi 额度，JSON 到 stdout |
 | `QuotaTray.exe --test-deepseek [--verbose]` | 拉一次 DeepSeek 余额与用量，JSON；`--verbose` 把端点、凭证来源、聚合过程打到 stderr |
 | `QuotaTray.exe --test-update` | 一行：`local=… latest=… updateAvailable=… checkFailed=…` |
+| `QuotaTray.exe --test-app-update` | 一行：本应用的 `current=… latest=… updateAvailable=… checkFailed=…`（需联网；离线时 `checkFailed=True`） |
 | `QuotaTray.exe --test-usage` | Kimi 本机用量扫两遍（先走树、再只 stat 增量），两遍请求数必须一致 |
 | `QuotaTray.exe --test-ui` | 构造四个窗口并打印 `… OK` |
 | `QuotaTray.exe --test-login [--verbose]` | 凭证来源 + 一次真实验证 + 登录窗捕获通道的 probe |

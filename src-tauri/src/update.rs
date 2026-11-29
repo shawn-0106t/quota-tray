@@ -21,7 +21,9 @@ pub struct UpdateStatus {
     pub check_failed: bool,
 }
 
-fn http_client() -> Option<&'static Client> {
+/// Shared with `selfupdate`, so the app owns one HTTP client for its version
+/// checks instead of two pools that each hold idle connections.
+pub(crate) fn http_client() -> Option<&'static Client> {
     static CLIENT: OnceLock<Option<Client>> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
@@ -55,8 +57,9 @@ pub async fn check() -> UpdateStatus {
     }
 }
 
-/// x.y.z -> comparable tuple (semantic version compare, SPEC 17.3).
-fn parse_semver(v: &str) -> Option<(u64, u64, u64)> {
+/// x.y.z -> comparable tuple (semantic version compare, SPEC 17.3). Shared with
+/// `selfupdate`, which compares the same kind of tag against the build version.
+pub(crate) fn parse_semver(v: &str) -> Option<(u64, u64, u64)> {
     let mut parts = v.split('.');
     let a = parts.next()?.parse().ok()?;
     let b = parts.next()?.parse().ok()?;

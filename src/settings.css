@@ -135,8 +135,22 @@
   outline-offset: 2px;
 }
 
-.save {
-  margin-top: 16px;
+/* The action bar. It is a sibling of `.pane`, not a child, so it never scrolls:
+   the sheet's content is taller than a short work area can show (PLAN §4), and
+   the primary action has to stay reachable. `flex: none` keeps it at its natural
+   height while `.pane` absorbs every pixel the card was given. No background is
+   needed: nothing can scroll underneath a sibling. */
+#root > .footer {
+  flex: none;
+  padding: 12px 14px 14px;
+  /* 1px separator, drawn as a shadow so it cannot add to the height the sheet
+     reports to the backend */
+  box-shadow: 0 -1px 0 var(--hair);
+}
+
+#root > .footer .save {
+  width: 100%;
+  margin-top: 0;
 }
 
 /* ---------- sections (PLAN §4: general / Kimi read-only / DeepSeek) ----------
@@ -236,4 +250,19 @@
 }
 .note.bad {
   color: var(--danger);
+}
+
+/* ---------- App / self-update check (PLAN §5.4) ----------
+   `auto-fit` instead of the fixed two-column `.actions` above: the lone
+   "Check for updates" button takes the full width until a release adds its
+   sibling, and no rule has to know which of the two is on screen. */
+.update-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.update-actions .btn:disabled {
+  color: var(--ink-2);
+  cursor: default;
 }

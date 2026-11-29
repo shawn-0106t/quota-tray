@@ -7,6 +7,36 @@ the English notes first, then the Chinese mirror.
 
 ## [Unreleased]
 
+### Added
+
+- The settings sheet has an `App` section: the version this build was compiled
+  from, plus a check against the latest published GitHub release. When a newer
+  tag exists the row reads `1.0.4 → 1.0.5` and **Open release page** goes
+  straight to it, where the portable exe sits. It is a check only — nothing is
+  downloaded, nothing is replaced, and nothing about the user leaves the
+  machine. Command line: `--test-app-update`.
+
+### Changed
+
+- The settings sheet's `Save settings` button now sits in a fixed footer instead
+  of at the end of the scrolling content. Adding the `App` section pushed the
+  sheet to 756px, and on a short work area (752px here, so a 677px window) the
+  button started below the fold — the sheet had only ~19px of headroom, so no
+  amount of tightening would have fixed it. The card is now title bar / scrolling
+  pane / footer, and only the middle scrolls; the height the window receives
+  includes the footer.
+
+### 中文
+
+- **新增**：设置窗多了 `App` 分区——当前构建的版本号，以及与 GitHub 最新已发布 Release 的比对。
+  有新版本时那一行显示 `1.0.4 → 1.0.5`，**Open release page** 直接打开该 Release（便携 exe 就在
+  那里）。这里**只检查，不下载也不替换**，也不把任何与用户相关的信息发出去。命令行自检：
+  `--test-app-update`。
+- **变更**：设置窗的 `Save settings` 从滚动内容末尾移到固定底栏。加了 `App` 分区后抽屉内容是
+  756 px，在矮工作区（本机 752 px，即 677 px 窗口）上按钮直接落到折叠线以下——收起态本来只剩约
+  19 px 余量，再怎么压缩也装不下，所以改结构：卡片变成 标题栏 / 滚动区 / 底栏，只有中间滚，
+  上报给窗口的高度把底栏也算进去。
+
 ## [1.0.4] — 2026-11-21
 
 ### Fixed

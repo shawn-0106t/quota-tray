@@ -253,6 +253,12 @@ def build() -> str:
           set(settings, 'kimi-credential', 'OAuth token \\u00b7 expires 17:20');
           set(settings, 'ds-api-key', 'Configured');
           set(settings, 'ds-user-token', 'Configured');
+          // The update-available state, because it is the one that shows both
+          // buttons: up to date hides "Open release page" entirely.
+          set(settings, 'app-version', '1.0.4 \\u2192 1.0.5');
+          set(settings, 'app-update-note', 'A newer version is available. Download it over this exe.');
+          show(settings, 'app-update-note', true);
+          show(settings, 'btn-open-release', true);
         }
 
         // ---- skills ----
@@ -460,7 +466,7 @@ def build() -> str:
   <main class="stack">
     {window('Main panel - Kimi', 'Provider tab on Kimi: quota readout, the local cache/decode block, Extra usage and the CLI row.', 'win-main win-kimi', panel_kimi, 424)}
     {window('Main panel - DeepSeek', 'Provider tab on DeepSeek: balance, four model rows (token-share bars) and the month total.', 'win-main win-deepseek', panel_ds, 424)}
-    {window('Settings', 'General preferences, the read-only Kimi section and the DeepSeek credentials block with its manual fallback.', 'win-settings', settings, 404)}
+    {window('Settings', 'General preferences, the read-only Kimi section, the DeepSeek credentials block with its manual fallback, and the App section with the version check.', 'win-settings', settings, 404)}
     {window('Skills', 'Kimi skills, read-only and lazy-loaded. Fixed 404x520 window.', 'win-skills', skills, 404)}
     {window('Tray menu', 'Right click on the tray icon; 188px wide, height follows the five rows.', 'win-menu', menu, 188)}
     <section class="card">

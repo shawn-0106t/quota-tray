@@ -641,8 +641,15 @@ body {
   outline: 2px solid var(--accent-bar);
   outline-offset: 2px;
 }
-.win-settings .save{
-  margin-top: 16px;
+.win-settings .root > .footer{
+  flex: none;
+  padding: 12px 14px 14px;
+  
+  box-shadow: 0 -1px 0 var(--hair);
+}
+.win-settings .root > .footer .save{
+  width: 100%;
+  margin-top: 0;
 }
 .win-settings .sect{
   margin-top: 18px;
@@ -725,6 +732,16 @@ body {
 }
 .win-settings .note.bad{
   color: var(--danger);
+}
+.win-settings .update-actions{
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.win-settings .update-actions .btn:disabled{
+  color: var(--ink-2);
+  cursor: default;
 }
 
     /* ---------- skills.css ---------- */
@@ -825,6 +842,9 @@ body {
 .win-skills .list::-webkit-scrollbar-thumb{
   background: var(--hair);
   border-radius: 3px;
+}
+.win-skills .list:hover::-webkit-scrollbar-thumb{
+  background: var(--ink-3);
 }
 .win-skills .list::-webkit-scrollbar-track{
   background: transparent;
@@ -1218,7 +1238,7 @@ body {
     
       <section class="card">
         <h2>Settings</h2>
-        <p>General preferences, the read-only Kimi section and the DeepSeek credentials block with its manual fallback.</p>
+        <p>General preferences, the read-only Kimi section, the DeepSeek credentials block with its manual fallback, and the App section with the version check.</p>
         <div class="win win-settings" style="width: 404px"><div class="root">
       <!-- Title bar: wordmark + close, whole row draggable -->
       <div class="hdr" id="titlebar">
@@ -1337,6 +1357,29 @@ body {
           </details>
         </div>
 
+        <!-- App: this build's own version and a link to its release page. Check
+             only — the app ships as a portable exe, so the update itself is a
+             download the user performs (PLAN §5.4). -->
+        <div class="sect">
+          <div class="label">App</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Quota Tray</span>
+              <span class="row-value muted" id="app-version">--</span>
+            </div>
+          </div>
+          <div class="update-actions">
+            <button class="btn" id="btn-check-update">Check for updates</button>
+            <button class="btn" id="btn-open-release" hidden>Open release page</button>
+          </div>
+          <div class="note" id="app-update-note" hidden></div>
+        </div>
+      </div>
+
+      <!-- The action bar lives OUTSIDE the scroll box (PLAN §4): the sheet is
+           taller than a short work area can show, and the primary action must not
+           be the thing that scrolls under the fold. -->
+      <div class="footer">
         <button class="btn save" id="btn-save">Save settings</button>
       </div>
     </div></div>
@@ -1542,6 +1585,12 @@ body {
           set(settings, 'kimi-credential', 'OAuth token \u00b7 expires 17:20');
           set(settings, 'ds-api-key', 'Configured');
           set(settings, 'ds-user-token', 'Configured');
+          // The update-available state, because it is the one that shows both
+          // buttons: up to date hides "Open release page" entirely.
+          set(settings, 'app-version', '1.0.4 \u2192 1.0.5');
+          set(settings, 'app-update-note', 'A newer version is available. Download it over this exe.');
+          show(settings, 'app-update-note', true);
+          show(settings, 'btn-open-release', true);
         }
 
         // ---- skills ----

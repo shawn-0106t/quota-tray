@@ -1,0 +1,55 @@
+{
+  "url": "https://api.github.com/repos/shawn-0106t/quota-tray/releases/2718281828",
+  "assets_url": "https://api.github.com/repos/shawn-0106t/quota-tray/releases/2718281828/assets",
+  "upload_url": "https://uploads.github.com/repos/shawn-0106t/quota-tray/releases/2718281828/assets{?name,label}",
+  "html_url": "https://github.com/shawn-0106t/quota-tray/releases/tag/v1.0.5",
+  "id": 2718281828,
+  "node_id": "RE_kwDORQuotaTray4Ki1Ln",
+  "tag_name": "v1.0.5",
+  "target_commitish": "main",
+  "name": "v1.0.5",
+  "draft": false,
+  "prerelease": false,
+  "created_at": "2026-11-22T08:41:12Z",
+  "published_at": "2026-11-22T09:02:55Z",
+  "author": {
+    "login": "shawn-0106t",
+    "id": 1,
+    "type": "User"
+  },
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/shawn-0106t/quota-tray/releases/assets/1",
+      "id": 1,
+      "name": "QuotaTray.exe",
+      "label": "",
+      "state": "uploaded",
+      "content_type": "application/octet-stream",
+      "size": 7215104,
+      "download_count": 12
+    },
+    {
+      "url": "https://api.github.com/repos/shawn-0106t/quota-tray/releases/assets/2",
+      "id": 2,
+      "name": "QuotaTray-v1.0.5.zip",
+      "label": "",
+      "state": "uploaded",
+      "content_type": "application/zip",
+      "size": 918273,
+      "download_count": 3
+    },
+    {
+      "url": "https://api.github.com/repos/shawn-0106t/quota-tray/releases/assets/3",
+      "id": 3,
+      "name": "SHA256SUMS.txt",
+      "label": "",
+      "state": "uploaded",
+      "content_type": "text/plain",
+      "size": 188,
+      "download_count": 2
+    }
+  ],
+  "tarball_url": "https://api.github.com/repos/shawn-0106t/quota-tray/tarball/v1.0.5",
+  "zipball_url": "https://api.github.com/repos/shawn-0106t/quota-tray/zipball/v1.0.5",
+  "body": "### Added\n- Version check in the settings sheet.\n"
+}

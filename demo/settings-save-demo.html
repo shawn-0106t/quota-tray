@@ -1,0 +1,1304 @@
+<!doctype html>
+<html lang="zh" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quota Tray - settings sheet: where does Save go?</title>
+  <!--
+    FROZEN decision record (2026-11-29) - do not evolve. The question - where
+    `Save settings` goes now that the sheet is taller than a short work area can
+    show - was settled in favour of option C, and PLAN.md §4 records the answer.
+    This page keeps the four candidates side by side, each drawn inside a
+    404x677 window (the real cap on a 752px work area) from the settings.html
+    and settings.css of that day. C is what ships; A, B and D are the rejected
+    alternatives. ?theme=dark switches the tokens.
+  -->
+  <style>
+    /* ---------- theme.css (shared tokens + primitives, unscoped) ---------- */
+    /* Quota Tray — shared tokens and window chrome.
+   Single source of colour/type primitives; the layout files (main.css,
+   settings.css, skills.css, menu.css) only place them.
+   Token table: PLAN.md section 3.2. Visual reference: demo/panel-demo-e.html. */
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --paper: #fbfaf9;
+  --ink-1: #000000e6;
+  --ink-2: #00000099;
+  /* 44%: the only consumer is the hovered scrollbar thumb, which is the one
+     affordance telling you the pane scrolls — WCAG 1.4.11 wants 3:1 for it
+     (30% measured 2.11:1). check_contrast.py enforces this pair. */
+  --ink-3: #00000070;
+  --hair: #00000021;
+  --hair-soft: #00000012;
+  --accent: #8c74b1;
+  --accent-bar: #7d61a6;
+  --accent-ink: #6c5293;
+  /* 18%: matches the dark badge's lift off the paper (~1.22:1); 10% read as
+     washed out next to it. Ink on this fill is 5.04:1. */
+  --tint: #8c74b12e;
+  --seg-track: #f1f0ec;
+  --seg-on: #ffffff;
+  /* the selected cell is ringed with the accent: fill alone was 1.14:1
+     against the track, under WCAG 1.4.11's 3:1 for a state cue */
+  --seg-ring: #7d61a6;
+  --danger: #b42318;
+  --shadow: 0 8px 18px #0000001f;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #181817;
+  --ink-1: #ffffffd6;
+  --ink-2: #ffffff8f;
+  /* 36%: same 3:1 rule, dark paper (26% measured 2.34:1). */
+  --ink-3: #ffffff5c;
+  --hair: #ffffff1f;
+  --hair-soft: #ffffff12;
+  --accent: #9d88bc;
+  --accent-bar: #9d88bc;
+  --accent-ink: #b5abc4;
+  --tint: #9d88bc26;
+  --seg-track: #262624;
+  --seg-on: #3a3a37;
+  --seg-ring: #9d88bc;
+  --danger: #ff6b6b;
+  --shadow: 0 8px 18px #00000059;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family:
+    'Segoe UI',
+    system-ui,
+    -apple-system,
+    'PingFang SC',
+    'Microsoft YaHei UI',
+    'Microsoft YaHei',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-1);
+}
+
+/* Window shell: the CSS paints the card (radius, hairline, shadow) on a
+   transparent window; Rust opts every window out of DWM auto-rounding.
+   The 28px margin is shadow fade room, not layout. */
+#root {
+  margin: 28px;
+  background: var(--paper);
+  border: 1px solid var(--hair);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+/* ---------- header: wordmark + right-aligned meta/close ---------- */
+.hdr {
+  padding: 12px 14px 0;
+}
+.hdr-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.brand {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-1);
+  white-space: nowrap;
+}
+.stamp {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.stamp.bad {
+  color: var(--danger);
+}
+
+.pane {
+  padding: 0 14px;
+}
+
+/* ---------- type primitives ---------- */
+.label {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  line-height: 1.2;
+}
+
+.note {
+  margin-top: 7px;
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+
+/* ---------- readout field ---------- */
+.quota {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-bottom: 10px;
+}
+.field {
+  padding: 10px 0 11px;
+}
+.num {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  margin-top: 6px;
+}
+.num b {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.num .unit {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.num.is-danger b,
+.num.is-danger .unit {
+  color: var(--danger);
+}
+
+/* ---------- progress bar: 4px capsule ---------- */
+.bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--hair-soft);
+  margin-top: 9px;
+  overflow: hidden;
+}
+.bar > i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent-bar);
+  transition: width 200ms ease;
+}
+
+/* ---------- hairline rows ---------- */
+.row {
+  border-top: 1px solid var(--hair);
+  padding: 9px 0;
+}
+.pane > .row:last-child {
+  padding-bottom: 10px;
+}
+.row-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.row-label {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.row-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-1);
+}
+.row-value.muted {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.row-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- chip (tag) ---------- */
+.badge {
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--accent-ink);
+  background: var(--tint);
+  border-radius: 4px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+/* ---------- segmented control (equal cells, hairline ring on the active one) ---------- */
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--seg-track);
+  border-radius: 12px;
+}
+.seg label {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+.seg input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.seg .seg-item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.seg .seg-item:hover {
+  color: var(--ink-1);
+}
+.seg input:checked + .seg-item {
+  background: var(--seg-on);
+  color: var(--ink-1);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--seg-ring);
+}
+.seg input:focus-visible + .seg-item {
+  outline: 2px solid var(--accent-bar);
+  outline-offset: 1px;
+}
+
+/* ---------- ghost button (footer actions, form actions) ---------- */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 34px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-1);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.btn:hover {
+  background: var(--seg-track);
+}
+
+/* ---------- window close (settings / skills title bar) ---------- */
+.chrome-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin-right: -4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.chrome-close:hover {
+  background: var(--seg-track);
+  color: var(--ink-1);
+}
+
+/* ---------- focus ---------- */
+:focus-visible {
+  outline: 2px solid var(--accent-bar);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+
+    /* ---------- settings.css, scoped to a frame ---------- */
+    .frame .root{
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 56px);
+}
+.frame .root > .pane{
+  overflow-y: auto;
+}
+.frame .root > .pane::-webkit-scrollbar{
+  width: 8px;
+  height: 8px;
+}
+.frame .root > .pane::-webkit-scrollbar-track{
+  background: transparent;
+}
+.frame .root > .pane::-webkit-scrollbar-thumb{
+  background: var(--hair);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+.frame .root > .pane:hover::-webkit-scrollbar-thumb{
+  background: var(--ink-3);
+  background-clip: padding-box;
+}
+.frame #titlebar{
+  cursor: default;
+  flex: none;
+  padding-bottom: 14px;
+}
+.frame .pane{
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 14px;
+}
+.frame .pane > *{
+  flex: none;
+}
+.frame .pane .seg{
+  margin-top: 8px;
+}
+.frame .section-gap{
+  margin-top: 18px;
+}
+.frame .switch-row{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 20px;
+  border-top: 1px solid var(--hair);
+  padding-top: 12px;
+  cursor: pointer;
+}
+.frame .switch-row input{
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.frame .switch{
+  position: relative;
+  width: 38px;
+  height: 20px;
+  flex: none;
+  border: 1px solid var(--ink-2);
+  border-radius: 9999px;
+  background: transparent;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+.frame .switch::after{
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink-2);
+  transition:
+    transform 150ms ease,
+    background-color 150ms ease;
+}
+.frame .switch-row input:checked + .switch{
+  background: var(--ink-1);
+  border-color: var(--ink-1);
+}
+.frame .switch-row input:checked + .switch::after{
+  background: var(--paper);
+  transform: translateX(18px);
+}
+.frame .switch-row input:focus-visible + .switch{
+  outline: 2px solid var(--accent-bar);
+  outline-offset: 2px;
+}
+.frame .save{
+  margin-top: 16px;
+}
+.frame .sect{
+  margin-top: 18px;
+  border-top: 1px solid var(--hair);
+  padding-top: 12px;
+}
+.frame .sect > .label + .row{
+  border-top: 0;
+  padding-top: 6px;
+}
+.frame .row-value.bad{
+  color: var(--danger);
+}
+.frame .actions{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 12px;
+}
+.frame .more{
+  margin-top: 12px;
+  border-top: 1px solid var(--hair);
+  padding-top: 10px;
+}
+.frame .more summary{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-2);
+  cursor: pointer;
+  list-style: none;
+}
+.frame .more summary::-webkit-details-marker{
+  display: none;
+}
+.frame .more summary::after{
+  content: '+';
+  font-size: 12px;
+}
+.frame .more[open] summary::after{
+  content: '\2212';
+}
+.frame .more summary:hover{
+  color: var(--ink-1);
+}
+.frame .cred-field{
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.frame .cred-field input{
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-1);
+  font-family: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.frame .cred-field input::placeholder{
+  color: var(--ink-2);
+  opacity: 1;
+}
+.frame .cred-field input:focus-visible{
+  outline: 2px solid var(--accent-bar);
+  outline-offset: 1px;
+}
+.frame .more .btn{
+  width: 100%;
+  margin-top: 10px;
+}
+.frame .more .btn:disabled{
+  color: var(--ink-2);
+  cursor: default;
+}
+.frame .note.bad{
+  color: var(--danger);
+}
+.frame .update-actions{
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.frame .update-actions .btn:disabled{
+  color: var(--ink-2);
+  cursor: default;
+}
+
+    /* ---------- demo shell ---------- */
+    /* theme.css makes html/body transparent with `overflow: hidden` (the app's
+       windows never scroll), so the stage is this page's own: a flat colour per
+       theme, and scrolling restored. `--track` is NOT a token — reaching for it
+       leaves the dark page light with light text on it. */
+    html, body { overflow: auto; }
+    html, body { background: #e7e7e4; }
+    html[data-theme='dark'], html[data-theme='dark'] body { background: #0d0d0c; }
+    body {
+      margin: 0;
+      padding: 32px 36px 48px;
+      color: var(--ink-1);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    header { max-width: 1780px; margin: 0 auto 26px; }
+    h1 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+    .lede { margin: 0; max-width: 76ch; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+    .lede code, .option code {
+      font-family: inherit;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--seg-track);
+      color: var(--ink-1);
+      font-size: 12px;
+    }
+    .tools { display: flex; gap: 8px; margin-top: 16px; align-items: center; }
+    .tools button {
+      height: 30px; padding: 0 14px;
+      border: 1px solid var(--hair); border-radius: 8px;
+      background: none; color: var(--ink-1);
+      font: inherit; font-size: 12px; cursor: pointer;
+    }
+    .tools button[aria-pressed='true'] {
+      background: var(--seg-on); box-shadow: inset 0 0 0 1px var(--seg-ring);
+    }
+    .grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 30px 34px;
+      max-width: 1780px;
+      margin: 0 auto;
+      align-items: flex-start;
+    }
+    .option { width: 404px; }
+    .option h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+    .option p { margin: 0 0 10px; font-size: 11.5px; line-height: 1.55; color: var(--ink-2); }
+    .option .cost { margin: 10px 0 0; max-width: 40ch; }
+    
+    /* ---------- the demo frame: a real window, at its real capped height ------
+       The window is 404 wide including the 28px shadow room per side, and 677
+       tall on a 752px work area. `overflow: hidden` is the window edge, so a
+       card that does not fit is cut exactly as the real one is. ----------------- */
+    .frame {
+      position: relative;
+      width: 404px;
+      height: 677px;
+      flex: none;
+      overflow: hidden;
+      border-radius: 4px;
+      /* a hairline so the invisible window edge is visible in the demo */
+      outline: 1px dashed color-mix(in srgb, var(--ink-3) 55%, transparent);
+      outline-offset: -1px;
+    }
+    /* `100vh` means the browser window here, not the app window: pin the card to
+       the cap the backend would apply on this work area. */
+    .frame .root { max-height: 621px; }
+
+    /* ---------- B: the save bar sticks to the bottom of the scroll box -------
+       No DOM change. The bar swallows the pane's own 14px bottom padding so the
+       button keeps the gap it has today, and its paper background is what keeps
+       the rows from showing through while they slide underneath. The hairline
+       plus the upward shadow is what says "this is pinned, the rest scrolls". */
+    .v-b .save-bar {
+      position: sticky;
+      bottom: 0;
+      margin-bottom: -14px;
+      padding: 12px 0 14px;
+      background: var(--paper);
+      box-shadow: 0 -1px 0 var(--hair), 0 -10px 10px -10px rgba(0, 0, 0, 0.18);
+    }
+    .v-b .save-bar .save { margin-top: 0; }
+
+    /* ---------- C: a fixed footer under the scroll box ----------------------
+       The card is already a flex column; the pane takes the remaining height and
+       the footer never scrolls. Same 14px rhythm as the pane's bottom padding. */
+    .v-c .root { display: flex; flex-direction: column; }
+    .v-c .root > .pane { flex: 1 1 auto; min-height: 0; }
+    .v-c .footer {
+      flex: none;
+      padding: 12px 14px 14px;
+      background: var(--paper);
+      box-shadow: 0 -1px 0 var(--hair);
+    }
+    .v-c .footer .save { width: 100%; margin-top: 0; }
+
+    /* ---------- D: nothing to save ------------------------------------------ */
+    .v-d .apply-note { margin-top: 10px; }
+    
+  </style>
+</head>
+<body>
+  <header>
+    <h1>设置窗：<code>Save settings</code> 该待在哪</h1>
+    <p class="lede">
+      抽屉内容 746 px，窗口上限 677 px（752 逻辑工作区 × 90%），卡片被夹到
+      621 px —— 底部 125 px（含保存按钮）默认在折叠线下。四个版式都按真实尺寸画在
+      677 px 高的窗口里：虚线是窗口边缘，卡片超出就被裁掉，跟真机一样。
+      数据取自 <code>settings.html</code> 与 <code>src/settings.css</code>，不是手绘稿。
+    </p>
+    <div class="tools">
+      <button id="t-light" aria-pressed="true">Light</button>
+      <button id="t-dark" aria-pressed="false">Dark</button>
+      <span class="lede">暗色下 <code>--hair</code> 的 1px 分隔线才是真正的检验点。</span>
+    </div>
+  </header>
+
+  <main class="grid">
+      <section class="option">
+        <h2>A · 现状（基线）</h2>
+        <p class="what">内容 746 px，可见 621 px。滚到底才摸得到 <code>Save settings</code>。</p>
+        <div class="frame v-a"><div class="root">
+      <!-- Title bar: wordmark + close, whole row draggable -->
+      <div class="hdr" id="titlebar">
+        <div class="hdr-top">
+          <span class="brand">Quota Tray Settings</span>
+          <button class="chrome-close" id="btn-close" title="Close">&#10005;</button>
+        </div>
+      </div>
+
+      <div class="pane">
+        <!-- General (PLAN §4): the three persisted preferences -->
+        <div class="label">Theme</div>
+        <div class="seg" role="radiogroup" aria-label="Theme">
+          <label>
+            <input type="radio" name="theme" value="system" />
+            <span class="seg-item">System</span>
+          </label>
+          <label>
+            <input type="radio" name="theme" value="light" />
+            <span class="seg-item">Light</span>
+          </label>
+          <label>
+            <input type="radio" name="theme" value="dark" />
+            <span class="seg-item">Dark</span>
+          </label>
+        </div>
+
+        <div class="label section-gap">Refresh interval</div>
+        <div class="seg" role="radiogroup" aria-label="Refresh interval">
+          <label>
+            <input type="radio" name="interval" value="1" />
+            <span class="seg-item">1 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="5" />
+            <span class="seg-item">5 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="10" />
+            <span class="seg-item">10 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="30" />
+            <span class="seg-item">30 min</span>
+          </label>
+        </div>
+
+        <label class="switch-row">
+          <span class="row-label">Launch at Windows startup</span>
+          <input type="checkbox" id="autostart" role="switch" />
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+
+        <!-- Kimi: read-only (PLAN §4). No value of the token ever reaches here. -->
+        <div class="sect">
+          <div class="label">Kimi</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">CLI version</span>
+              <span class="row-value muted" id="kimi-version">--</span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Credential</span>
+              <span class="row-value muted" id="kimi-credential">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- DeepSeek: statuses + sign-in + the manual fallback (PLAN §4). -->
+        <div class="sect">
+          <div class="label">DeepSeek</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">API key</span>
+              <span class="row-value muted" id="ds-api-key">--</span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Usage token</span>
+              <span class="row-value muted" id="ds-user-token">--</span>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn" id="btn-sign-in">Sign in…</button>
+            <button class="btn" id="btn-clear">Clear</button>
+          </div>
+          <div class="note" id="ds-note" hidden></div>
+
+          <details class="more" id="manual">
+            <summary>Paste a credential instead</summary>
+            <label class="cred-field">
+              <span class="row-label">API key</span>
+              <input
+                type="password"
+                id="in-api-key"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Verified before it is saved"
+              />
+            </label>
+            <label class="cred-field">
+              <span class="row-label">Usage token</span>
+              <input
+                type="password"
+                id="in-user-token"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="JSON.parse(localStorage.userToken).value"
+              />
+            </label>
+            <div class="note" id="cred-note" hidden></div>
+            <button class="btn" id="btn-save-cred">Save credentials</button>
+          </details>
+        </div>
+
+        <!-- App: this build's own version and a link to its release page. Check
+             only — the app ships as a portable exe, so the update itself is a
+             download the user performs (PLAN §5.4). -->
+        <div class="sect">
+          <div class="label">App</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Quota Tray</span>
+              <span class="row-value muted" id="app-version">--</span>
+            </div>
+          </div>
+          <div class="update-actions">
+            <button class="btn" id="btn-check-update">Check for updates</button>
+            <button class="btn" id="btn-open-release" hidden>Open release page</button>
+          </div>
+          <div class="note" id="app-update-note" hidden></div>
+        </div>
+
+        <button class="btn save" id="btn-save">Save settings</button>
+      </div>
+    </div></div>
+        <p class="cost">不改。这是要修的那一版：主操作默认在折叠线下 125 px。</p>
+      </section>
+      <section class="option">
+        <h2>B · 吸底保存栏</h2>
+        <p class="what">按钮常驻卡片底部，内容从它下面滚过。</p>
+        <div class="frame v-b"><div class="root">
+      <!-- Title bar: wordmark + close, whole row draggable -->
+      <div class="hdr" id="titlebar">
+        <div class="hdr-top">
+          <span class="brand">Quota Tray Settings</span>
+          <button class="chrome-close" id="btn-close" title="Close">&#10005;</button>
+        </div>
+      </div>
+
+      <div class="pane">
+        <!-- General (PLAN §4): the three persisted preferences -->
+        <div class="label">Theme</div>
+        <div class="seg" role="radiogroup" aria-label="Theme">
+          <label>
+            <input type="radio" name="theme" value="system" />
+            <span class="seg-item">System</span>
+          </label>
+          <label>
+            <input type="radio" name="theme" value="light" />
+            <span class="seg-item">Light</span>
+          </label>
+          <label>
+            <input type="radio" name="theme" value="dark" />
+            <span class="seg-item">Dark</span>
+          </label>
+        </div>
+
+        <div class="label section-gap">Refresh interval</div>
+        <div class="seg" role="radiogroup" aria-label="Refresh interval">
+          <label>
+            <input type="radio" name="interval" value="1" />
+            <span class="seg-item">1 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="5" />
+            <span class="seg-item">5 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="10" />
+            <span class="seg-item">10 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="30" />
+            <span class="seg-item">30 min</span>
+          </label>
+        </div>
+
+        <label class="switch-row">
+          <span class="row-label">Launch at Windows startup</span>
+          <input type="checkbox" id="autostart" role="switch" />
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+
+        <!-- Kimi: read-only (PLAN §4). No value of the token ever reaches here. -->
+        <div class="sect">
+          <div class="label">Kimi</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">CLI version</span>
+              <span class="row-value muted" id="kimi-version">--</span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Credential</span>
+              <span class="row-value muted" id="kimi-credential">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- DeepSeek: statuses + sign-in + the manual fallback (PLAN §4). -->
+        <div class="sect">
+          <div class="label">DeepSeek</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">API key</span>
+              <span class="row-value muted" id="ds-api-key">--</span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Usage token</span>
+              <span class="row-value muted" id="ds-user-token">--</span>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn" id="btn-sign-in">Sign in…</button>
+            <button class="btn" id="btn-clear">Clear</button>
+          </div>
+          <div class="note" id="ds-note" hidden></div>
+
+          <details class="more" id="manual">
+            <summary>Paste a credential instead</summary>
+            <label class="cred-field">
+              <span class="row-label">API key</span>
+              <input
+                type="password"
+                id="in-api-key"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Verified before it is saved"
+              />
+            </label>
+            <label class="cred-field">
+              <span class="row-label">Usage token</span>
+              <input
+                type="password"
+                id="in-user-token"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="JSON.parse(localStorage.userToken).value"
+              />
+            </label>
+            <div class="note" id="cred-note" hidden></div>
+            <button class="btn" id="btn-save-cred">Save credentials</button>
+          </details>
+        </div>
+
+        <!-- App: this build's own version and a link to its release page. Check
+             only — the app ships as a portable exe, so the update itself is a
+             download the user performs (PLAN §5.4). -->
+        <div class="sect">
+          <div class="label">App</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Quota Tray</span>
+              <span class="row-value muted" id="app-version">--</span>
+            </div>
+          </div>
+          <div class="update-actions">
+            <button class="btn" id="btn-check-update">Check for updates</button>
+            <button class="btn" id="btn-open-release" hidden>Open release page</button>
+          </div>
+          <div class="note" id="app-update-note" hidden></div>
+        </div>
+
+        <div class="save-bar"><button class="btn save" id="btn-save">Save settings</button></div>
+      </div>
+    </div></div>
+        <p class="cost">只加 CSS + 一个 wrapper：<code>.save-bar { position: sticky; bottom: 0 }</code>（把 <code>.pane</code> 的 14px 底距挪进 bar）。<b>内容装得下时它和今天一模一样</b>——sticky 不生效，高度也不变，<code>reportHeight()</code> 不用改；装不下时按钮才吸底。代价：滚动时按钮浮在内容上，靠纸色底遮住下面那一行。</p>
+      </section>
+      <section class="option">
+        <h2>C · 固定底栏</h2>
+        <p class="what">卡片拆成 header / 滚动区 / 底栏三段，只有中间滚。</p>
+        <div class="frame v-c"><div class="root">
+      <!-- Title bar: wordmark + close, whole row draggable -->
+      <div class="hdr" id="titlebar">
+        <div class="hdr-top">
+          <span class="brand">Quota Tray Settings</span>
+          <button class="chrome-close" id="btn-close" title="Close">&#10005;</button>
+        </div>
+      </div>
+
+      <div class="pane">
+        <!-- General (PLAN §4): the three persisted preferences -->
+        <div class="label">Theme</div>
+        <div class="seg" role="radiogroup" aria-label="Theme">
+          <label>
+            <input type="radio" name="theme" value="system" />
+            <span class="seg-item">System</span>
+          </label>
+          <label>
+            <input type="radio" name="theme" value="light" />
+            <span class="seg-item">Light</span>
+          </label>
+          <label>
+            <input type="radio" name="theme" value="dark" />
+            <span class="seg-item">Dark</span>
+          </label>
+        </div>
+
+        <div class="label section-gap">Refresh interval</div>
+        <div class="seg" role="radiogroup" aria-label="Refresh interval">
+          <label>
+            <input type="radio" name="interval" value="1" />
+            <span class="seg-item">1 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="5" />
+            <span class="seg-item">5 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="10" />
+            <span class="seg-item">10 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="30" />
+            <span class="seg-item">30 min</span>
+          </label>
+        </div>
+
+        <label class="switch-row">
+          <span class="row-label">Launch at Windows startup</span>
+          <input type="checkbox" id="autostart" role="switch" />
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+
+        <!-- Kimi: read-only (PLAN §4). No value of the token ever reaches here. -->
+        <div class="sect">
+          <div class="label">Kimi</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">CLI version</span>
+              <span class="row-value muted" id="kimi-version">--</span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Credential</span>
+              <span class="row-value muted" id="kimi-credential">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- DeepSeek: statuses + sign-in + the manual fallback (PLAN §4). -->
+        <div class="sect">
+          <div class="label">DeepSeek</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">API key</span>
+              <span class="row-value muted" id="ds-api-key">--</span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Usage token</span>
+              <span class="row-value muted" id="ds-user-token">--</span>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn" id="btn-sign-in">Sign in…</button>
+            <button class="btn" id="btn-clear">Clear</button>
+          </div>
+          <div class="note" id="ds-note" hidden></div>
+
+          <details class="more" id="manual">
+            <summary>Paste a credential instead</summary>
+            <label class="cred-field">
+              <span class="row-label">API key</span>
+              <input
+                type="password"
+                id="in-api-key"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Verified before it is saved"
+              />
+            </label>
+            <label class="cred-field">
+              <span class="row-label">Usage token</span>
+              <input
+                type="password"
+                id="in-user-token"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="JSON.parse(localStorage.userToken).value"
+              />
+            </label>
+            <div class="note" id="cred-note" hidden></div>
+            <button class="btn" id="btn-save-cred">Save credentials</button>
+          </details>
+        </div>
+
+        <!-- App: this build's own version and a link to its release page. Check
+             only — the app ships as a portable exe, so the update itself is a
+             download the user performs (PLAN §5.4). -->
+        <div class="sect">
+          <div class="label">App</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Quota Tray</span>
+              <span class="row-value muted" id="app-version">--</span>
+            </div>
+          </div>
+          <div class="update-actions">
+            <button class="btn" id="btn-check-update">Check for updates</button>
+            <button class="btn" id="btn-open-release" hidden>Open release page</button>
+          </div>
+          <div class="note" id="app-update-note" hidden></div>
+        </div>
+
+      </div>
+      <div class="footer"><button class="btn save" id="btn-save">Save settings</button></div>
+    </div></div>
+        <p class="cost">改结构：<code>settings.html</code> 把按钮移出 <code>.pane</code>，<code>settings.css</code> 给底栏让出高度，<code>settings.ts</code> 的 <code>reportHeight()</code> 要把底栏算回去（现在的公式是 header + pane.scrollHeight + 边框）。内容与操作彻底分区，滚动条不穿过按钮；代价：<b>所有尺寸下</b>都多一条分隔线和一层底栏，即使 1440p 上内容本来装得下。</p>
+      </section>
+      <section class="option">
+        <h2>D · 即时生效（去掉保存按钮）</h2>
+        <p class="what">主题 / 间隔 / 自启改动即写盘，没有 Save。</p>
+        <div class="frame v-d"><div class="root">
+      <!-- Title bar: wordmark + close, whole row draggable -->
+      <div class="hdr" id="titlebar">
+        <div class="hdr-top">
+          <span class="brand">Quota Tray Settings</span>
+          <button class="chrome-close" id="btn-close" title="Close">&#10005;</button>
+        </div>
+      </div>
+
+      <div class="pane">
+        <!-- General (PLAN §4): the three persisted preferences -->
+        <div class="label">Theme</div>
+        <div class="seg" role="radiogroup" aria-label="Theme">
+          <label>
+            <input type="radio" name="theme" value="system" />
+            <span class="seg-item">System</span>
+          </label>
+          <label>
+            <input type="radio" name="theme" value="light" />
+            <span class="seg-item">Light</span>
+          </label>
+          <label>
+            <input type="radio" name="theme" value="dark" />
+            <span class="seg-item">Dark</span>
+          </label>
+        </div>
+
+        <div class="label section-gap">Refresh interval</div>
+        <div class="seg" role="radiogroup" aria-label="Refresh interval">
+          <label>
+            <input type="radio" name="interval" value="1" />
+            <span class="seg-item">1 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="5" />
+            <span class="seg-item">5 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="10" />
+            <span class="seg-item">10 min</span>
+          </label>
+          <label>
+            <input type="radio" name="interval" value="30" />
+            <span class="seg-item">30 min</span>
+          </label>
+        </div>
+
+        <label class="switch-row">
+          <span class="row-label">Launch at Windows startup</span>
+          <input type="checkbox" id="autostart" role="switch" />
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+
+        <div class="note apply-note">Changes apply as you pick them — there is no Save button.</div>
+
+        <!-- Kimi: read-only (PLAN §4). No value of the token ever reaches here. -->
+        <div class="sect">
+          <div class="label">Kimi</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">CLI version</span>
+              <span class="row-value muted" id="kimi-version">--</span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Credential</span>
+              <span class="row-value muted" id="kimi-credential">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- DeepSeek: statuses + sign-in + the manual fallback (PLAN §4). -->
+        <div class="sect">
+          <div class="label">DeepSeek</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">API key</span>
+              <span class="row-value muted" id="ds-api-key">--</span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Usage token</span>
+              <span class="row-value muted" id="ds-user-token">--</span>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn" id="btn-sign-in">Sign in…</button>
+            <button class="btn" id="btn-clear">Clear</button>
+          </div>
+          <div class="note" id="ds-note" hidden></div>
+
+          <details class="more" id="manual">
+            <summary>Paste a credential instead</summary>
+            <label class="cred-field">
+              <span class="row-label">API key</span>
+              <input
+                type="password"
+                id="in-api-key"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Verified before it is saved"
+              />
+            </label>
+            <label class="cred-field">
+              <span class="row-label">Usage token</span>
+              <input
+                type="password"
+                id="in-user-token"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="JSON.parse(localStorage.userToken).value"
+              />
+            </label>
+            <div class="note" id="cred-note" hidden></div>
+            <button class="btn" id="btn-save-cred">Save credentials</button>
+          </details>
+        </div>
+
+        <!-- App: this build's own version and a link to its release page. Check
+             only — the app ships as a portable exe, so the update itself is a
+             download the user performs (PLAN §5.4). -->
+        <div class="sect">
+          <div class="label">App</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Quota Tray</span>
+              <span class="row-value muted" id="app-version">--</span>
+            </div>
+          </div>
+          <div class="update-actions">
+            <button class="btn" id="btn-check-update">Check for updates</button>
+            <button class="btn" id="btn-open-release" hidden>Open release page</button>
+          </div>
+          <div class="note" id="app-update-note" hidden></div>
+        </div>
+
+      </div>
+    </div></div>
+        <p class="cost">改行为：三个控件加 change 监听，并且要一个不关窗的新命令——现在的 <code>save_settings</code> 末尾就会 <code>close_settings</code>，直接复用等于点一下把窗关掉。「够不到按钮」从根上消失；代价是失去「改一半反悔」，间隔一改两个 poller 立刻重启。</p>
+      </section>
+  </main>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(location.search);
+      function applyTheme(value, remember) {
+        const theme = value === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        for (const name of ['light', 'dark']) {
+          const button = document.getElementById('t-' + name);
+          if (button) button.setAttribute('aria-pressed', String(theme === name));
+        }
+        if (remember) {
+          const url = new URL(location.href);
+          url.searchParams.set('theme', theme);
+          history.replaceState(null, '', url);
+        }
+      }
+      applyTheme(params.get('theme'), false);
+      for (const name of ['light', 'dark']) {
+        const button = document.getElementById('t-' + name);
+        if (button) button.addEventListener('click', () => applyTheme(name, true));
+      }
+
+      // Fill the real DOM ids the way the live pages do, per frame. Duplicate ids
+      // across frames are fine here: every lookup is scoped to one frame.
+      for (const frame of document.querySelectorAll('.frame')) {
+        const set = (id, text) => {
+          const node = frame.querySelector('#' + id);
+          if (node) node.textContent = text;
+        };
+        const show = (id, visible) => {
+          const node = frame.querySelector('#' + id);
+          if (node) node.hidden = !visible;
+        };
+        frame.querySelector('input[value="system"]').checked = true;
+        frame.querySelector('input[value="5"]').checked = true;
+        frame.querySelector('#autostart').checked = true;
+        set('kimi-version', '0.39.1 \u2192 0.40.0');
+        set('kimi-credential', 'OAuth token \u00b7 expires 17:20');
+        set('ds-api-key', 'Configured');
+        set('ds-user-token', 'Configured');
+        set('app-version', '1.0.4 \u2192 1.0.5');
+        set('app-update-note', 'A newer version is available. Download it over this exe.');
+        show('app-update-note', true);
+        show('btn-open-release', true);
+      }
+    })();
+  </script>
+</body>
+</html>

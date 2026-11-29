@@ -2,6 +2,7 @@ use crate::deepseek::DeepseekResult;
 use crate::kimi_usage::KimiUsage;
 use crate::quota::QuotaResult;
 use crate::recovery::RecoveryState;
+use crate::selfupdate::AppUpdateStatus;
 use crate::settings::SettingsData;
 use crate::skills::SkillInfo;
 use crate::update::UpdateStatus;
@@ -148,6 +149,17 @@ pub struct AppState {
     /// with the other.
     pub kimi_usage: RwLock<Option<KimiUsage>>,
     pub update: RwLock<UpdateStatus>,
+    /// Quota Tray's own version check (PLAN §5.4). Separate from `update`,
+    /// which is the Kimi Code CLI's version: two unrelated questions that must
+    /// not be answered from one field.
+    pub app_update: RwLock<AppUpdateStatus>,
+    /// When `app_update` last answered *successfully*. A failed check leaves it
+    /// alone on purpose — a launch that began offline must not park
+    /// "Check failed" on the sheet for the whole six-hour window.
+    pub app_update_at: Mutex<Option<Instant>>,
+    /// One self-update check at a time: the startup tick and a sheet opening in
+    /// the same second would otherwise fire two identical requests.
+    pub app_update_gate: tokio::sync::Mutex<()>,
     /// Effective theme after resolving "system": "light" | "dark"
     pub effective_theme: RwLock<String>,
     /// Timestamp of the last auto-hide, for the 300ms tray-click re-entry guard
@@ -203,6 +215,9 @@ impl AppState {
             last_deepseek: RwLock::new(None),
             kimi_usage: RwLock::new(None),
             update: RwLock::new(UpdateStatus::default()),
+            app_update: RwLock::new(AppUpdateStatus::unchecked()),
+            app_update_at: Mutex::new(None),
+            app_update_gate: tokio::sync::Mutex::new(()),
             effective_theme: RwLock::new(effective_theme),
             last_hide: Mutex::new(None),
             last_hover: Mutex::new(None),
