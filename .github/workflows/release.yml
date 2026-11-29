@@ -134,6 +134,7 @@ jobs:
           PYTHONUTF8: "1"
         run: |
           python - "${{ github.ref_name }}" "${{ github.repository }}" > "$RUNNER_TEMP/notes.md" <<'PY'
+          import re
           import sys
           from pathlib import Path
 
@@ -141,52 +142,110 @@ jobs:
           version = tag[1:] if tag.startswith("v") else tag
           text = Path("CHANGELOG.md").read_text(encoding="utf-8")
 
-          out = []
-          capturing = False
+          lines, capturing = [], False
           for line in text.splitlines():
               if line.startswith("## ["):
                   if capturing:
                       break
                   if line.startswith(f"## [{version}]"):
                       capturing = True
-                      out.append(line)
+                      lines.append(line)
                       continue
               if capturing:
-                  out.append(line)
+                  lines.append(line)
 
-          section = "\n".join(out).strip()
+          section = "\n".join(lines).strip()
           if not section:
-              sys.exit(f"CHANGELOG.md has no '## [{version}]' section — finalize the changelog before tagging")
-          # `version` comes from the tag, so a section titled `## [Unreleased]`
-          # can never match; the reachable check is that the matched heading
-          # carries a release date. Without one the notes are a work-in-progress
-          # draft, and the tag should not have been cut.
-          import re
+              sys.exit(f"CHANGELOG.md has no '## [{version}]' section - finalize the changelog before tagging")
           heading = section.splitlines()[0]
-          if not re.fullmatch(rf"## \[{re.escape(version)}\] — \d{{4}}-\d{{2}}-\d{{2}}", heading):
-              sys.exit(f"CHANGELOG.md heading {heading!r} has no release date — finalize the changelog before tagging")
-          # A dated heading is not a changelog entry. `section` always contains at
-          # least the heading, so the emptiness test above can never fail; this is
-          # the check that stops a release whose notes are a title and nothing else.
-          entries = [line for line in section.splitlines()[1:]
-                     if line.strip() and not line.lstrip().startswith("###")]
+          m = re.fullmatch(rf"## \[{re.escape(version)}\] — (\d{{4}}-\d{{2}}-\d{{2}})", heading)
+          if not m:
+              sys.exit(f"CHANGELOG.md heading {heading!r} has no release date - finalize the changelog before tagging")
+          date = m.group(1)
+
+          entries = [l for l in section.splitlines()[1:] if l.strip() and not l.lstrip().startswith("###")]
           if not entries:
-              sys.exit(f"CHANGELOG.md section [{version}] has no entries — fold the release notes in before tagging")
-          # Unreleased work left behind means the tag names a commit whose section
-          # is not the whole story.
-          unreleased, capturing_unreleased = [], False
+              sys.exit(f"CHANGELOG.md section [{version}] has no entries - fold the release notes in before tagging")
+
+          unreleased, cap = [], False
           for line in text.splitlines():
               if line.startswith("## ["):
-                  if capturing_unreleased:
+                  if cap:
                       break
-                  capturing_unreleased = line.startswith("## [Unreleased]")
+                  cap = line.startswith("## [Unreleased]")
                   continue
-              if capturing_unreleased and line.strip():
+              if cap and line.strip():
                   unreleased.append(line)
           if unreleased:
-              sys.exit("CHANGELOG.md still has entries under [Unreleased] — fold them into the release section before tagging")
+              sys.exit("CHANGELOG.md still has entries under [Unreleased] - fold them into the release section before tagging")
+
+          en, zh, cur = [], [], None
+          for line in section.splitlines()[1:]:
+              if line.strip() == "### 中文":
+                  cur = zh
+                  continue
+              if cur is None:
+                  cur = en
+              cur.append(line)
+
+
+          def is_cjk_letter(ch):
+              code = ord(ch)
+              return 0x3400 <= code <= 0x4DBF or 0x4E00 <= code <= 0x9FFF
+
+
+          def is_ascii_word(ch):
+              return ch.isascii() and ch.isalnum()
+
+
+          def glue(a, b):
+              if not a or not b:
+                  return a + b
+              left, right = a[-1], b[0]
+              if (is_ascii_word(left) and is_ascii_word(right)) or (
+                  is_ascii_word(left) and is_cjk_letter(right)
+              ) or (is_cjk_letter(left) and is_ascii_word(right)):
+                  return a + " " + b
+              return a + b
+
+
+          def reflow(block, joiner):
+              out = []
+              for raw in block:
+                  s = raw.rstrip()
+                  if not s.strip():
+                      if out and out[-1] != "":
+                          out.append("")
+                      continue
+                  if s.startswith("#") or s.lstrip().startswith("- "):
+                      out.append(s)
+                  elif out and out[-1] and not out[-1].startswith("#"):
+                      out[-1] = joiner(out[-1], s.lstrip())
+                  else:
+                      out.append(s)
+              while out and out[0] == "":
+                  out.pop(0)
+              while out and out[-1] == "":
+                  out.pop()
+              return out
+
+
+          english = reflow(en, lambda a, b: a + " " + b)
+          english = ["#### " + l[4:] if l.startswith("### ") else l for l in english]
+          chinese = reflow(zh, glue)
+
           print("\n".join([
-              section,
+              f"## Quota Tray {version} — {date}",
+              "",
+              "### English",
+              "",
+              *english,
+              "",
+              "### 中文",
+              "",
+              *chinese,
+              "",
+              "---",
               "",
               f"Full bilingual changelog: https://github.com/{repo}/blob/{tag}/CHANGELOG.md",
               "",
