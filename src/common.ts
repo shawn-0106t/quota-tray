@@ -143,6 +143,18 @@ export interface CredentialStatus {
   updateAvailable: boolean;
 }
 
+// ---- Settings window: Quota Tray's own version (PLAN §5.4) ----
+// Check only. The app is a portable exe, so an update is a download the user
+// performs; `current` comes from the build, so the row is right either way.
+
+export interface AppUpdateStatus {
+  current: string;
+  latest?: string | null;
+  updateAvailable: boolean;
+  /** No answer, or a tag the backend could not read: retry, nothing is broken. */
+  checkFailed: boolean;
+}
+
 /** Transparent shadow-fade room around a window card: 28px on each side (a
     margin in the settings/skills/menu windows, the `inset` of the panel's
     bottom-anchored card). Must match PANEL_MARGIN in src-tauri/src/panel.rs. */

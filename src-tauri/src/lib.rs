@@ -12,6 +12,7 @@ pub mod panel;
 pub mod polling;
 pub mod quota;
 pub mod recovery;
+pub mod selfupdate;
 pub mod settings;
 pub mod skills;
 pub mod state;
@@ -21,11 +22,12 @@ pub mod update;
 
 use deepseek::DeepseekResult;
 use quota::QuotaResult;
+use selfupdate::AppUpdateStatus;
 use serde::{Deserialize, Serialize};
 use settings::SettingsData;
 use state::AppState;
 use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use update::UpdateStatus;
 
@@ -531,6 +533,26 @@ fn open_console(app: AppHandle) {
     let _ = app.opener().open_url(CONSOLE_URL, None::<&str>);
 }
 
+/// Self-update check, cached for six hours (PLAN §5.4). The settings sheet asks
+/// on every open — an anonymous GitHub API call is limited to 60 per hour, and
+/// the answer only changes when a release is published — so `force: false`
+/// serves the cache and only the button asks for a fresh round trip.
+#[tauri::command]
+async fn check_app_update(app: AppHandle, force: bool) -> AppUpdateStatus {
+    run_app_update_check(&app, force).await
+}
+
+/// The release page of this project. The URL is a constant on this side, never
+/// a parameter: the renderer — and anything that ever reaches one of these local
+/// pages as markup — must not be able to name an address the app opens.
+#[tauri::command]
+fn open_latest_release(app: AppHandle) {
+    use tauri_plugin_opener::OpenerExt;
+    let _ = app
+        .opener()
+        .open_url(format!("{}/latest", selfupdate::RELEASES_URL), None::<&str>);
+}
+
 #[tauri::command]
 fn finish_hide_panel(app: AppHandle) {
     panel::finish_hide(&app);
@@ -598,6 +620,39 @@ pub async fn check_and_emit(app: &AppHandle) {
     let st = update::check().await;
     *app.state::<AppState>().update.write().unwrap() = st.clone();
     let _ = app.emit("update-status", &st);
+}
+
+/// Shared by the `check_app_update` command and the silent startup tick (PLAN
+/// §5.4). Single flight, the same rule as the quota fetches (§5.3): a second
+/// caller gets the cached value instead of stacking an identical request.
+async fn run_app_update_check(app: &AppHandle, force: bool) -> AppUpdateStatus {
+    /// Six hours: long enough that the sheet never spends the anonymous
+    /// 60-per-hour budget, short enough that a long-resident tray icon cannot
+    /// sit on a verdict from a week ago.
+    const FRESH_FOR: Duration = Duration::from_secs(6 * 60 * 60);
+
+    let st = app.state::<AppState>();
+    if !force {
+        let fresh = st
+            .app_update_at
+            .lock()
+            .unwrap()
+            .is_some_and(|at| at.elapsed() < FRESH_FOR);
+        if fresh {
+            return st.app_update.read().unwrap().clone();
+        }
+    }
+    let Ok(_gate) = st.app_update_gate.try_lock() else {
+        return st.app_update.read().unwrap().clone();
+    };
+    let status = selfupdate::check().await;
+    // Stamp only a real answer: a failed check must be retried by the next
+    // open, not frozen for six hours because the laptop booted offline.
+    if !status.check_failed {
+        *st.app_update_at.lock().unwrap() = Some(Instant::now());
+    }
+    *st.app_update.write().unwrap() = status.clone();
+    status
 }
 
 // ---- App wiring ----
@@ -757,6 +812,8 @@ fn invoke_handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         save_settings,
         open_releases,
         open_console,
+        check_app_update,
+        open_latest_release,
         finish_hide_panel,
         quit_app,
         menu_action,
@@ -799,6 +856,17 @@ pub fn run() {
             tauri::async_runtime::spawn(async move { kimi_usage::run(h).await });
             let h = app.handle().clone();
             tauri::async_runtime::spawn(async move { check_and_emit(&h).await });
+            // Self-update check (PLAN §5.4): five seconds in, so it never
+            // competes with the 2 s first quota fetch on a cold start. `force`
+            // is false on purpose — a sheet opened during these five seconds has
+            // already stamped the cache, and this tick must reuse that answer
+            // instead of spending a second request on the same release. It only
+            // warms the cache, so there is no event and no listener to miss.
+            let h = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                run_app_update_check(&h, false).await;
+            });
             let h = app.handle().clone();
             tauri::async_runtime::spawn(async move { theme_watch::watch(h).await });
             Ok(())

@@ -124,6 +124,29 @@
           </details>
         </div>
 
+        <!-- App: this build's own version and a link to its release page. Check
+             only — the app ships as a portable exe, so the update itself is a
+             download the user performs (PLAN §5.4). -->
+        <div class="sect">
+          <div class="label">App</div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Quota Tray</span>
+              <span class="row-value muted" id="app-version">--</span>
+            </div>
+          </div>
+          <div class="update-actions">
+            <button class="btn" id="btn-check-update">Check for updates</button>
+            <button class="btn" id="btn-open-release" hidden>Open release page</button>
+          </div>
+          <div class="note" id="app-update-note" hidden></div>
+        </div>
+      </div>
+
+      <!-- The action bar lives OUTSIDE the scroll box (PLAN §4): the sheet is
+           taller than a short work area can show, and the primary action must not
+           be the thing that scrolls under the fold. -->
+      <div class="footer">
         <button class="btn save" id="btn-save">Save settings</button>
       </div>
     </div>

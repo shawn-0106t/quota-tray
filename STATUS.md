@@ -13,6 +13,17 @@
 > 本文件是**进度快照**，不是契约。契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
 > 用途：换新对话 / 换 agent 时，读这一份就能接手，不需要历史对话。
 
+## 2026-11-29 设置窗新增 App 分区（自更新检查，只查不换）
+
+- 用户问「能否加 tauri updater」。查证：官方 `tauri-plugin-updater` 在 Windows 上只执行 MSI / NSIS 安装包（`install_inner`：NSIS 跑 `/S /UPDATE`、MSI 走 msiexec，然后 `exit(0)`），而本仓库 `bundle.targets = []`、PLAN §8 P5 已决定不出安装包；把裸 exe 交给它只会从临时目录再起一个未更新的实例。看完「便携自更新」（下载 → 校验 → 改名替换 → 重启）的机制后，用户决定：**只做检查 + 打开 Release 页面**，替换由用户自己下载覆盖。
+- 落地：`src-tauri/src/selfupdate.rs`（端点、纯函数判定、`parse_tag` 只认裸 `vX.Y.Z`）、命令 `check_app_update` / `open_latest_release`、`--test-app-update`、`tests/fixtures/gh-release.json` 的 3 个解析/判定测试、设置窗第四个分区（`App`：版本行 + Check / Open release page + note）。`update.rs` 只把 `http_client` / `parse_semver` 提为 `pub(crate)`，语义未变。
+- 语义要点：6 h 缓存**只给成功**盖时间戳（离线启动不会把 `Check failed` 钉一整天）；单飞；检查失败用次级墨色不用红（PLAN §3.5 已补一句区分「抓取失败」与「检查失败」）；`open_latest_release` 不收前端传的 URL。
+- 契约与文档：PLAN §2 / §3.5 / §5.4（新）/ §8；AGENTS.md 五条 trap + 自检清单；SECURITY.md 那句「no auto-update check of its own」已改写；CHANGELOG `[Unreleased]`、README 双语。
+- **设置窗保存按钮改结构（用户选 C）**：`App` 分区把抽屉推到 756 px，本机 752 px 工作区下窗口上限 677、卡片被夹到 621，`Save settings` 落到折叠线以下约 125 px；收起态只剩约 19 px 余量，压缩救不回来。四个版式（A 现状 / B 吸底 / C 固定底栏 / D 即时生效）画在 `demo/settings-save-demo.html`（404×677 真实窗口，pane 实测 client 573 / scroll 696，确实在滚），用户选 C：按钮移出 `.pane` 进 `.footer`，`reportHeight()` 加上 `footer.offsetHeight`。该 demo 已冻结为决策记录（生成器删掉，和 `panel-demo-a/b/c` 同类）。
+- **全局 tauri CLI 卸掉**：PATH 上原来有个 `@tauri-apps/cli@2.12.1`（仓库用 2.12.6），`tauri build` 与 `npx tauri build` 会走不同版本；现在只剩 `npx tauri`（解析到本地 2.12.6）。
+- 版本载体未动（仍 1.0.4），随下一次发版一起出；`main` 是 PR-only，改动走 PR。
+- **同日清空远端 PR**：Dependabot #24（tauri 2.12.6→2.12.7，squash `9c850a0`）与 #23（@tauri-apps/cli 2.12.5→2.12.6，squash `db6b2dc`）都是 `mergeStateStatus=CLEAN`、所需检查（gitleaks + Build & test）全绿，已 squash 合并并 `git pull --ff-only`（只动两个 lock 文件）。拉取后按仓库规矩重跑门禁：`cargo fmt --check` / `clippy -D warnings` / `cargo test`（61 passed）/ `tsc --noEmit` / `vite build` / `check_versions.py` 六项全绿。
+
 ## 2026-11-21 PR #11（已合并）：usage 错误信封 + 数据层加固
 
 - PR [#11](https://github.com/shawn-0106t/quota-tray/pull/11) squash 为 `183a686`（base `940e789`）。这是 Slint 分支全量审查里 **`main` 也有** 的那部分：usage 抓取的每个 2xx 先过 `token_accepted`（死 token 的 `200 + {"code":40003}` 不再变成全零月份、覆盖 last-good、记住坏 base）；`get_i64` 接受浮点/十进制字符串；`used:null` 回退到 `limit - remaining`；聚合计数器饱和；`settings.json` 临时文件 + rename；Clear 先 bump `new_session`/`note_clear` 再清文件；`credentials::save` 返回 bool，登录窗显示 `verified, not saved`、手工粘贴报 `save-failed`；新增 2 个测试（null used、numeric fallback）。

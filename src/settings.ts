@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import './theme.css';
 import './settings.css';
-import { AppStateDto, CredentialStatus, SHADOW_ROOM, initTheme } from './common';
+import { AppStateDto, AppUpdateStatus, CredentialStatus, SHADOW_ROOM, initTheme } from './common';
 
 function el<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -15,15 +15,21 @@ function el<T extends HTMLElement>(id: string): T {
     (`max-height: calc(100vh - 56px)`), so `offsetHeight` would shrink to the
     cap and the window would follow it down. The pane's `scrollHeight` is its
     natural content height whether or not it is scrolling, so the parts add up to
-    the height the card wants: the fixed title bar, the pane's content and the
+    the height the card wants: the fixed title bar, the pane's content, the
+    footer's own height (it is outside the scroll box and never clips) and the
     card's 1px top+bottom borders (the box minus its client area — `#root` keeps
     `overflow: hidden`, so that is always 2). */
 function reportHeight(): void {
   const root = document.getElementById('root');
   const hdr = root?.querySelector<HTMLElement>('.hdr');
   const pane = root?.querySelector<HTMLElement>('.pane');
+  const footer = root?.querySelector<HTMLElement>('.footer');
   if (!root || !hdr || !pane) return;
-  const content = hdr.offsetHeight + pane.scrollHeight + (root.offsetHeight - root.clientHeight);
+  const content =
+    hdr.offsetHeight +
+    pane.scrollHeight +
+    (footer?.offsetHeight ?? 0) +
+    (root.offsetHeight - root.clientHeight);
   // +1 on top of the shadow room: the window height is rounded to physical
   // pixels, so at e.g. 125% the viewport can come out a fraction shorter than
   // the content and park a scrollbar in a sheet that fits. The settings window
@@ -157,8 +163,65 @@ async function refreshStatus(): Promise<void> {
   } catch {
     /* backend unavailable: keep the placeholders */
   }
+  // Cached for six hours on the backend, so this costs a round trip only when
+  // the answer is stale; the button is the one path that forces a fresh check
+  // (PLAN §5.4). Not awaited: a slow GitHub answer must not hold back the
+  // statuses or this window's height report — it reports its own height.
+  checkAppUpdate(false).catch(() => undefined);
   // Rows and the env note change the content height.
   reportHeight();
+}
+
+// ---- App / self-update check (PLAN §5.4) ----
+
+/** Shown instead of a verdict when the check itself could not answer. Muted,
+    not red: the app is fully working, and red is reserved for failures the user
+    has to act on (PLAN §3.5). */
+const UPDATE_CHECK_FAILED = 'Check failed — click Check for updates to retry';
+
+function showAppNote(text: string): void {
+  const note = el('app-update-note');
+  note.textContent = text;
+  note.hidden = false;
+  reportHeight();
+}
+
+function renderAppUpdate(status: AppUpdateStatus): void {
+  // `1.0.4 → 1.0.5`, the same shape the Kimi CLI row uses for its own update.
+  el('app-version').textContent =
+    status.updateAvailable && status.latest
+      ? `${status.current} → ${status.latest}`
+      : status.current;
+  el<HTMLButtonElement>('btn-open-release').hidden = !status.updateAvailable;
+  showAppNote(
+    status.checkFailed
+      ? UPDATE_CHECK_FAILED
+      : status.updateAvailable
+        ? 'A newer version is available. Download it over this exe.'
+        : 'Up to date.',
+  );
+}
+
+/** The button's label, as a constant rather than a captured one: `refreshStatus`
+    can fire a second check while a forced one is still running, and restoring a
+    snapshot would leave the button reading "Checking…" for good. */
+const UPDATE_CHECK_LABEL = 'Check for updates';
+
+async function checkAppUpdate(force: boolean): Promise<void> {
+  const button = el<HTMLButtonElement>('btn-check-update');
+  button.disabled = true;
+  if (force) button.textContent = 'Checking…';
+  try {
+    const status = await invoke<AppUpdateStatus>('check_app_update', { force });
+    renderAppUpdate(status);
+  } catch {
+    // A rejection here means IPC itself is gone, not that GitHub was slow: the
+    // backend reports its own failures as `checkFailed`.
+    showAppNote(UPDATE_CHECK_FAILED);
+  } finally {
+    button.disabled = false;
+    button.textContent = UPDATE_CHECK_LABEL;
+  }
 }
 
 /** PLAN §5.2 error codes -> text the manual fallback can show. */
@@ -289,6 +352,14 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   el('btn-save-cred').addEventListener('click', () => {
     saveCredentials().catch(() => undefined);
+  });
+
+  el('btn-check-update').addEventListener('click', () => {
+    checkAppUpdate(true).catch(() => undefined);
+  });
+
+  el('btn-open-release').addEventListener('click', () => {
+    invoke('open_latest_release').catch(() => undefined);
   });
 
   // The manual block is a disclosure: opening it grows the window.

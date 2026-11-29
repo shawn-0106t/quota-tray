@@ -39,9 +39,12 @@ The threat model is small on purpose; these are the boundaries worth checking.
   and the capability list covers `core:default` only. The boundary that matters is the one
   above — remote content never gets a command surface — so anything that would let
   untrusted text reach those pages as markup would be a real finding.
-- **No telemetry, no auto-update check of its own.** The app also calls the GitHub API to
-  compare the local Kimi CLI version with the latest release; nothing about the user is
-  sent.
+- **No telemetry, and no automatic install of anything.** The app makes two unrelated
+  version checks, each a plain anonymous GET carrying nothing about the user or this
+  machine: one compares the local Kimi CLI version with its own latest release, the other
+  compares Quota Tray's build with this repository's latest published release. Neither
+  downloads or executes anything — a newer version only draws a line and a link in the
+  settings sheet, and the update itself is the user replacing the portable exe.
 - **Autostart and settings** write HKCU and the config directory only. The app never asks
   for elevation and never writes HKLM.
 - Logs (`webview.log`, the local usage index) record counts and states — never tokens,

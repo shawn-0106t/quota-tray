@@ -33,6 +33,7 @@
 | 版本 | 1.0.0 起 | — |
 | DeepSeek 登录捕获 | 进 v1 | 与现版功能对齐；代价是 WebView2 COM 互操作是本项目风险最高的一块 |
 | DeepSeek 凭证存储 | `shared_dir()/deepseek-credentials.json`（= `%APPDATA%\QuotaTray\shared`，两个 Quota Tray 构建共用；便携模式下就是 exe 目录），值用 Windows DPAPI 加密（`dpapi:` 前缀），旧版文件首次运行一次性导入 | API Key 能花钱，不该落明文盘；账号侧事实（凭证、网络缓存）两个应用共用，配置/窗口状态各自私有；旧文件只读不写，旧应用不受影响 |
+| 自更新 | **只查不换**（2026-11-29）：比对 GitHub 最新 Release 与编译期版本，有更新就在设置窗给出「当前 → 最新」和一个打开 Release 页面的按钮；不下载、不替换、不需要签名密钥 | 官方 `tauri-plugin-updater` 在 Windows 上只会执行 MSI / NSIS 安装包（`install_inner`），而本仓库只出便携 exe（P5 决定），没有安装步骤给它跑——把一个裸 exe 交给它，只会从临时目录再起一个实例。只读检查 + 让用户自己下载替换，是便携模型下唯一不引入安装器的做法 |
 
 ## 3. 设计定稿（E 版）
 
@@ -115,6 +116,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 - **图标是品牌标示**：托盘 / exe 图标用同一个紫，但那是身份色，不是面板里的状态信号——不要因为图标是紫的，就给面板再加一处紫。
 - **强调色 = 用量 + 选中态**。只有两个角色：用量（进度条、chip）与「这一格被选中」（分段控件活动格的 ring）。色相是实现选择，不是规则本身：2026-11-14 起是静紫 `#8c74b1` / `#9d88bc`（原来是 Kimi 蓝）。除此之外强调色不得出现——不做"高用量变色"，不给开关、勾选、按钮上色。
 - **红 = 故障**（余额不足、token 过期、Key 失效、更新失败、解析失败、命中率 <60%）。
+  这里的「更新失败」指**抓取**失败（`Fetch failed`）。自更新**检查**失败不是故障：GitHub 连不上时应用功能完好，用户也没有可修的东西，所以设置窗那一行用次级墨色、只提示重试（§5.4）。
 - **墨 = 一切正常**。`Available` 不着色，用量百分比不着色。
 
 ### 3.6 动效
@@ -138,7 +140,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 
 面板高度由前端测量内容后上报（`panel_height`），后端用 `LogicalSize` 改高 + `PhysicalPosition` 把窗口**右下角钉回原位**，并按工作区高度夹取；`show_panel` 先按当前 tab 定尺寸再显示，避免可见跳变。tab 选择持久化到 settings.json 的 `ActiveTab`：切换时前端调 `set_active_tab`，后端只改这一个字段并落盘，不碰两个 poller、调度与 last-good 槽位。两个 pane 只有活动那个参与布局（另一个 `hidden`），所以上报的高度天然是当前 tab 的，后端不需要按 tab 记住两套尺寸。
 
-设置窗同样内容自适应（`settings_height`），首次打开（或高度变化时）按工作区居中，同高度重复打开只钉尺寸、不动位置——用户拖动过标题栏的位置不会被重置；以后加分区（P4 的 DeepSeek 凭证）不需要再写死高度。窗口高度上限是工作区 90%。卡片结构与 Kimi Skills 窗一致（2026-11-19）：`#root` 是 flex 列，标题栏 `flex: none` 留在滚动区之外，只有 `.pane` 是滚动容器（`#root { max-height: calc(100vh - 56px) }`、`#root > .pane { overflow-y: auto }`，滚动条 4px、内缩在卡片内侧、从标题下方才开始）——展开「Paste a credential instead」后内容约 776，在 1280×752 逻辑工作区下窗口被夹到 677，此时标题不动、pane 自己滚动，不会再把标题和底部按钮一起卷走。上报的是**内容高**：标题栏 + `pane.scrollHeight` + 卡片上下 1px 边框（`scrollHeight` 无论是否正在滚动都是 pane 的自然内容高，报被夹过的 `offsetHeight` 会让窗口跟着一起缩小），再加 57——多出的 1px 是「窗口高度按物理像素取整」的余量：125% 缩放下视口可能比内容短 0.4px，纯 CSS 上限会在本来放得下的卡片上常驻一条滚动条。设置窗居中，这 1px 只是透明留白；面板底边锚定不能这么做，所以那边走 JS 的 `.clamped` 判定。
+设置窗同样内容自适应（`settings_height`），首次打开（或高度变化时）按工作区居中，同高度重复打开只钉尺寸、不动位置——用户拖动过标题栏的位置不会被重置；以后加分区（P4 的 DeepSeek 凭证）不需要再写死高度。窗口高度上限是工作区 90%。卡片结构与 Kimi Skills 窗一致（2026-11-19）：`#root` 是 flex 列，标题栏 `flex: none` 留在滚动区之外，只有 `.pane` 是滚动容器（`#root { max-height: calc(100vh - 56px) }`、`#root > .pane { overflow-y: auto }`，滚动条 4px、内缩在卡片内侧、从标题下方才开始）——展开「Paste a credential instead」后内容约 921，在 1280×752 逻辑工作区下窗口被夹到 677，此时标题不动、pane 自己滚动，不会再把标题和底部按钮一起卷走。**2026-11-29 起收起态本身也已超限**：加了 `App` 分区后内容 756（`demo/heights.py` 实测），窗口 812 > 677，卡片被夹到 621——收起态本来只剩约 19 px 余量（窗口 658 对上限 677），装不下一个约 145 px 的分区，所以这是内容自适应的必然结果，不是布局 bug。**处置（同日在 `demo/settings-save-demo.html` 的四个版式里选定 C）**：`Save settings` 移出滚动区，卡片变成 header / `.pane` / `.footer` 三段，`.footer` 是 `.pane` 的**兄弟**而不是子节点，所以只有中间滚、主操作永远在屏上；底栏内距 12/14 px，上沿那条分隔线用 `box-shadow: 0 -1px 0 var(--hair)` 画而不是 `border`，免得把高度再加 1px。上报的是**内容高**：标题栏 + `pane.scrollHeight` + `footer.offsetHeight` + 卡片上下 1px 边框（`scrollHeight` 无论是否正在滚动都是 pane 的自然内容高，报被夹过的 `offsetHeight` 会让窗口跟着一起缩小），再加 57——多出的 1px 是「窗口高度按物理像素取整」的余量：125% 缩放下视口可能比内容短 0.4px，纯 CSS 上限会在本来放得下的卡片上常驻一条滚动条。设置窗居中，这 1px 只是透明留白；面板底边锚定不能这么做，所以那边走 JS 的 `.clamped` 判定。
 
 设置窗三个分区（2026-11-14 落地）：**通用**（主题 / 刷新间隔 / 开机自启 + 底部 `Save settings`）、**Kimi 只读**（CLI 版本、凭证来源与 OAuth 到期时间）、**DeepSeek 凭证**（两个凭证各自「已配置 / 未配置 / 无法解密」，`Sign in…` 与 `Clear`，以及 `<details>` 折叠的手工粘贴兜底）。只读分区**只显示状态，永不显示凭证值**（后端没有任何字段能送出去）；红色只给真正坏掉的状态（Kimi token 过期、密文解不开），「未配置」用次级墨色——失败本身由面板 header 报。
 
@@ -215,6 +217,17 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 - 托盘悬停预取两个 provider，10s 节流。
 - 两个 provider 各自独立 poller，共用上述语义。
 
+### 5.4 自更新检查（只查不换）
+
+- **两条互不相干的版本检查**：`update.rs` 问的是「Kimi Code CLI 是不是最新的」（SPEC §17 移植，面板的 `Kimi Code CLI` 行 + `Update` badge）；`selfupdate.rs` 问的是「Quota Tray 自己是不是最新的」（设置窗 `App` 分区）。两条路的字段不能互相顶替。
+- 端点 `GET https://api.github.com/repos/shawn-0106t/quota-tray/releases/latest`，`User-Agent: QuotaTray`（GitHub API 强制），10 s 超时，只读 `tag_name`。**草稿 Release 本来就不会被这个端点返回**，所以「tag → 草稿 → 人工 Publish」的发版门禁原样保留。
+- 判定：tag 只接受裸的 `vX.Y.Z` / `X.Y.Z`（去掉前导 `v` 后交给 `update.rs` 的 `parse_semver`）。带 `-` 的预发布、分支名一类读不出来的一律按**检查失败**处理，不当成版本——把 beta 当稳定版推出去比什么都不说更糟。只有**严格大于**编译期版本（`env!("CARGO_PKG_VERSION")`，与 `tauri.conf.json` 由 `check_versions.py` 保证一致）才算有更新。
+- 缓存与节流：一次运行只在**启动后 5 s** 静默查一次（错开 2 s 的首轮抓取），结果缓存在 `AppState`，**只有成功才盖时间戳**（6 h 窗口）。失败的检查不盖，否则一次离线启动会把 `Check failed` 钉在设置窗上一整天。设置窗每次打开问一次（`force: false` 走缓存），按钮问一次（`force: true`）。单飞：检查进行中再来的调用直接返回缓存，与 §5.3 同一条规则。
+- 失败语义：`check_failed: true` + `latest: None`，静默，不弹对话框（§7）。前端文案 `Check failed — click Check for updates to retry`，次级墨色（§3.5）。
+- 「打开 Release 页面」的地址是**后端常量**（`selfupdate::RELEASES_URL` + `/latest`），命令不接受前端传 URL：让 renderer 决定弹哪个地址，等于给它一个任意 URL 的打开能力。
+- 结果不落盘：不进 `settings.json`，也不新增持久字段——它不是一个用户偏好。
+- 为什么不直接上官方插件、为什么不做自动替换：见 §2 决策记录。
+
 ## 6. DeepSeek 漂移加固
 
 模型名本来就是数据（`usage[].model`），新模型只会显示原始 ID，官方另有公开端点可提供展示名称；接口路径/参数则是硬编码常量。四层加固：
@@ -258,6 +271,8 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 
 **P5 之后（2026-11-15）**：tab 切换动效按 Windows 原生 motion 重做（§3.6），并新增发版门禁 `scripts/release/check_versions.py`（五个版本载体必须一致，CI 对 `main` 的推送与每个 PR 都跑、release 带 `--tag` 跑）。两者都在 `CHANGELOG.md` 的 `## [1.0.1]` 段，并作为 **v1.0.1 发布**（2026-11-15 07:30 UTC）；此后是 v1.0.2（2026-11-19）、v1.0.3（2026-11-21，全量审查的修复）与 v1.0.4（2026-11-21，抓取单飞）。
 
+**P5 之后（2026-11-29）**：设置窗新增 `App` 分区——本应用版本 + 自更新检查（**只查不换**，§5.4）。新增 `src-tauri/src/selfupdate.rs`、`check_app_update` / `open_latest_release` 两个命令、`--test-app-update` 自检与 `tests/fixtures/gh-release.json`；`update.rs`（Kimi CLI 版本）只把 `http_client` / `parse_semver` 提为 `pub(crate)` 供复用，语义不变。版本载体不升（仍是 1.0.4），随下一次发版一起出。
+
 ## 9. 风险与未决
 
 - **底部锚定改高**：`set_size` + `set_position` 在可见窗口上可能闪一帧；缓解：一次命令内完成、面板未显示时先定尺寸。
@@ -283,6 +298,8 @@ PYTHONUTF8=1 python demo/check_contrast.py # token 对的 WCAG 比值
 ```
 
 `shot.sh` 自动探测 Chrome → Edge（Windows 浏览器不能写 MSYS 路径，脚本内部用 `cygpath` 转换）。临时截图写 `.shots/`（已 gitignore），用完即删。
+
+`demo/settings-save-demo.html` 是**冻结的决策记录**（2026-11-29）：设置窗的保存按钮放哪，四个版式并排画在真实的 404×677 窗口里。C（固定底栏）已按 §4 实现，A/B/D 是被否的备选——只作对照，不再演进，也没有生成器（和 `panel-demo-a/b/c.html` 同一类）。
 
 ## 11. 命名与路径
 

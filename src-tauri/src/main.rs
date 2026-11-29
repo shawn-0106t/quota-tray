@@ -1,6 +1,6 @@
-// Entry point. Self-check args (--test-fetch / --test-update / --test-deepseek
-// --test-ui / --test-login / --test-usage) run BEFORE any GUI or single-instance logic,
-// mirroring App.OnStartup (SPEC 19).
+// Entry point. Self-check args (--test-fetch / --test-update / --test-app-update
+// --test-deepseek / --test-ui / --test-login / --test-usage) run BEFORE any GUI
+// or single-instance logic, mirroring App.OnStartup (SPEC 19).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -84,6 +84,21 @@ fn main() {
             "local={} latest={} updateAvailable={} checkFailed={}",
             st.local_version.as_deref().unwrap_or(""),
             st.latest_version.as_deref().unwrap_or(""),
+            dotnet_bool(st.update_available),
+            dotnet_bool(st.check_failed),
+        );
+        return;
+    }
+
+    // Headless self-update check: Quota Tray's own version against the latest
+    // published release. Check only — it never downloads or replaces anything
+    // (PLAN §5.4), so it is safe to run next to a live instance.
+    if args.iter().any(|a| a == "--test-app-update") {
+        let st = block_on(quota_tray_lib::selfupdate::check());
+        println!(
+            "current={} latest={} updateAvailable={} checkFailed={}",
+            st.current,
+            st.latest.as_deref().unwrap_or(""),
             dotnet_bool(st.update_available),
             dotnet_bool(st.check_failed),
         );

@@ -38,12 +38,15 @@ Runtime self-checks are command-line flags and work next to a live instance:
 ./src-tauri/target/release/quota-tray.exe --test-deepseek --verbose
 ./src-tauri/target/release/quota-tray.exe --test-usage
 ./src-tauri/target/release/quota-tray.exe --test-update
+./src-tauri/target/release/quota-tray.exe --test-app-update
 ./src-tauri/target/release/quota-tray.exe --test-ui
 ./src-tauri/target/release/quota-tray.exe --test-login
 ```
 
 They read *your* local credentials. `--test-deepseek --verbose` prints a credential
-*source*, never a value — keep it that way.
+*source*, never a value — keep it that way. `--test-app-update` is the one flag that needs
+network: it asks GitHub for this repository's latest published release and never downloads
+anything; offline it prints `checkFailed=True`, which is expected.
 
 ## Required checks
 
@@ -144,12 +147,14 @@ npx tauri build          # 产物在 src-tauri/target/release/quota-tray.exe
 ./src-tauri/target/release/quota-tray.exe --test-deepseek --verbose
 ./src-tauri/target/release/quota-tray.exe --test-usage
 ./src-tauri/target/release/quota-tray.exe --test-update
+./src-tauri/target/release/quota-tray.exe --test-app-update
 ./src-tauri/target/release/quota-tray.exe --test-ui
 ./src-tauri/target/release/quota-tray.exe --test-login
 ```
 
 它们读的是**你自己的**本地凭证。`--test-deepseek --verbose` 只打印凭证**来源**，从不打
-印值——这条别破。
+印值——这条别破。`--test-app-update` 是唯一需要联网的一项：它向 GitHub 问本仓库最新已发布的
+Release，从不下载任何东西；离线时打印 `checkFailed=True`，属预期。
 
 ## 必过检查
 
