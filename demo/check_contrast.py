@@ -83,6 +83,10 @@ PAIRS = [
     ("ring vs seg track", "--seg-ring", "--seg-track", "3.0"),
     ("icons ink-3 on paper", "--ink-3", "--paper", "3.0"),
     ("usage bar on paper", "--accent-bar", "--paper", "3.0"),
+    # PLAN §3.2 pins the bar against the TRACK it sits on (4.17 / 4.68), not
+    # against the paper: darkening --hair-soft toward the bar kept this gate
+    # green while the visible boundary dropped under 3:1.
+    ("usage bar on track", "--accent-bar", "--hair-soft", "3.0"),
 ]
 
 

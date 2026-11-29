@@ -66,7 +66,7 @@ def measure(browser: str, page: Path, query: str) -> tuple[int, int]:
 PRODUCT_ROWS = ("main-kimi", "main-deepseek", "settings", "skills", "menu")
 # The same stage size demo/make_readme_shots.py renders at; the settings card is
 # `100vh`-capped, so a smaller viewport would report the cap, not the content.
-PRODUCT_VIEWPORT = "1480,1400"
+PRODUCT_VIEWPORT = "1480,1500"
 
 
 def product(browser: str, base: Path) -> int:

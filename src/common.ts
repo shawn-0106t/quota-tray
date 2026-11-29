@@ -133,6 +133,9 @@ export interface DeepseekCredentialStatus {
   userToken: boolean;
   /** env | file | imported | undecryptable | none */
   source: string;
+  /** Stored but DPAPI refused it: re-entry is the fix, per field. */
+  apiKeyUnreadable: boolean;
+  userTokenUnreadable: boolean;
 }
 
 export interface CredentialStatus {
@@ -153,6 +156,8 @@ export interface AppUpdateStatus {
   updateAvailable: boolean;
   /** No answer, or a tag the backend could not read: retry, nothing is broken. */
   checkFailed: boolean;
+  /** False until an answer exists at all — `latest: null` alone cannot say so. */
+  checked: boolean;
 }
 
 /** Transparent shadow-fade room around a window card: 28px on each side (a

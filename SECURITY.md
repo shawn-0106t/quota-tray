@@ -31,8 +31,11 @@ The threat model is small on purpose; these are the boundaries worth checking.
   another Windows account — that is intentional.
 - **The DeepSeek sign-in window** loads `platform.deepseek.com` and is given **no** Tauri
   IPC surface: the only thing that leaves that page is a cancelled navigation carrying a
-  candidate token, and the hook only accepts a token from `platform.deepseek.com` itself
-  (an SSO or help page's own `Bearer` header is ignored). The token is verified with a
+  candidate token. Two gates hold that channel: the sender checks the document's own
+  origin (an SSO or help page's `Bearer` header is ignored, and so is a call to the
+  exposed sender from such a frame), and every capture must carry the per-window nonce
+  the host injected — it lives in the hook's closure, not on `window`, so a frame that
+  navigates to the scheme on its own cannot produce it. The token is verified with a
   real request before it replaces the stored one.
 - **The four app windows** (panel, settings, skills, tray menu) are local pages and share
   the application-command surface: Tauri's ACL gates plugin commands, not the app's own,
@@ -95,8 +98,10 @@ visual problems (a normal issue is fine).
 - **DeepSeek 登录窗**加载 `platform.deepseek.com`，且**不给**该页面任何 Tauri IPC
   命令面：离开页面的只有一次被取消的导航，携带候选 token，且必须先通过一次真实请求
   验证才会替换已存凭证。
-- **没有遥测**，也没有自建的自动更新检查；程序会调 GitHub API 比较本机 Kimi CLI 版本
-  与最新 release，不发送任何用户信息。
+- **没有遥测，也没有任何自动安装**。程序做两次互不相干的版本检查，各自都是一次匿名 GET，
+  不带任何用户或本机信息：一次比较本机 Kimi CLI 版本与它自己的最新 release，另一次比较
+  Quota Tray 自身的构建版本与本仓库最新已发布的 release。两者都不下载、不执行——有新版本
+  只在设置窗里多一行字和一个链接，更新这件事由用户替换便携 exe 完成。
 - **自启与设置**只写 HKCU 和配置目录，永不请求提权，永不写 HKLM。
 - 日志（`webview.log`、本机用量索引）只记计数与状态，不含 token、密钥或对话内容。
 

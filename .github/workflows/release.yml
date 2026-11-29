@@ -81,6 +81,7 @@ jobs:
       # name a commit that never ran a code gate. Repeat them here: `cargo build`
       # is not `cargo check`, and `npm run build` does no type checking, so
       # without these a type error or a clippy failure reaches the published exe.
+      # The list mirrors `scripts/gates.sh` (the single source the docs point at).
       - name: Type-check the frontend
         run: npx tsc --noEmit
 
@@ -150,6 +151,26 @@ jobs:
           heading = section.splitlines()[0]
           if not re.fullmatch(rf"## \[{re.escape(version)}\] — \d{{4}}-\d{{2}}-\d{{2}}", heading):
               sys.exit(f"CHANGELOG.md heading {heading!r} has no release date — finalize the changelog before tagging")
+          # A dated heading is not a changelog entry. `section` always contains at
+          # least the heading, so the emptiness test above can never fail; this is
+          # the check that stops a release whose notes are a title and nothing else.
+          entries = [line for line in section.splitlines()[1:]
+                     if line.strip() and not line.lstrip().startswith("###")]
+          if not entries:
+              sys.exit(f"CHANGELOG.md section [{version}] has no entries — fold the release notes in before tagging")
+          # Unreleased work left behind means the tag names a commit whose section
+          # is not the whole story.
+          unreleased, capturing_unreleased = [], False
+          for line in text.splitlines():
+              if line.startswith("## ["):
+                  if capturing_unreleased:
+                      break
+                  capturing_unreleased = line.startswith("## [Unreleased]")
+                  continue
+              if capturing_unreleased and line.strip():
+                  unreleased.append(line)
+          if unreleased:
+              sys.exit("CHANGELOG.md still has entries under [Unreleased] — fold them into the release section before tagging")
           print("\n".join([
               section,
               "",

@@ -53,12 +53,26 @@ function render(skills: SkillInfo[]): void {
   }
 }
 
+/** A scan is in flight: a second Refresh would run a second `skills::scan` and
+    the last resolver would win both the list and the backend cache. */
+let loading = false;
+
 /** Load from the backend cache; refresh=true forces a rescan (SPEC 21.2). */
 async function load(refresh: boolean): Promise<void> {
+  if (loading) return;
+  loading = true;
+  const button = el<HTMLButtonElement>('btn-refresh');
+  button.disabled = true;
   try {
     render(await invoke<SkillInfo[]>('get_skills', { refresh }));
   } catch {
+    // The rows on screen belong to the previous successful load; leaving them
+    // under a failure banner reads as "this is the current list".
+    el('list').replaceChildren();
     el('summary-text').textContent = 'Failed to load skills';
+  } finally {
+    loading = false;
+    button.disabled = false;
   }
 }
 

@@ -14,6 +14,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 const CRED_FILE: &str = "deepseek-credentials.json";
 /// Where the parent WPF app kept its plaintext credentials. Imported once,
@@ -69,6 +70,12 @@ pub struct Credentials {
     pub api_key: Option<String>,
     pub user_token: Option<String>,
     pub source: Source,
+    /// The field exists in the file but DPAPI refused it — a copied portable
+    /// folder or another Windows account. Re-entry is the fix, so the sheet has
+    /// to say so for *that field*: reporting one enum for the whole file read as
+    /// "Not configured" whenever the other field opened.
+    pub api_key_unreadable: bool,
+    pub user_token_unreadable: bool,
 }
 
 /// Resolve both values. A credential is never logged, printed or persisted
@@ -83,26 +90,36 @@ pub fn load() -> Credentials {
             api_key: env_key,
             user_token: env_token,
             source: Source::Env,
+            api_key_unreadable: false,
+            user_token_unreadable: false,
         };
     }
 
-    let mut undecryptable = false;
+    let mut key_unreadable = false;
+    let mut token_unreadable = false;
     let existing = read_raw();
     let (file_key, file_token) = match &existing {
         Some(file) => (
-            open(&file.api_key, &mut undecryptable),
-            open(&file.user_token, &mut undecryptable),
+            open(&file.api_key, &mut key_unreadable),
+            open(&file.user_token, &mut token_unreadable),
         ),
         None => (None, None),
     };
+    let undecryptable = key_unreadable || token_unreadable;
     if file_key.is_some() || file_token.is_some() {
         // A half-configured env still gets its missing half from the file,
         // matching the parent app's LoadCredentials. Report `File`: a file was
         // read to complete the pair, and `--test-deepseek --verbose` must not
         // claim a value came from the environment when it did not.
+        // An env value wins for its field, so a dead copy of that field is not
+        // the sheet's problem.
+        let key_from_env = env_key.is_some();
+        let token_from_env = env_token.is_some();
         return Credentials {
             api_key: env_key.or(file_key),
             user_token: env_token.or(file_token),
+            api_key_unreadable: key_unreadable && !key_from_env,
+            user_token_unreadable: token_unreadable && !token_from_env,
             source: Source::File,
         };
     }
@@ -122,6 +139,8 @@ pub fn load() -> Credentials {
                 api_key: env_key.or(old_key),
                 user_token: env_token.or(old_token),
                 source: Source::Imported,
+                api_key_unreadable: false,
+                user_token_unreadable: false,
             };
         }
     }
@@ -134,6 +153,8 @@ pub fn load() -> Credentials {
         } else {
             Source::None
         },
+        api_key_unreadable: key_unreadable,
+        user_token_unreadable: token_unreadable,
     }
 }
 
@@ -143,6 +164,8 @@ pub struct Status {
     pub api_key: bool,
     pub user_token: bool,
     pub source: Source,
+    pub api_key_unreadable: bool,
+    pub user_token_unreadable: bool,
 }
 
 pub fn status() -> Status {
@@ -151,12 +174,15 @@ pub fn status() -> Status {
         api_key: creds.api_key.is_some(),
         user_token: creds.user_token.is_some(),
         source: creds.source,
+        api_key_unreadable: creds.api_key_unreadable,
+        user_token_unreadable: creds.user_token_unreadable,
     }
 }
 
 /// Drop both stored values. The file stays behind, empty, so the one-time
 /// legacy import cannot resurrect them on the next poll (see `load`).
 pub fn clear() {
+    let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let imported_from = read_raw()
         .and_then(|f| f.imported_from)
         .or_else(|| Some("cleared".to_string()));
@@ -182,17 +208,25 @@ pub fn clear() {
 /// Write both values, DPAPI-sealed, preserving fields the caller left alone
 /// (including a blob that failed to decrypt and the import provenance).
 pub fn save(api_key: Option<&str>, user_token: Option<&str>, imported_from: Option<&str>) -> bool {
+    let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let existing = read_raw().unwrap_or_default();
+    // A field the caller wants stored but DPAPI refuses fails the whole write:
+    // see `seal`.
+    let sealed_key = match api_key {
+        Some(v) if !v.is_empty() => seal(v),
+        _ => Some(existing.api_key.clone()),
+    };
+    let sealed_token = match user_token {
+        Some(v) if !v.is_empty() => seal(v),
+        _ => Some(existing.user_token.clone()),
+    };
+    let (Some(api_key), Some(user_token)) = (sealed_key, sealed_token) else {
+        return false;
+    };
     let file = CredFile {
         v: 1,
-        api_key: match api_key {
-            Some(v) if !v.is_empty() => seal(v),
-            _ => existing.api_key,
-        },
-        user_token: match user_token {
-            Some(v) if !v.is_empty() => seal(v),
-            _ => existing.user_token,
-        },
+        api_key,
+        user_token,
         imported_from: imported_from.map(str::to_string).or(existing.imported_from),
     };
     let mut wrote = write(&file);
@@ -218,7 +252,14 @@ fn write_to(path: &Path, file: &CredFile) -> bool {
     }
 }
 
-fn write_text(path: &Path, text: &str) -> bool {
+/// Serialises the credential file's read-modify-write cycles. `load()` migrates
+/// on every call, so a Clear landing between the migration's read and its write
+/// used to rename the cleared values straight back (the exact outcome "Clear"
+/// exists to prevent).
+static FILE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Temp + rename, shared with the endpoint/model caches in `client.rs`.
+pub(crate) fn write_text(path: &Path, text: &str) -> bool {
     let Some(dir) = path.parent() else {
         return false;
     };
@@ -242,13 +283,28 @@ fn write_text(path: &Path, text: &str) -> bool {
 /// path yet keeps working. Byte copy: the blobs are already sealed, and
 /// `importedFrom` must survive verbatim.
 fn migrate_to_shared() {
+    let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (shared, old) = (shared_file(), private_file());
     if shared == old || shared.exists() || !old.exists() {
         return;
     }
     if let Ok(text) = fs::read_to_string(&old) {
+        // The values were cleared while this copy was in flight: the emptied file
+        // is the newer state, so do not resurrect the old bytes.
+        if cleared_marker(&text) {
+            return;
+        }
         write_text(&shared, &text);
     }
+}
+
+/// A credential file that holds no values (what `clear` writes, and what the
+/// legacy import's "already ran" marker looks like).
+fn cleared_marker(text: &str) -> bool {
+    let Ok(file) = serde_json::from_str::<CredFile>(text) else {
+        return false;
+    };
+    file.api_key.is_empty() && file.user_token.is_empty()
 }
 
 fn env_value(name: &str) -> Option<String> {
@@ -296,19 +352,22 @@ fn open(value: &str, failed: &mut bool) -> Option<String> {
     }
 }
 
-fn seal(value: &str) -> String {
+/// Seal one value. `None` means DPAPI refused, and the caller must fail the save
+/// rather than fall back to plaintext: writing an API key in the clear and
+/// reporting success contradicts what SECURITY.md promises, and nothing in the
+/// UI would ever say so. A *pre-existing* bare field is still read back as
+/// plaintext by `open` (the documented debug escape hatch) — that is a different
+/// direction.
+fn seal(value: &str) -> Option<String> {
     if value.is_empty() {
-        return String::new();
+        return Some(String::new());
     }
-    match dpapi::protect(value.as_bytes()) {
-        Some(blob) => format!(
+    dpapi::protect(value.as_bytes()).map(|blob| {
+        format!(
             "dpapi:{}",
             base64::engine::general_purpose::STANDARD.encode(blob)
-        ),
-        // DPAPI unavailable: keep the credential usable rather than losing it.
-        // `open` reads a bare value back as plaintext (PLAN §5.2).
-        None => value.to_string(),
-    }
+        )
+    })
 }
 
 /// The parent app's plaintext file: {"api_key": "...", "user_token": "..."}.

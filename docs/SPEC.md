@@ -33,7 +33,8 @@
 
 # Kimi Planbar Tray — 项目技术规格（SPEC）
 
-> English version: [SPEC_EN.md](SPEC_EN.md)（章节编号一致，可交叉对照）
+> 曾有一份英文镜像 `SPEC_EN.md`，2026-11-29 删除：两份 720 行的副本只会互相漂，
+> 章节编号保持不变，代码注释里的 `SPEC §x` 仍指向本文件。
 >
 > 本文档是整个项目的**唯一权威规格**（single source of truth），分两篇：
 > - **第一篇 项目规格**（第 1–9 章）：目标、架构、数据流、安全、构建发布、维护边界
@@ -262,7 +263,6 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 |---|---|
 | `README.md` / `README_CN.md` | 面向用户：功能、下载、使用、构建 |
 | `docs/SPEC.md`（本文档） | 唯一权威规格：项目级 + UI/行为细则 |
-| `docs/SPEC_EN.md` | 本文档的英文版（章节编号一致，便于交叉对照） |
 | `docs/WEBVIEW2-RECOVERY.md` | WebView2 故障恢复方案与落地记录（第 22 章的设计背景/差异说明） |
 | `docs/archive/QT-MIGRATION.md` | Qt 版（C++ Qt6 Widgets）迁移规划（已归档，开发完成）：案例调研、栈对比、模块映射、分阶段计划 |
 | `docs/archive/EGUI-MIGRATION.md` | egui 版（Rust egui + tray-icon）迁移规划（已归档，开发完成）：选型、目标架构、Phase 计划与实施状态 |

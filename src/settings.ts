@@ -122,16 +122,18 @@ function renderKimi(
 }
 
 function renderDeepseek(ds: CredentialStatus['deepseek']): void {
-  const describe = (configured: boolean): [string, boolean] => {
+  // Per field, not per file: one dead blob used to read as "Not configured" for
+  // both because the status carried a single source for the whole file.
+  const describe = (configured: boolean, unreadable: boolean): [string, boolean] => {
     if (configured) return ['Configured', false];
     // A blob that will not decrypt is a broken state (copied portable profile,
     // another Windows account): re-entry is the fix, so say so.
-    if (ds.source === 'undecryptable') return ['Unreadable — re-enter', true];
+    if (unreadable) return ['Unreadable — re-enter', true];
     return ['Not configured', false];
   };
-  const [keyText, keyBad] = describe(ds.apiKey);
+  const [keyText, keyBad] = describe(ds.apiKey, ds.apiKeyUnreadable);
   setValue(el('ds-api-key'), keyText, keyBad);
-  const [tokenText, tokenBad] = describe(ds.userToken);
+  const [tokenText, tokenBad] = describe(ds.userToken, ds.userTokenUnreadable);
   setValue(el('ds-user-token'), tokenText, tokenBad);
 
   // The note has two possible authors. The env warning is derived state and is
@@ -193,6 +195,13 @@ function renderAppUpdate(status: AppUpdateStatus): void {
       ? `${status.current} → ${status.latest}`
       : status.current;
   el<HTMLButtonElement>('btn-open-release').hidden = !status.updateAvailable;
+  if (!status.checked) {
+    // No answer yet (the startup tick holds the gate, or it just has not run):
+    // saying "Up to date." here would answer a question nobody asked.
+    el('app-update-note').hidden = true;
+    reportHeight();
+    return;
+  }
   showAppNote(
     status.checkFailed
       ? UPDATE_CHECK_FAILED
@@ -207,20 +216,38 @@ function renderAppUpdate(status: AppUpdateStatus): void {
     snapshot would leave the button reading "Checking…" for good. */
 const UPDATE_CHECK_LABEL = 'Check for updates';
 
+/** Which call's answer is the current one. The background refresh and a click
+    both land here; only the newest may write the note, and a cached background
+    answer must never be able to look like the answer to the click. */
+let appUpdateCall = 0;
+/** Click-started checks in flight. The button is disabled for those only — a
+    background refresh used to disable it too, so the sheet could invite a click
+    ("Check failed — click … to retry") on a control it had just disabled. */
+let appUpdateForced = 0;
+
 async function checkAppUpdate(force: boolean): Promise<void> {
   const button = el<HTMLButtonElement>('btn-check-update');
-  button.disabled = true;
-  if (force) button.textContent = 'Checking…';
+  const call = ++appUpdateCall;
+  if (force) {
+    appUpdateForced += 1;
+    button.disabled = true;
+    button.textContent = 'Checking…';
+  }
   try {
     const status = await invoke<AppUpdateStatus>('check_app_update', { force });
-    renderAppUpdate(status);
+    if (call === appUpdateCall) renderAppUpdate(status);
   } catch {
     // A rejection here means IPC itself is gone, not that GitHub was slow: the
     // backend reports its own failures as `checkFailed`.
-    showAppNote(UPDATE_CHECK_FAILED);
+    if (call === appUpdateCall) showAppNote(UPDATE_CHECK_FAILED);
   } finally {
-    button.disabled = false;
-    button.textContent = UPDATE_CHECK_LABEL;
+    if (force) {
+      appUpdateForced -= 1;
+      if (appUpdateForced === 0) {
+        button.disabled = false;
+        button.textContent = UPDATE_CHECK_LABEL;
+      }
+    }
   }
 }
 
@@ -298,14 +325,18 @@ window.addEventListener('DOMContentLoaded', async () => {
   // Register before any await: the window is reused (hidden, not destroyed),
   // and a settings-show emitted during initTheme must not be missed (same
   // race as panel-show in main.ts).
-  await listen('settings-show', () => {
-    backfill().catch(() => undefined);
-    refreshStatus().catch(() => undefined);
-  });
-  // Signing in or clearing changes the statuses while this window is open.
-  await listen('deepseek-credentials-changed', () => {
-    refreshStatus().catch(() => undefined);
-  });
+  // Started together, not awaited one by one: an event that lands between the
+  // two round trips would be dropped (the same rule panel-show follows).
+  await Promise.all([
+    listen('settings-show', () => {
+      backfill().catch(() => undefined);
+      refreshStatus().catch(() => undefined);
+    }),
+    // Signing in or clearing changes the statuses while this window is open.
+    listen('deepseek-credentials-changed', () => {
+      refreshStatus().catch(() => undefined);
+    }),
+  ]);
 
   try {
     await initTheme();

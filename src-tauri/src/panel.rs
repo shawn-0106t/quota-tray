@@ -18,26 +18,43 @@ const MENU_W: f64 = 188.0;
 
 /// Primary-monitor work area in physical px (SPI_GETWORKAREA returns
 /// physical pixels of the primary monitor for a per-monitor-aware process).
+///
+/// A failed call leaves the `RECT` zeroed, and every caller treats that as a
+/// real work area: the panel would be sized to 80 px and parked at a negative
+/// position, the settings sheet half off-screen, the menu at x = -158. The app
+/// would then run with a tray icon and no window anywhere. Fall back to the
+/// screen metrics rather than hand that tuple out.
 fn work_area_phys() -> (f64, f64, f64, f64) {
     use windows::Win32::Foundation::RECT;
     use windows::Win32::UI::WindowsAndMessaging::{
-        SystemParametersInfoW, SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+        GetSystemMetrics, SystemParametersInfoW, SM_CXSCREEN, SM_CYSCREEN, SPI_GETWORKAREA,
+        SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
     };
     let mut rect = RECT::default();
-    unsafe {
-        let _ = SystemParametersInfoW(
+    let ok = unsafe {
+        SystemParametersInfoW(
             SPI_GETWORKAREA,
             0,
             Some(&mut rect as *mut _ as *mut core::ffi::c_void),
             SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    }
+    .is_ok()
+        && rect.right > rect.left
+        && rect.bottom > rect.top;
+    if ok {
+        return (
+            rect.left as f64,
+            rect.top as f64,
+            rect.right as f64,
+            rect.bottom as f64,
         );
     }
-    (
-        rect.left as f64,
-        rect.top as f64,
-        rect.right as f64,
-        rect.bottom as f64,
-    )
+    let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    crate::recovery::log(&format!(
+        "work area unavailable, falling back to the full screen {w}x{h}"
+    ));
+    (0.0, 0.0, w as f64, h as f64)
 }
 
 /// Primary monitor scale factor (1.0 fallback).
@@ -312,7 +329,15 @@ pub fn show_menu(app: &AppHandle, px: f64, py: f64) {
     // the monitor UNDER THE CURSOR, not the menu window's (hidden windows sit
     // on the primary monitor, so GetDpiForWindow would use the wrong scale).
     let mut scale = 1.0f64;
+    // Work area of the monitor UNDER THE CURSOR. `work_area_phys` is
+    // SPI_GETWORKAREA, which only ever answers for the primary monitor: with the
+    // cursor on a second screen the clamp dragged the menu back to the primary's
+    // right edge, hundreds of pixels from the click (SPEC §20 asks for "the
+    // cursor's screen").
+    let mut cursor_area: Option<(f64, f64)> = None;
     unsafe {
+        use windows::Win32::Foundation::RECT as WinRect;
+        use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITORINFO};
         let mon = MonitorFromPoint(
             POINT {
                 x: px as i32,
@@ -327,10 +352,29 @@ pub fn show_menu(app: &AppHandle, px: f64, py: f64) {
                 scale = s;
             }
         }
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            rcMonitor: WinRect::default(),
+            rcWork: WinRect::default(),
+            dwFlags: 0,
+        };
+        // `GetMonitorInfoW` answers with a BOOL, not a Result.
+        if GetMonitorInfoW(mon, &mut info).as_bool() {
+            cursor_area = Some((
+                info.rcWork.right as f64 / scale,
+                info.rcWork.bottom as f64 / scale,
+            ));
+        }
     }
     let cx = px / scale;
     let cy = py / scale;
-    let (_, _, wa_right, wa_bottom) = work_area_dip(app);
+    let (wa_right, wa_bottom) = match cursor_area {
+        Some(area) => area,
+        None => {
+            let (_, _, right, bottom) = work_area_dip(app);
+            (right, bottom)
+        }
+    };
     let h = {
         let st = app.state::<AppState>();
         let v = *st.menu_height.lock().unwrap();

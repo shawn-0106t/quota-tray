@@ -6,8 +6,8 @@ use regex::Regex;
 use reqwest::Client;
 use serde::Serialize;
 use std::process::Stdio;
-use std::sync::OnceLock;
-use std::time::Duration;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 const CHANGELOG_URL: &str = "https://moonshotai.github.io/kimi-code/en/release-notes/changelog.md";
 const GITHUB_LATEST_URL: &str = "https://api.github.com/repos/MoonshotAI/kimi-code/releases/latest";
@@ -57,6 +57,34 @@ pub async fn check() -> UpdateStatus {
     }
 }
 
+/// The check behind the `Update` badge, cached for six hours.
+///
+/// `check()` itself runs the CLI, fetches a third-party changelog page and, on
+/// failure, falls back to the GitHub API. The panel used to do all of that on
+/// every manual Refresh and at every launch, against the same anonymous 60/hour
+/// budget the app's own check is careful about. The badge only changes when a
+/// release is cut, so an answer is reused; a failure is not cached, so the next
+/// refresh retries.
+pub async fn check_cached() -> UpdateStatus {
+    static CACHE: Mutex<Option<(Instant, UpdateStatus)>> = Mutex::new(None);
+    const FRESH_FOR: Duration = Duration::from_secs(6 * 60 * 60);
+    let cached = {
+        let guard = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        guard
+            .as_ref()
+            .filter(|(at, _)| at.elapsed() < FRESH_FOR)
+            .map(|(_, status)| status.clone())
+    };
+    if let Some(status) = cached {
+        return status;
+    }
+    let status = check().await;
+    if !status.check_failed {
+        *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), status.clone()));
+    }
+    status
+}
+
 /// x.y.z -> comparable tuple (semantic version compare, SPEC 17.3). Shared with
 /// `selfupdate`, which compares the same kind of tag against the build version.
 pub(crate) fn parse_semver(v: &str) -> Option<(u64, u64, u64)> {
@@ -102,8 +130,16 @@ async fn fetch_latest_from_changelog() -> Option<String> {
         return None;
     }
     let text = resp.text().await.ok()?;
+    latest_from_changelog_text(&text)
+}
+
+/// The page's first `## x.y.z` heading is the newest release (the live page
+/// starts `## 2.8.1 (2026-11-26)`). A bracketed heading (`## [2.9.0]`) would not
+/// match — that is the shape change this parser cannot follow, which is why it
+/// has a test pinning the current one.
+fn latest_from_changelog_text(text: &str) -> Option<String> {
     let re = Regex::new(r"(?m)^## (\d+\.\d+\.\d+)").ok()?;
-    re.captures(&text).map(|c| c[1].to_string())
+    re.captures(text).map(|c| c[1].to_string())
 }
 
 /// GitHub Releases API fallback (User-Agent header is mandatory).
@@ -122,4 +158,35 @@ async fn fetch_latest_from_github() -> Option<String> {
     let tag = v.get("tag_name")?.as_str()?;
     let re = Regex::new(r"\d+\.\d+\.\d+").ok()?;
     re.find(tag).map(|m| m.as_str().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn semver_reads_only_plain_three_part_versions() {
+        assert_eq!(parse_semver("2.8.1"), Some((2, 8, 1)));
+        assert!(parse_semver("2.8.1").unwrap() > parse_semver("2.8.0").unwrap());
+        // A pre-release or a two-part version is not comparable: the badge stays
+        // hidden rather than claiming an update is available.
+        assert_eq!(parse_semver("2.8.1-rc1"), None);
+        assert_eq!(parse_semver("2.9"), None);
+    }
+
+    #[test]
+    fn the_first_changelog_heading_is_the_latest_version() {
+        let text = "# Changelog
+
+## 2.8.1 (2026-11-26)
+- fixed
+
+## 2.8.0 (2026-11-19)
+";
+        assert_eq!(latest_from_changelog_text(text).as_deref(), Some("2.8.1"));
+        assert_eq!(latest_from_changelog_text("no headings here"), None);
+        // A bracketed heading is the shape that would silently degrade to the
+        // GitHub fallback on every launch.
+        assert_eq!(latest_from_changelog_text("## [2.9.0]"), None);
+    }
 }

@@ -133,7 +133,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 | 窗口 | 尺寸 | 定位 | 说明 |
 |---|---|---|---|
 | `main` | 424 × 自适应（典型 330–545 + 56 留白） | 工作区右下角 12px | 无边框、透明、置顶、不占任务栏、启动时隐藏 |
-| `settings` | 404 × 自适应（内容上报，上限工作区 90%；当前约 660，展开手工粘贴约 832） | 屏幕居中 | 分区：通用 / Kimi 只读信息 / DeepSeek 凭证 |
+| `settings` | 404 × 自适应（内容上报，上限工作区 90%；当前 756，展开手工粘贴约 921——`demo/heights.py` 实测） | 屏幕居中 | 分区：通用 / Kimi 只读信息 / DeepSeek 凭证 |
 | `skills` | 404 × 520 | 屏幕居中 | Kimi 专属、只读、零后台开销 |
 | `menu` | 188 × N | 托盘光标处 | Open / Refresh / Settings / Skills / Exit |
 | `login`（DeepSeek） | 900 × 680（最小 640 × 480） | 居中 | 临时窗：关闭即销毁，不进 recovery 集合。内容就是 console 本身，所以保留**原生标题栏**（关窗按钮与状态行都在那里）。**必须置顶**（与其它窗口同一档），否则会开在设置窗下面；打开时顺手把设置窗收起、关窗后再放回来——两个置顶窗叠在一起时，点哪个关窗都像没反应 |
@@ -296,6 +296,10 @@ PYTHONUTF8=1 python demo/crop_panel.py out.png out-crop.png 424 2
 PYTHONUTF8=1 python demo/heights.py        # 五版 × 两 tab × 五状态的高度表
 PYTHONUTF8=1 python demo/check_contrast.py # token 对的 WCAG 比值
 ```
+
+`ui-demo.html` 支持 `?theme=dark` 与 `?focus=<id>`：后者给指定元素加 `:focus-visible`，用来审只存在于交互中的
+键盘焦点环（`version-row` 这种行内按钮）。`focus({ focusVisible: true })` 是 Chromium 里让程序化聚焦也画
+键盘环的开关，缺了它截图会「证明」一个其实没渲染的状态。
 
 `shot.sh` 自动探测 Chrome → Edge（Windows 浏览器不能写 MSYS 路径，脚本内部用 `cygpath` 转换）。临时截图写 `.shots/`（已 gitignore），用完即删。
 

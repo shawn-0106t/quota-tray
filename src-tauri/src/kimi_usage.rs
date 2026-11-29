@@ -34,7 +34,9 @@ const WEEK_DAYS: i32 = 7;
 /// later degrades to a re-scan instead of failing the whole document and
 /// throwing the incremental path away.
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
-#[serde(default)]
+// Same convention as `FileState` above: one file, one naming style. `default`
+// keeps a future field addition a re-scan rather than a failed document.
+#[serde(rename_all = "camelCase", default)]
 struct Bucket {
     /// `inputCacheRead` — prompt tokens served from cache
     hit: u64,
@@ -79,6 +81,11 @@ impl Bucket {
 struct FileState {
     /// Bytes consumed so far; the next scan resumes here
     len: u64,
+    /// Hex of the last `TAIL_BYTES` bytes before `len`. A file that grew is
+    /// usually an append, but an in-place rewrite that got *longer* would be read
+    /// from inside the new content: the old tail counted twice, the new prefix
+    /// never, and the corruption persisted in the index.
+    tail: String,
     /// Modification time in ms, for cheap "did anything change" checks
     mtime_ms: i64,
     /// day key (`NaiveDate::num_days_from_ce`) -> bucket
@@ -231,6 +238,14 @@ fn now_ms() -> i64 {
 
 /// Local calendar day index, so "today" follows the user's clock, not UTC.
 fn day_key(ms: i64) -> Option<i32> {
+    // A 10-digit stamp is epoch *seconds*. Reading one as milliseconds lands in
+    // 1970, where the index prune drops the bucket for good — the pane then shows
+    // nothing, with no hint that the data was there (STATUS #6).
+    let ms = if (0..100_000_000_000).contains(&ms) {
+        ms * 1000
+    } else {
+        ms
+    };
     let dt = Local.timestamp_millis_opt(ms).single()?;
     Some(chrono::Datelike::num_days_from_ce(&dt.date_naive()))
 }
@@ -262,7 +277,7 @@ fn save_index(index: &Index, today: i32) {
     let dir = crate::settings::shared_dir();
     let _ = fs::create_dir_all(&dir);
     let mut pruned = Index {
-        v: 1,
+        v: 3,
         files: BTreeMap::new(),
     };
     for (path, state) in &index.files {
@@ -279,6 +294,7 @@ fn save_index(index: &Index, today: i32) {
             path.clone(),
             FileState {
                 len: state.len,
+                tail: state.tail.clone(),
                 mtime_ms: state.mtime_ms,
                 days,
             },
@@ -295,6 +311,30 @@ fn save_index(index: &Index, today: i32) {
     if fs::write(&tmp, json).is_ok() {
         let _ = fs::rename(&tmp, index_path());
     }
+}
+
+/// Bytes kept to prove the resume point still is where it was.
+const TAIL_BYTES: u64 = 32;
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Hex of the `TAIL_BYTES` bytes ending at `end` (fewer at the start of a file).
+fn tail_at(path: &Path, end: u64) -> String {
+    use std::io::Read as _;
+    let start = end.saturating_sub(TAIL_BYTES);
+    let Ok(mut file) = File::open(path) else {
+        return String::new();
+    };
+    if file.seek(SeekFrom::Start(start)).is_err() {
+        return String::new();
+    }
+    let mut buf = Vec::new();
+    if file.take(end - start).read_to_end(&mut buf).is_err() {
+        return String::new();
+    }
+    hex(&buf)
 }
 
 /// Read whatever was appended to `path` since `state.len`, folding complete
@@ -317,6 +357,13 @@ fn scan_file(path: &Path, state: &mut FileState) -> bool {
     if len <= state.len {
         // Truncated, or rewritten in place with the same length: the old
         // contribution no longer describes the file.
+        state.days.clear();
+        state.len = 0;
+        reset = true;
+    } else if !state.tail.is_empty() && tail_at(path, state.len) != state.tail {
+        // Grew, but not by appending: the bytes already consumed are not where
+        // they were, so resuming at `state.len` would land mid-record and count
+        // the old tail twice.
         state.days.clear();
         state.len = 0;
         reset = true;
@@ -347,6 +394,7 @@ fn scan_file(path: &Path, state: &mut FileState) -> bool {
     }
     let changed = pos != state.len || reset;
     state.len = pos;
+    state.tail = tail_at(path, pos);
     state.mtime_ms = mtime;
     changed
 }
@@ -639,15 +687,48 @@ mod tests {
 
         let state = FileState {
             len: 42,
+            tail: "00ff".to_string(),
             mtime_ms: 1_700_000_000_000,
             days,
         };
         let json = serde_json::to_string(&state).expect("index serialises");
         let back: FileState = serde_json::from_str(&json).expect("index parses");
         assert_eq!(back.len, 42);
+        assert_eq!(back.tail, "00ff");
         assert_eq!(back.days.len(), 2);
         let total: u64 = back.days.values().map(|b| b.hit).sum();
         assert_eq!(total, 150);
+    }
+
+    /// A file rewritten in place to a *longer* size used to be read from inside
+    /// the old offset: the old records were counted twice, the new prefix never,
+    /// and the inflated numbers persisted in the index (STATUS #5).
+    #[test]
+    fn a_growing_rewrite_is_rescanned_instead_of_double_counted() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-rewrite-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("wire.jsonl");
+        let mut first = usage_line(1_000, "turn", 100, 0, 10);
+        first.extend(usage_line(1_001, "turn", 100, 0, 10));
+        std::fs::write(&path, &first).unwrap();
+        let mut state = FileState::default();
+        assert!(scan_file(&path, &mut state));
+        let requests = |s: &FileState| s.days.values().map(|b| b.requests).sum::<u64>();
+        assert_eq!(requests(&state), 2);
+
+        let mut second = usage_line(2_000, "turn", 5, 0, 1);
+        second.extend(usage_line(2_001, "turn", 5, 0, 1));
+        second.extend(usage_line(2_002, "turn", 5, 0, 1));
+        assert!(second.len() > first.len(), "the rewrite must grow");
+        std::fs::write(&path, &second).unwrap();
+        assert!(scan_file(&path, &mut state));
+        assert_eq!(
+            requests(&state),
+            3,
+            "only the rewritten file's records: the old ones must not survive"
+        );
+        assert_eq!(state.len, second.len() as u64);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -657,6 +738,17 @@ mod tests {
         assert!(!absorb(&mut days, &line(r#"{"usage":"not-an-object"}"#)));
         assert!(!absorb(&mut days, &line("not json at all")));
         assert!(days.is_empty());
+    }
+
+    /// A seconds-precision stamp must land on the same day as its millisecond
+    /// form, or the prune empties the pane with no trace.
+    #[test]
+    fn a_seconds_stamp_is_read_as_seconds() {
+        let ms = now_ms();
+        let seconds = ms / 1000;
+        assert_eq!(day_key(seconds), day_key(ms));
+        // Already-millisecond values are untouched.
+        assert_eq!(day_key(1_700_000_000_000), day_key(1_700_000_000_000));
     }
 
     #[test]

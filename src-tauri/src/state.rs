@@ -102,10 +102,10 @@ pub struct LoginState {
 }
 
 impl LoginState {
-    /// Clear the per-session flags without touching the epoch. Used when the
-    /// console window is merely brought forward: the user is still in the same
-    /// sign-in, and an in-flight verification of a good candidate must survive
-    /// (the page never resends a token it already reported).
+    /// Clear the per-session flags without touching the epoch. Its only caller is
+    /// `new_session()` — a window that is merely brought forward (the sign-in
+    /// window re-opened) must NOT reset: that is still the same sign-in, and an
+    /// in-flight verification of a good candidate has to survive it.
     pub fn reset(&self) {
         self.verifying.store(false, Ordering::SeqCst);
         self.accepted.store(false, Ordering::SeqCst);
@@ -153,10 +153,16 @@ pub struct AppState {
     /// which is the Kimi Code CLI's version: two unrelated questions that must
     /// not be answered from one field.
     pub app_update: RwLock<AppUpdateStatus>,
-    /// When `app_update` last answered *successfully*. A failed check leaves it
-    /// alone on purpose — a launch that began offline must not park
-    /// "Check failed" on the sheet for the whole six-hour window.
+    /// When `app_update` last answered *successfully*. A failed check clears it
+    /// on purpose — keeping a previous success's stamp would park "Check failed"
+    /// for the whole six-hour window, and a launch that began offline must retry
+    /// on the next open.
     pub app_update_at: Mutex<Option<Instant>>,
+    /// When a check was last *attempted*, successful or not. `force` means "do
+    /// not serve the cached verdict", not "spend a request per call": without a
+    /// floor, a local page looping on the command could exhaust the anonymous
+    /// GitHub budget and leave the sheet on "Check failed" for an hour.
+    pub app_update_tried: Mutex<Option<Instant>>,
     /// One self-update check at a time: the startup tick and a sheet opening in
     /// the same second would otherwise fire two identical requests.
     pub app_update_gate: tokio::sync::Mutex<()>,
@@ -217,6 +223,7 @@ impl AppState {
             update: RwLock::new(UpdateStatus::default()),
             app_update: RwLock::new(AppUpdateStatus::unchecked()),
             app_update_at: Mutex::new(None),
+            app_update_tried: Mutex::new(None),
             app_update_gate: tokio::sync::Mutex::new(()),
             effective_theme: RwLock::new(effective_theme),
             last_hide: Mutex::new(None),

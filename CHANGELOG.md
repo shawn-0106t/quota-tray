@@ -26,6 +26,105 @@ the English notes first, then the Chinese mirror.
   pane / footer, and only the middle scrolls; the height the window receives
   includes the footer.
 
+### Fixed
+
+- A `ProcessFailedKind()` read failure fell through to "log only" and never
+  marked the window dead, so a real crash was treated as a known-benign process
+  exit and the dead shell was shown again. It now classifies as a renderer
+  failure: reload, then rebuild on a repeat.
+- A renderer reload that failed left the window's `dead` mark cleared — the mark
+  was dropped when the reload was *scheduled*, not when it succeeded, and the
+  `reload()` error was thrown away. WebView2 does not re-report a reload that
+  failed, so the blank shell stayed showable for the rest of the session. The
+  mark is now cleared only on a successful reload, and a failed one escalates to
+  a rebuild.
+
+### Fixed
+
+- The settings sheet could call a version check "Up to date." when no check had
+  run at all: the single-flight gate answers with the cached value, and "not
+  checked yet" was indistinguishable from "nothing newer". It no longer reports
+  a verdict until there is one.
+- A **failed** self-update check kept the previous success's timestamp, so the
+  sheet served `Check failed` from cache for six hours without retrying.
+- A forced check had no floor, so a looping page could spend the anonymous
+  GitHub budget and leave the sheet on `Check failed` for an hour.
+- A DeepSeek usage response without the `data.biz_data` envelope parsed as an
+  all-zero month, which overwrote the last-good cache and pinned the endpoint
+  that produced it. It is now a parse failure: the last-good numbers stay and
+  the poll retries.
+- A remembered DeepSeek endpoint was abandoned only on 404/410, so one stale
+  base answering 401/403/429/5xx blocked the healthy candidates for good (the
+  pane read "token expired" for a token the platform accepted). Every failure
+  now moves on to the next base; only a walk with no success reports one.
+- The refresh interval is snapped to one of the four offered values (1/5/10/30)
+  on load and on save instead of being clamped to 1-30: a hand-edited `2` used
+  to poll every two minutes while the sheet displayed 5.
+- A failed `SystemParametersInfoW` left the work area zeroed, which sized every
+  window to a few pixels and parked it off-screen — a tray icon with no window.
+  It now falls back to the full screen.
+
+- The background copy that mirrors a pre-split credential file into the shared
+  directory could resurrect the values a `Clear` had just removed. The copy is
+  now serialised against Clear and refuses to write an emptied file back.
+- A field whose DPAPI blob would not open read as "Not configured" instead of
+  "Unreadable — re-enter" whenever the *other* field still decrypted; the status
+  is per field now.
+- A credential Windows DPAPI refused was silently stored in plaintext and
+  reported as saved. The save now fails instead, which the sheet already shows
+  as "could not write the credential".
+- A finite-but-absurd money value (`1e300`) saturated to ¥92,233,720,368.55;
+  out-of-range amounts read as missing.
+- The Kimi cache block double-counted a session log that was rewritten in place
+  to a *larger* size — the tail was read twice and the new prefix never, and the
+  inflated numbers were persisted. The scan now fingerprints the resume point and
+  re-scans from zero when it moved.
+- A seconds-precision `time` in a session log landed the records in 1970, where
+  the index prune dropped them for good: the cache block went empty with no hint.
+  Ten-digit stamps are read as seconds.
+
+- The CLI row in the Kimi pane is a real button now: it opened the release page
+  on click but could not be reached by keyboard, while every other action in the
+  panel could.
+- "Not configured" was painted red in the DeepSeek pane while the header showed
+  the same state neutrally; both are neutral now (red is for failures).
+- The settings sheet could disable its own "Check for updates" button while a
+  background check was running — and invite a click ("click … to retry") on the
+  control it had just disabled. A superseded answer can no longer overwrite a
+  newer one.
+- A skills scan failure left the previous rows on screen under "Failed to load
+  skills", and a double click on Refresh ran two scans at once. The list is
+  cleared on failure and the button is disabled while a scan runs.
+- A show request that arrived while a window was being rebuilt was dropped, so a
+  tray click during a recovery round did nothing. The round now clears only the
+  requests it actually served.
+- The tray menu was clamped against the primary monitor's work area even when the
+  cursor was on another screen, which dragged it back to the primary's edge.
+
+- The DeepSeek capture channel no longer trusts the page unconditionally: the
+  sender checks the document's own origin (a third-party frame could call it)
+  and every capture carries a per-window nonce that the injected hook holds and
+  the page cannot read.
+- The app's own commands are declared in a permission (`app-default`) and
+  granted to the four windows. Behaviour is unchanged — this is the first half of
+  splitting the command surface per window.
+
+- The Kimi cache block now shows when the local scan ran (`3,169 requests ·
+  scanned 14:52`, `M/D ` when it was an earlier day). It was the one block on the
+  panel that could go stale without saying so.
+- The Kimi Code CLI version check is cached for six hours. It ran `kimi
+  --version`, fetched a third-party changelog and fell back to the GitHub API on
+  every launch and every manual Refresh; a failure is still not cached, so the
+  next refresh retries.
+- The 5-hour card is chosen by the payload's window descriptor when one is
+  present, instead of always `limits[0]`: a reorder would have swapped the
+  5-hour and weekly cards.
+- The command surface is split per window. `quit_app` is reachable from the panel
+  only; the settings sheet, the skills list and the tray menu each get just what
+  their page calls. A missing grant is a silent rejection in the webview, so
+  `scripts/check_command_acl.py` cross-checks the permissions, the capabilities
+  and every `invoke()` in each page — locally and in CI.
+
 ### 中文
 
 - **新增**：设置窗多了 `App` 分区——当前构建的版本号，以及与 GitHub 最新已发布 Release 的比对。
@@ -36,6 +135,59 @@ the English notes first, then the Chinese mirror.
   756 px，在矮工作区（本机 752 px，即 677 px 窗口）上按钮直接落到折叠线以下——收起态本来只剩约
   19 px 余量，再怎么压缩也装不下，所以改结构：卡片变成 标题栏 / 滚动区 / 底栏，只有中间滚，
   上报给窗口的高度把底栏也算进去。
+- **修复**：WebView2 recovery 的两处白屏路径：
+  - `ProcessFailedKind()` 读失败落到「只记日志」且不标 dead，真崩被当成已知良性进程退出，
+    死壳照样再显示。现在归类为渲染进程失败：先重载，重复失败再重建。
+  - 渲染进程重载失败时，窗口的 `dead` 标记却已经被清掉——它是在**安排重载**时清的，不是在重载
+    成功时清的，而 `reload()` 的错误被直接丢掉。WebView2 不会重报一次失败的重载，于是那个白壳
+    到会话结束都能被 show 出来。现在只有重载成功才清标记，失败则立即升级为重建。
+
+- **修复**（自更新检查）：① 一次都没查过的状态被渲染成「Up to date.」——闸门被占用时返回的是缓存，
+  而「没查过」和「没有更新」在载荷里长得一样；现在没有答案就不给结论。② **失败**的检查保留着上一次
+  成功的时间戳，于是「Check failed」会被缓存供应六小时、不再重试。③ 强制检查没有下限，页面循环调用
+  就能把匿名的 GitHub 额度烧光。
+- **修复**（DeepSeek 数据层）：④ 没有 `data.biz_data` 信封的 200 会被解析成全零月份，覆盖 last-good
+  并把产出它的端点记成首选；现在是解析失败。⑤ 记住的端点原来只在 404/410 才放弃，一个返回
+  401/403/429/5xx 的旧 base 能永久挡住健康候选（面板显示「token 过期」，而平台其实接受这个 token）
+  ——现在任何失败都继续走下一个 base，只有全都不通才报错。
+- **修复**（运行时）：⑥ 刷新间隔在读取和保存时都归一到 1/5/10/30（原来只是 clamp 1–30，手改出来的
+  `2` 会按两分钟轮询，而设置窗显示 5）。⑦ `SystemParametersInfoW` 失败时工作区是零，所有窗口会被算成
+  几十像素并摆到屏幕外（只剩托盘图标）；现在回退到整屏。
+
+- **修复**（DeepSeek 凭证）：① 后台把旧凭证文件镜像到共享目录时，可能把刚被 `Clear` 清掉的值写
+  回去；现在这次拷贝与 Clear 互斥，且拒绝把空文件写回。② 一个字段解不开、另一个还能解开时，它被
+  显示成「Not configured」而不是「Unreadable — re-enter」；现在是逐字段判断。③ DPAPI 失败时凭证
+  会被**明文**落盘却报告成功；现在写入失败（界面已有的「could not write the credential」）。
+  ④ 金额 `1e300` 会饱和成 ¥92,233,720,368.55；越界一律按缺失处理。
+- **修复**（Kimi 本机统计）：⑤ 会话日志被就地重写成**更大**的文件时，尾巴被重复计入、新前缀一次
+  都没算，而且这个错误会写进索引；现在用「续读点前的指纹」判定，位置变了就从零重扫。
+  ⑥ 秒级 `time` 会被归到 1970 并被索引剪掉，缓存块直接空掉；现在 10 位时间戳按秒处理。
+
+- **修复**（前端）：① Kimi 面板的 CLI 行改成真正的 `<button>`——它点了会开 Release 页，却只能
+  用鼠标，而面板里其它操作都能用键盘。② DeepSeek 面板的「Not configured」原来画成红字，和表头的
+  中性处理自相矛盾；现在两处都是中性（红只给失败）。③ 设置窗在后台检查进行时会把「Check for
+  updates」按钮禁掉，而文案还在邀请你点它；同时一个过期的回答可能覆盖更新的回答。④ skills 扫描
+  失败时旧列表仍留在「Failed to load skills」下面，连点 Refresh 还会并发两次扫描。
+- **修复**（recovery）：⑤ 窗口重建期间到达的 show 请求被丢掉（托盘点一下没反应）；现在只有本轮
+  真正服务过的请求才会从 `pending_show` 清掉。
+- **修复**（托盘）：⑥ 光标在副屏时，菜单仍按主屏工作区夹取，会被拽回主屏边缘；现在按光标所在
+  显示器的工作区定位。
+
+- **修复**（安全）：DeepSeek 捕获通道不再无条件信任页面——发送函数自己校验文档 origin（此前
+  页面里任何 frame 都能直接调用它），并且每次捕获都必须带上宿主注入的 per-window nonce；nonce 只
+  存在于 hook 的闭包里，页面读不到，自己导航到该 scheme 的 frame 也伪造不出来。
+- **变更**：应用自己的命令现在声明在一个权限里（`app-default`），授予四个窗口。行为不变，这是
+  「按窗口收窄命令面」的第一步。
+
+- **新增**：Kimi 缓存块现在会写清本机扫描时间（`3,169 requests · scanned 14:52`，非当天
+  时前缀 `M/D `）——面板上唯一一个会静默变旧却不说的地方。
+- **变更**：Kimi Code CLI 的版本检查加了 6 小时缓存（原来每次启动、每次手动刷新都会跑
+  `kimi --version` + 拉第三方 changelog + 可能回落到 GitHub API；失败仍然不缓存，下次重试）。
+- **修复**：5 小时卡在有 `window` 描述符时按描述符选，不再永远取 `limits[0]`——数组一重排就会
+  把 5 小时和周窗口对调。
+- **变更**：命令面按窗口拆开。`quit_app` 只有面板能调；设置窗、skills 窗、托盘菜单各自只拿到
+  本页真正用到的命令。授权缺失是 webview 里的静默 reject，所以新增
+  `scripts/check_command_acl.py` 交叉校验权限、capability 与每页的 `invoke()`，本地与 CI 都跑。
 
 ## [1.0.4] — 2026-11-21
 

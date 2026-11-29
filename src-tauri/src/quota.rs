@@ -205,14 +205,38 @@ fn quota_from_root(root: &Value) -> QuotaResult {
     }
 }
 
-/// 5-hour window: `limits[0].detail` (PLAN §5.1).
+/// 5-hour window (PLAN §5.1).
+///
+/// The payloads seen so far carry no window identifier, so `limits[0]` is the
+/// 5-hour card. When a `window` descriptor *is* present, pick by it instead: an
+/// array reorder would otherwise silently swap the 5-hour and weekly cards,
+/// which is the failure this fallback exists for. The descriptor form is
+/// `{"window": {"duration": 300, "timeUnit": "UNIT_MINUTE"}}` per the public
+/// proto; a payload we cannot read falls back to the first entry, i.e. today's
+/// behaviour.
 fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
-    root.get("limits")
-        .and_then(|l| l.as_array())
-        .and_then(|a| a.first())
-        .and_then(|first| first.get("detail"))
+    let limits = root.get("limits")?.as_array()?;
+    let five_hour = limits.iter().find(|entry| is_five_hour_window(entry));
+    let entry = five_hour.or_else(|| limits.first())?;
+    entry
+        .get("detail")
         .filter(|d| d.is_object())
         .map(parse_segment)
+}
+
+/// `duration` 300 in minutes (the proto also allows seconds, so accept 18000).
+fn is_five_hour_window(entry: &Value) -> bool {
+    let Some(window) = entry.get("window") else {
+        return false;
+    };
+    let duration = window.get("duration").and_then(|d| d.as_i64());
+    let unit = window.get("timeUnit").and_then(|u| u.as_str());
+    matches!(
+        (duration, unit),
+        (Some(300), None | Some("UNIT_MINUTE"))
+            | (Some(300), Some(_))
+            | (Some(18_000), Some("UNIT_SECOND"))
+    )
 }
 
 /// Weekly window. The percentage has three possible sources, in order of
@@ -538,9 +562,8 @@ mod tests {
         assert!(week.reset_at.is_none());
     }
 
-    // The payload carries no window identifier: `limits[0]` is taken as the
-    // 5-hour window (PLAN §5.1). This pins that, and proves a second entry is
-    // ignored rather than averaged in.
+    // Without a window descriptor `limits[0]` is the 5-hour window (PLAN §5.1).
+    // This pins that, and proves a second entry is ignored rather than averaged.
     #[test]
     fn the_five_hour_window_is_the_first_limit_entry() {
         let root = json!({
@@ -550,6 +573,26 @@ mod tests {
             ]
         });
         let seg = parse_five_hour(&root).expect("first entry");
+        assert!((seg.percent - 1.0).abs() < 1e-9, "got {}", seg.percent);
+    }
+
+    /// A payload that *does* name its windows must not depend on array order: a
+    /// reorder would swap the 5-hour and weekly cards.
+    #[test]
+    fn a_named_window_wins_over_the_first_entry() {
+        let root = json!({
+            "limits": [
+                {
+                    "window": { "duration": 10080, "timeUnit": "UNIT_MINUTE" },
+                    "detail": { "used": "60", "limit": "100" }
+                },
+                {
+                    "window": { "duration": 300, "timeUnit": "UNIT_MINUTE" },
+                    "detail": { "used": "1", "limit": "100" }
+                }
+            ]
+        });
+        let seg = parse_five_hour(&root).expect("the 300-minute entry");
         assert!((seg.percent - 1.0).abs() < 1e-9, "got {}", seg.percent);
     }
 

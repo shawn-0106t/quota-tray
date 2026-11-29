@@ -172,6 +172,10 @@ pub struct DeepseekCredentialDto {
     pub user_token: bool,
     /// env | file | imported | undecryptable | none
     pub source: String,
+    /// The field is stored but DPAPI refused it: the sheet says "re-enter" for
+    /// that field instead of "Not configured".
+    pub api_key_unreadable: bool,
+    pub user_token_unreadable: bool,
 }
 
 #[derive(Serialize)]
@@ -287,6 +291,8 @@ fn credential_status(app: AppHandle) -> CredentialStatusDto {
             api_key: ds.api_key,
             user_token: ds.user_token,
             source: ds.source.as_str().to_string(),
+            api_key_unreadable: ds.api_key_unreadable,
+            user_token_unreadable: ds.user_token_unreadable,
         },
         cli_version: update.local_version,
         latest_version: update.latest_version,
@@ -505,7 +511,7 @@ fn save_settings(app: AppHandle, settings: SaveSettingsArgs) {
         let mut cur = st.settings.write().unwrap();
         cur.theme = settings.theme;
         // Clamp at the IPC boundary: polling multiplies this by 60 seconds
-        cur.refresh_minutes = settings.refresh_minutes.clamp(1, 30);
+        cur.refresh_minutes = settings::normalize_interval(settings.refresh_minutes);
         cur.auto_start = settings.auto_start;
         settings::save(&cur);
         settings::apply_auto_start(&cur);
@@ -617,7 +623,7 @@ fn start_drag(window: WebviewWindow) {
 // ---- Update check with event emission ----
 
 pub async fn check_and_emit(app: &AppHandle) {
-    let st = update::check().await;
+    let st = update::check_cached().await;
     *app.state::<AppState>().update.write().unwrap() = st.clone();
     let _ = app.emit("update-status", &st);
 }
@@ -630,6 +636,10 @@ async fn run_app_update_check(app: &AppHandle, force: bool) -> AppUpdateStatus {
     /// 60-per-hour budget, short enough that a long-resident tray icon cannot
     /// sit on a verdict from a week ago.
     const FRESH_FOR: Duration = Duration::from_secs(6 * 60 * 60);
+    /// The floor even a forced check obeys — it exists so `force` cannot be used
+    /// as a request amplifier by a looping page. The button is the only intended
+    /// caller and a human cannot out-click this.
+    const MIN_GAP: Duration = Duration::from_secs(30);
 
     let st = app.state::<AppState>();
     if !force {
@@ -642,15 +652,27 @@ async fn run_app_update_check(app: &AppHandle, force: bool) -> AppUpdateStatus {
             return st.app_update.read().unwrap().clone();
         }
     }
+    let tried_recently = st
+        .app_update_tried
+        .lock()
+        .unwrap()
+        .is_some_and(|at| at.elapsed() < MIN_GAP);
+    if tried_recently {
+        return st.app_update.read().unwrap().clone();
+    }
     let Ok(_gate) = st.app_update_gate.try_lock() else {
         return st.app_update.read().unwrap().clone();
     };
     let status = selfupdate::check().await;
-    // Stamp only a real answer: a failed check must be retried by the next
-    // open, not frozen for six hours because the laptop booted offline.
-    if !status.check_failed {
-        *st.app_update_at.lock().unwrap() = Some(Instant::now());
-    }
+    *st.app_update_tried.lock().unwrap() = Some(Instant::now());
+    // The stamp is the freshness of a real answer, so a failure clears it: leaving
+    // a previous success's stamp in place would serve the failure from cache for
+    // six hours without retrying (PLAN §5.4).
+    *st.app_update_at.lock().unwrap() = if status.check_failed {
+        None
+    } else {
+        Some(Instant::now())
+    };
     *st.app_update.write().unwrap() = status.clone();
     status
 }
@@ -942,6 +964,14 @@ pub fn run_ui_test() {
 /// The verification half runs first and is read-only; the window half builds
 /// the real sign-in webview and proves the page -> host capture channel by
 /// firing the hook's own sender with a probe.
+fn block_on_local<F: std::future::Future>(fut: F) -> F::Output {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("failed to build a local tokio runtime");
+    rt.block_on(fut)
+}
+
 pub fn run_login_test(verbose: bool) {
     let status = deepseek::credentials::status();
     println!("credentialSource={}", status.source.as_str());
@@ -956,7 +986,12 @@ pub fn run_login_test(verbose: bool) {
     let creds = deepseek::credentials::load();
     match creds.user_token.as_deref() {
         Some(token) => {
-            match tauri::async_runtime::block_on(deepseek::client::verify_user_token(token)) {
+            // A throwaway single-threaded runtime, not `tauri::async_runtime`: the
+            // isolated app-data root is set later (before the webviews are built)
+            // and `std::env::set_var` must not run while worker threads may be
+            // reading the environment. The global runtime's workers outlive this
+            // call; this one is dropped before that point.
+            match block_on_local(deepseek::client::verify_user_token(token)) {
                 Ok(()) => println!("verify=ok"),
                 Err(error) => println!("verify={error}"),
             }

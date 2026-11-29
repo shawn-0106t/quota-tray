@@ -7,6 +7,7 @@
 // Every failure maps to a PLAN §5.2 error code and is never raised as a panic
 // or a dialog.
 
+use crate::deepseek::credentials;
 use crate::deepseek::parse;
 use crate::deepseek::{BalanceInfo, Diag, UsageInfo};
 use crate::settings;
@@ -144,6 +145,9 @@ async fn fetch_usage_body(
     // A base answering with the platform's refusal is recorded, not returned:
     // the answer that matters is whether *any* base accepted the token.
     let mut refused = false;
+    // A transport/server blip says nothing about the token, so it must outrank a
+    // refusal when no base worked: the retry path exists for exactly that case.
+    let mut transient: Option<String> = None;
     for base in &bases {
         let Some(client) = client() else {
             return Err("network-error".to_string());
@@ -157,13 +161,21 @@ async fn fetch_usage_body(
         let status = resp.status().as_u16();
         if !(200..300).contains(&status) {
             let error = usage_error(status);
-            if status == 404 || status == 410 {
-                diag.log(format!("usage/{kind} {url} -> {error}, next candidate"));
+            // Every failure, not just 404/410, is a reason to try the next base:
+            // a remembered endpoint goes stale and can answer 401/403/429/5xx
+            // while a compiled-in one still works. Returning here pinned the app
+            // to the dead base and failed every poll until the next sign-in — the
+            // same trap the 2xx-envelope branch below already walks around.
+            diag.log(format!("usage/{kind} {url} -> {error}, next candidate"));
+            if is_transient(&error) {
+                transient = Some(error);
+            } else {
+                if error == "token-expired" {
+                    refused = true;
+                }
                 last_error = error;
-                continue;
             }
-            diag.log(format!("usage/{kind} {url} -> {error}"));
-            return Err(error);
+            continue;
         }
         let body = resp.text().await.map_err(|_| "network-error".to_string())?;
         // A 2xx body that is not JSON at all (a proxy page, a truncated
@@ -197,6 +209,11 @@ async fn fetch_usage_body(
             diag.log(format!("usage/{kind} endpoint remembered: {base}"));
         }
         return Ok(body);
+    }
+    // A blip outranks a refusal: reporting "sign in again" for a token that is
+    // fine would send the user through a whole sign-in for a server hiccup.
+    if let Some(error) = transient {
+        return Err(error);
     }
     // A refusal from any base is the more useful answer than the last 404: it
     // is the one the pane renders as "sign in again".
@@ -250,6 +267,8 @@ pub async fn verify_user_token(token: &str) -> Result<(), String> {
     };
     let now = Local::now();
     let mut last_error = "server-error".to_string();
+    // See `fetch_usage_body`: a blip outranks a refusal when no base accepts.
+    let mut transient: Option<String> = None;
     // A token the platform itself refused is the more useful answer than some
     // other base's 404, and the loop's last write would otherwise win: with a
     // remembered dead base first, a bad token used to be reported as `http-404`.
@@ -294,18 +313,22 @@ pub async fn verify_user_token(token: &str) -> Result<(), String> {
             return Ok(());
         }
         let error = usage_error(status);
-        if status == 404 || status == 410 {
+        // Walk on for every failure, not just 404/410: a remembered base goes
+        // stale and can answer 401/403/429/5xx while a compiled-in one still
+        // accepts the token, and returning here locked a valid token out for good.
+        if is_transient(&error) {
+            // Transport-level: says nothing about the token, and it must outrank
+            // a refusal — a false rejection costs the user a whole sign-in.
+            transient = Some(error);
+        } else {
+            if error == "token-expired" {
+                refused = true;
+            }
             last_error = error;
-            continue;
         }
-        // A refusal already seen outranks this base's failure — but NOT when
-        // the failure is transport-level: a valid token whose remembered base
-        // answered with an auth envelope and whose live base then blipped would
-        // otherwise be dropped without the one re-try that exists for exactly
-        // that case (a false rejection is the direction this must never take).
-        if refused && !is_transient(&error) {
-            return Err("token-expired".to_string());
-        }
+        continue;
+    }
+    if let Some(error) = transient {
         return Err(error);
     }
     if refused {
@@ -440,7 +463,10 @@ fn save_endpoints(memo: &Endpoints) {
     let dir = settings::shared_dir();
     let _ = std::fs::create_dir_all(&dir);
     if let Ok(json) = serde_json::to_string_pretty(memo) {
-        let _ = std::fs::write(dir.join(ENDPOINTS_FILE), json);
+        // Temp + rename: the sibling Quota Tray build reads this file, and a
+        // truncated read parses as `Default` — dropping the remembered base and
+        // the learned `x-app-version`.
+        let _ = credentials::write_text(&dir.join(ENDPOINTS_FILE), &json);
     }
 }
 
@@ -462,11 +488,11 @@ fn save_usage_base(base: &str) {
 /// The console's app-version header, learned first and compiled-in second.
 fn app_version() -> String {
     let learned = load_endpoints().app_version;
-    if sanitize_version(&learned).is_some() {
-        learned
-    } else {
-        APP_VERSION.to_string()
-    }
+    // The header value must be the *sanitised* one: checking it and then sending
+    // the raw string let a stored `" 1.0.0 "` reach the request builder.
+    sanitize_version(&learned)
+        .map(str::to_string)
+        .unwrap_or_else(|| APP_VERSION.to_string())
 }
 
 /// Accept only a short, header-safe version token: the value arrives from a
@@ -553,7 +579,9 @@ fn save_models(cache: &ModelsCache) {
     let dir = settings::shared_dir();
     let _ = std::fs::create_dir_all(&dir);
     if let Ok(json) = serde_json::to_string_pretty(cache) {
-        let _ = std::fs::write(dir.join(MODELS_FILE), json);
+        // Same rule as `save_endpoints`: a half-written cache resets the 24 h TTL
+        // clock and the display names for the other build too.
+        let _ = credentials::write_text(&dir.join(MODELS_FILE), &json);
     }
 }
 

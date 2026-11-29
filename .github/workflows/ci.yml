@@ -45,11 +45,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # A release version is written in five files and only tauri.conf.json is
-      # read by the build, so a half-bumped tree stays green until the source
-      # zip or the exe properties disagree (the 1.0.1 bump left
-      # package-lock.json stale until a review caught it). Pure file
-      # comparison, no dependencies needed.
+      # A release version is written in five files and each is read by something
+      # different: `tauri.conf.json` by the exe properties, `Cargo.toml` by the
+      # `current` version the settings sheet shows and the self-update check
+      # compares, the lockfiles by what actually gets installed. A half-bumped
+      # tree therefore ships a binary that lies about itself (the 1.0.1 bump left
+      # package-lock.json stale until a review caught it). Pure file comparison,
+      # no dependencies needed.
       - name: Version carriers agree
         run: python scripts/release/check_versions.py
 
@@ -58,6 +60,11 @@ jobs:
       # token can be quietly regressed. Parses the CSS; needs only Python.
       - name: Design contrast pairs pass
         run: python demo/check_contrast.py
+
+      # An ACL denial is a silent promise rejection in the webview, so a missing
+      # grant never fails a build and never shows up in --test-ui.
+      - name: Command ACL covers every page
+        run: python scripts/check_command_acl.py
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

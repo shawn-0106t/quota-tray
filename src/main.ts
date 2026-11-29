@@ -105,13 +105,15 @@ function renderCacheCell(
   prefix: 'week' | 'today',
   rate: number | null | undefined,
   window: KimiCacheWindow | undefined,
+  suffix = '',
 ): void {
   const pct = el(`cache-${prefix}`);
   const fill = el(`cache-${prefix}-fill`);
   const note = el(`cache-${prefix}-note`);
   const num = el(`cache-${prefix}-num`);
   const requests = window?.requests ?? 0;
-  note.textContent = requests > 0 ? `${fmtCount(requests)} requests` : 'No requests';
+  note.textContent =
+    (requests > 0 ? `${fmtCount(requests)} requests` : 'No requests') + suffix;
   if (rate == null) {
     pct.textContent = '--';
     fill.style.width = '0%';
@@ -138,7 +140,11 @@ function renderKimiUsage(u: KimiUsage | null): void {
     return;
   }
   block.hidden = false;
-  renderCacheCell('week', week, u.week);
+  // This block is the only one on the panel that can go stale without saying so:
+  // the quota header dates itself and the DeepSeek cache dates itself, but a
+  // scan that stops (or panics) would leave yesterday's numbers looking fresh.
+  const scanned = u.scannedAt ? ` · scanned ${fmtScanTime(u.scannedAt)}` : '';
+  renderCacheCell('week', week, u.week, scanned);
   renderCacheCell('today', today, u.today);
 
   const tps = u.week?.decodeTps ?? null;
@@ -292,7 +298,13 @@ function renderDeepseek(r: DeepseekResult | null): void {
     total.textContent = '--';
     totalNum.classList.remove('is-danger');
     status.textContent = balanceStatusText(code);
-    status.classList.toggle('bad', code != null);
+    // "Not configured" is configuration, not a failure: red is reserved for the
+    // states the user has to fix (PLAN §5.3), and the header already paints this
+    // one neutrally — the body must agree with it.
+    status.classList.toggle(
+      'bad',
+      code != null && code !== NO_API_KEY && code !== NO_USER_TOKEN && code !== NO_TOKEN,
+    );
     detail.textContent = code === NO_API_KEY ? 'API key not set' : '';
     detail.hidden = detail.textContent === '';
   }
@@ -362,6 +374,22 @@ function renderStamp(force = false): void {
   }
   stamp.textContent = text;
   stamp.classList.toggle('bad', bad);
+}
+
+/** When the local scan ran: `14:52`, prefixed `M/D ` when it was an earlier day.
+    Reuses the store-stamp rule so the whole panel dates itself the same way. */
+function fmtScanTime(atIso: string): string {
+  const d = new Date(atIso);
+  if (Number.isNaN(d.getTime())) return '--';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  const day = sameDay ? '' : `${d.getMonth() + 1}/${d.getDate()} `;
+  return `${day}${hh}:${mm}`;
 }
 
 // ---- Provider tab (PLAN §3.4 / §3.6) ----

@@ -97,21 +97,27 @@ def sha256_of(path):
 
 
 def stage_copy(src, dst):
-    """Copy through `<dst>.part` so a killed run never leaves a short asset."""
-    with open(src, "rb") as fin, open(dst + ".part", "wb") as fout:
+    """Copy through `<dst>.part` and return that path; the caller renames it.
+
+    Nothing is renamed until every asset is staged. Renaming the exe immediately
+    (which is what this used to do) meant a failure while zipping left a new exe
+    next to the previous zip and checksum file — a triple that fails
+    `sha256sum -c`, which is the one thing the staging exists to prevent.
+    """
+    part = dst + ".part"
+    with open(src, "rb") as fin, open(part, "wb") as fout:
         for chunk in iter(lambda: fin.read(1 << 20), b""):
             fout.write(chunk)
-    os.replace(dst + ".part", dst)
+    return part
 
 
-def write_checksums(sums_part, zip_part, zip_name, assets):
+def write_checksums(sums_part, zip_part, zip_name, exe_parts):
     """Stage SHA256SUMS.txt.part for exactly the uploaded assets.
 
-    Hashes the `.part` zip, which already holds exactly the bytes the renamed
-    zip will hold.
+    Hashes the `.part` files, which already hold exactly the bytes the renamed
+    ones will hold.
     """
-    lines = [f"{sha256_of(os.path.join(ROOT, asset))}  {asset}"
-             for _, asset, _ in assets]
+    lines = [f"{sha256_of(part)}  {asset}" for part, asset in exe_parts]
     lines.append(f"{sha256_of(zip_part)}  {zip_name}")
     with open(sums_part, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
@@ -142,29 +148,35 @@ def main():
             if not os.path.isfile(os.path.join(ROOT, src)):
                 raise SystemExit(f"missing binary: {src} (run `npx tauri build` first)")
         ensure_replaceable([out, sums, part, sums_part] + staged)
-        for src, asset, _ in assets:
-            stage_copy(os.path.join(ROOT, src), os.path.join(ROOT, asset))
+        # (staged .part path, final name) per binary; renamed in the tail.
+        exe_parts = [
+            (stage_copy(os.path.join(ROOT, src), os.path.join(ROOT, asset)), asset)
+            for src, asset, _ in assets
+        ]
         rels = source_files()
         if not rels:
             raise SystemExit("no source files found (wrong repo root, or .gitignore too broad)")
         with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as zf:
             for rel in rels:
                 zf.write(os.path.join(ROOT, rel), rel)
-            for _, asset, in_zip in assets:
+            for (part_path, asset), (_, _, in_zip) in zip(exe_parts, assets):
                 if in_zip:
-                    zf.write(os.path.join(ROOT, asset), asset)
-        write_checksums(sums_part, part, zip_name, assets)
-        os.replace(sums_part, sums)  # renamed together with the zip below
+                    # The staged bytes, under the name the asset ships as.
+                    zf.write(part_path, asset)
+        write_checksums(sums_part, part, zip_name, exe_parts)
+        # Data files first, checksum file last: until the final rename a failure
+        # here drops SHA256SUMS.txt instead of leaving it describing a binary
+        # that no longer exists.
         try:
+            for staged_exe, dst in exe_parts:
+                os.replace(staged_exe, dst)
             os.replace(part, out)
+            os.replace(sums_part, sums)
         except OSError:
-            # The staged exes already replaced the previous ones, so the old
-            # checksum file describes files that no longer exist: drop it rather
-            # than leave a pair that fails `sha256sum -c`.
             try:
                 os.remove(sums)
             except OSError:
-                pass  # surface the zip-rename error rather than the cleanup one
+                pass  # surface the rename error rather than the cleanup one
             raise
     except BaseException:  # incl. KeyboardInterrupt: never leave a half-product behind
         for tmp in [part, sums_part] + [p + ".part" for p in staged]:
