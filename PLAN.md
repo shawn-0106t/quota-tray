@@ -133,7 +133,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 | 窗口 | 尺寸 | 定位 | 说明 |
 |---|---|---|---|
 | `main` | 424 × 自适应（典型 330–545 + 56 留白） | 工作区右下角 12px | 无边框、透明、置顶、不占任务栏、启动时隐藏 |
-| `settings` | 404 × 自适应（内容上报，上限工作区 90%；当前约 660，展开手工粘贴约 832） | 屏幕居中 | 分区：通用 / Kimi 只读信息 / DeepSeek 凭证 |
+| `settings` | 404 × 自适应（内容上报，上限工作区 90%；当前 756，展开手工粘贴约 921——`demo/heights.py` 实测） | 屏幕居中 | 分区：通用 / Kimi 只读信息 / DeepSeek 凭证 |
 | `skills` | 404 × 520 | 屏幕居中 | Kimi 专属、只读、零后台开销 |
 | `menu` | 188 × N | 托盘光标处 | Open / Refresh / Settings / Skills / Exit |
 | `login`（DeepSeek） | 900 × 680（最小 640 × 480） | 居中 | 临时窗：关闭即销毁，不进 recovery 集合。内容就是 console 本身，所以保留**原生标题栏**（关窗按钮与状态行都在那里）。**必须置顶**（与其它窗口同一档），否则会开在设置窗下面；打开时顺手把设置窗收起、关窗后再放回来——两个置顶窗叠在一起时，点哪个关窗都像没反应 |
@@ -222,7 +222,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 - **两条互不相干的版本检查**：`update.rs` 问的是「Kimi Code CLI 是不是最新的」（SPEC §17 移植，面板的 `Kimi Code CLI` 行 + `Update` badge）；`selfupdate.rs` 问的是「Quota Tray 自己是不是最新的」（设置窗 `App` 分区）。两条路的字段不能互相顶替。
 - 端点 `GET https://api.github.com/repos/shawn-0106t/quota-tray/releases/latest`，`User-Agent: QuotaTray`（GitHub API 强制），10 s 超时，只读 `tag_name`。**草稿 Release 本来就不会被这个端点返回**，所以「tag → 草稿 → 人工 Publish」的发版门禁原样保留。
 - 判定：tag 只接受裸的 `vX.Y.Z` / `X.Y.Z`（去掉前导 `v` 后交给 `update.rs` 的 `parse_semver`）。带 `-` 的预发布、分支名一类读不出来的一律按**检查失败**处理，不当成版本——把 beta 当稳定版推出去比什么都不说更糟。只有**严格大于**编译期版本（`env!("CARGO_PKG_VERSION")`，与 `tauri.conf.json` 由 `check_versions.py` 保证一致）才算有更新。
-- 缓存与节流：一次运行只在**启动后 5 s** 静默查一次（错开 2 s 的首轮抓取），结果缓存在 `AppState`，**只有成功才盖时间戳**（6 h 窗口）。失败的检查不盖，否则一次离线启动会把 `Check failed` 钉在设置窗上一整天。设置窗每次打开问一次（`force: false` 走缓存），按钮问一次（`force: true`）。单飞：检查进行中再来的调用直接返回缓存，与 §5.3 同一条规则。
+- 缓存与节流：一次运行只在**启动后 5 s** 静默查一次（错开 2 s 的首轮抓取），结果缓存在 `AppState`，**只有成功才盖时间戳**（6 h 窗口）。失败的检查不盖，否则一次离线启动会把 `Check failed` 钉在设置窗上一整天。设置窗每次打开问一次（`force: false` 走缓存，30 s 地板内不重复发请求），按钮问一次（`force: true`，不受地板限制）。单飞：后台调用在检查进行中直接返回缓存；强制调用等待在途检查结束，若等待期间已有成功答案就复用它，否则再发一次请求。
 - 失败语义：`check_failed: true` + `latest: None`，静默，不弹对话框（§7）。前端文案 `Check failed — click Check for updates to retry`，次级墨色（§3.5）。
 - 「打开 Release 页面」的地址是**后端常量**（`selfupdate::RELEASES_URL` + `/latest`），命令不接受前端传 URL：让 renderer 决定弹哪个地址，等于给它一个任意 URL 的打开能力。
 - 结果不落盘：不进 `settings.json`，也不新增持久字段——它不是一个用户偏好。
@@ -296,6 +296,10 @@ PYTHONUTF8=1 python demo/crop_panel.py out.png out-crop.png 424 2
 PYTHONUTF8=1 python demo/heights.py        # 五版 × 两 tab × 五状态的高度表
 PYTHONUTF8=1 python demo/check_contrast.py # token 对的 WCAG 比值
 ```
+
+`ui-demo.html` 支持 `?theme=dark` 与 `?focus=<id>`：后者给指定元素加 `:focus-visible`，用来审只存在于交互中的
+键盘焦点环（`version-row` 这种行内按钮）。`focus({ focusVisible: true })` 是 Chromium 里让程序化聚焦也画
+键盘环的开关，缺了它截图会「证明」一个其实没渲染的状态。
 
 `shot.sh` 自动探测 Chrome → Edge（Windows 浏览器不能写 MSYS 路径，脚本内部用 `cygpath` 转换）。临时截图写 `.shots/`（已 gitignore），用完即删。
 

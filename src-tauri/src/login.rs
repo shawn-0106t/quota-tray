@@ -36,6 +36,23 @@ const STATUS_VERIFYING: &str = "DeepSeek sign-in — verifying…";
 const STATUS_SAVED: &str = "DeepSeek sign-in — verified, saved";
 const STATUS_NOT_SAVED: &str = "DeepSeek sign-in — verified, not saved";
 
+/// Hide the settings sheet a beat after the sign-in window opens. Off the
+/// calling thread on purpose: the sheet's hide path schedules a settle timer that
+/// hops onto the main thread ~150 ms later, which is exactly when the new window
+/// is being created — nesting the two dispatches is how a "sign in" click could
+/// hang the app with a blank, unclosable window. A `--test-*` run is left alone:
+/// it shows every window on purpose.
+fn hide_settings_soon(app: &AppHandle) {
+    if crate::is_headless_test() {
+        return;
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        crate::close_settings(handle);
+    });
+}
+
 /// What the settings window calls (PLAN §4).
 pub fn open(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {
@@ -47,6 +64,10 @@ pub fn open(app: &AppHandle) {
         let _ = w.show();
         let _ = w.set_focus();
         recovery::log("login: sign-in window refocused");
+        // PLAN §4's "never more than one app window" rule applies to this path
+        // too: a sheet opened from the tray menu would otherwise sit next to the
+        // sign-in window the user just asked for.
+        hide_settings_soon(app);
         return;
     }
     {
@@ -58,6 +79,11 @@ pub fn open(app: &AppHandle) {
         return;
     };
     let handler_app = app.clone();
+    // Per window, so a capture can only come from the sign-in the user actually
+    // opened (a page that outlived its window cannot replay one into the next).
+    let nonce = new_nonce();
+    let hook = HOOK_JS.replace(NONCE_PLACEHOLDER, &nonce);
+    let nav_nonce = nonce.clone();
     let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
         .title(TITLE)
         .inner_size(900.0, 680.0)
@@ -73,8 +99,8 @@ pub fn open(app: &AppHandle) {
         .focused(true)
         // Runs before every document in this webview, including the console's
         // own navigations, so a reload never loses the capture.
-        .initialization_script(HOOK_JS)
-        .on_navigation(move |url| on_navigation(&handler_app, url));
+        .initialization_script(&hook)
+        .on_navigation(move |url| on_navigation(&handler_app, url, &nav_nonce));
     match builder.build() {
         Ok(_) => {
             // No explicit `set_focus()` here: `.focused(true)` above already
@@ -95,20 +121,10 @@ pub fn open(app: &AppHandle) {
     // overlay. Leaving it up either covers the page or hides under it, so it
     // is hidden here and restored when the sign-in window closes (lib.rs).
     //
-    // Deliberately *after* `build()` and off the calling thread: the sheet's
-    // hide path schedules a settle timer that hops onto the main thread ~150ms
-    // later, which is exactly when the new window is being created — nesting
-    // the two dispatches is how a "sign in" click could hang the app with a
-    // blank, unclosable window. If the build itself goes wrong, the user keeps
-    // the sheet instead of losing it. A `--test-*` run is left alone: it shows
-    // every window on purpose.
-    if crate::app_data_dir_override().is_none() {
-        let handle = app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(80)).await;
-            crate::close_settings(handle);
-        });
-    }
+    // Deliberately *after* `build()` and off the calling thread (see
+    // `hide_settings_soon`). If the build itself goes wrong, the user keeps the
+    // sheet instead of losing it.
+    hide_settings_soon(app);
 }
 
 /// Close the sign-in window for real: it is recreated on the next open, so a
@@ -119,24 +135,51 @@ pub fn close(app: &AppHandle) {
     }
 }
 
+/// Placeholder the per-window nonce is substituted for in `HOOK_JS`.
+const NONCE_PLACEHOLDER: &str = "__QUOTATRAY_NONCE__";
+
+/// A per-window value the page cannot read: it exists so a frame that navigates
+/// to the capture scheme on its own is not mistaken for the injected hook. It is
+/// not a secret in the cryptographic sense — the hook's source is injected by the
+/// host and never lands in the DOM, so the closure is the only holder.
+fn new_nonce() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let seq = COUNTER.fetch_add(1, Ordering::SeqCst);
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    format!("{:x}{:x}{:x}", std::process::id(), ms, seq)
+}
+
 /// Returns true when the navigation may proceed. Our scheme is always
 /// cancelled: it exists only to carry one report out of the page.
-fn on_navigation(app: &AppHandle, url: &tauri::Url) -> bool {
+fn on_navigation(app: &AppHandle, url: &tauri::Url, expected_nonce: &str) -> bool {
     if url.scheme() != CAPTURE_SCHEME {
         return true;
     }
+    let mut nonce = String::new();
     let mut kind = String::new();
     let mut token = String::new();
     let mut request_url = String::new();
     let mut app_version = String::new();
     for (key, value) in url.query_pairs() {
         match key.as_ref() {
+            "nonce" => nonce = value.into_owned(),
             "kind" => kind = value.into_owned(),
             "token" => token = value.into_owned(),
             "url" => request_url = value.into_owned(),
             "appVersion" => app_version = value.into_owned(),
             _ => {}
         }
+    }
+    if nonce != expected_nonce {
+        // Anything on this scheme that does not carry this window's nonce was
+        // navigated by a frame, not by the injected hook. The navigation is
+        // cancelled either way; this one is not acted on.
+        recovery::log("login: capture without the session nonce, dropped");
+        return false;
     }
     match kind.as_str() {
         "token" => submit_token(app, &token),
@@ -145,7 +188,15 @@ fn on_navigation(app: &AppHandle, url: &tauri::Url) -> bool {
             // teach the app an endpoint the console never used (PLAN §6.3).
             if !request_url.contains("quotatray=probe") {
                 if let Some(learned) = client::learn_request(&request_url, &app_version) {
-                    recovery::log(&format!("login: learned {learned}"));
+                    // The base comes back from a page-supplied URL, so it lands in
+                    // webview.log: `query_pairs()` percent-decodes `%0A`, and an
+                    // unsanitised value could forge a log line.
+                    let safe: String = learned
+                        .chars()
+                        .filter(char::is_ascii_graphic)
+                        .take(120)
+                        .collect();
+                    recovery::log(&format!("login: learned {safe}"));
                 }
             }
         }
@@ -228,14 +279,9 @@ async fn verify_and_save(app: &AppHandle, mut token: String, epoch: u64) {
         }
         match result {
             Ok(()) => {
-                // Clear ran while this verification was in flight: the user
-                // asked for no credential at all, so do not put one back. The
-                // flag belongs to the live session now — clearing it here would
-                // break its single-flight guard.
-                if st.login.epoch.load(Ordering::SeqCst) != epoch {
-                    recovery::log("login: cleared while verifying, candidate dropped");
-                    return;
-                }
+                // Clear ran while this verification was in flight is already
+                // covered by the epoch check above (Clear bumps it); a second
+                // comparison here would be the same test twice.
                 // The write reports its own success. Inferring it from
                 // `status()` would read an older token and claim a save that
                 // never happened; on failure keep the window open so the user
@@ -299,18 +345,21 @@ async fn verify_and_save(app: &AppHandle, mut token: String, epoch: u64) {
                     recovery::log("login: window replaced while verifying, result dropped");
                     return;
                 }
-                st.login.verifying.store(false, Ordering::SeqCst);
-                // A candidate that landed between the queue check above and this
-                // line saw `verifying == true`, so it is sitting in `pending`.
-                // Taking it AFTER the flag is cleared closes that window: any
-                // later arrival starts a verification of its own instead of
-                // being parked in a queue nobody drains.
-                if let Some(next) = st.login.pending.lock().ok().and_then(|mut p| p.take()) {
-                    st.login.verifying.store(true, Ordering::SeqCst);
+                // Take the queued candidate BEFORE touching the flag. Clearing it
+                // first left a window in which a capture saw `verifying == false`
+                // and started a second verification, after which the two futures
+                // fought over the same flag (STATUS #4). Taking first also means
+                // this future never releases the guard while another is running.
+                let next = st.login.pending.lock().ok().and_then(|mut p| p.take());
+                if let Some(next) = next {
+                    // `verifying` stays true across the handover: this future
+                    // continues with the newer candidate, so a capture arriving
+                    // now must queue rather than start a parallel verification.
                     token = next;
                     retried = false;
                     continue;
                 }
+                st.login.verifying.store(false, Ordering::SeqCst);
                 set_title(
                     app,
                     &format!("DeepSeek sign-in — {} — keep signing in", explain(&error)),
@@ -375,12 +424,19 @@ const HOOK_JS: &str = r#"
   // The only way out of this page: a navigation to a private scheme that the
   // host cancels (PLAN §5.2). Top-level on purpose — a frame would be subject
   // to the console's own frame-src policy.
+  // The only exit from this page. It checks the document itself: the sender is a
+  // property of `window`, so any frame the console loads could call it directly,
+  // and the origin gate inside `deliver` would never run. It also stamps the
+  // per-window nonce the host generated, which a frame cannot read (it lives in
+  // this closure, not on `window`) and therefore cannot forge.
+  var NONCE = '__QUOTATRAY_NONCE__';
   window.__quotaTrayCapture = function (payload) {
     try {
+      if (location.origin !== 'https://platform.deepseek.com') return;
       var query = Object.keys(payload).map(function (key) {
         return key + '=' + encodeURIComponent(payload[key]);
       }).join('&');
-      window.location.href = 'quotatray://capture?' + query;
+      window.location.href = 'quotatray://capture?nonce=' + NONCE + '&' + query;
     } catch (e) {}
   };
   var send = window.__quotaTrayCapture;

@@ -51,19 +51,18 @@ anything; offline it prints `checkFailed=True`, which is expected.
 ## Required checks
 
 CI (`.github/workflows/ci.yml`) must be green; branch protection requires the build job.
-Run the same commands locally before opening a PR:
+Run every gate at once:
 
-| Gate | Command |
-|---|---|
-| Secrets | gitleaks over the full commit history (CI) |
-| Version carriers | `python scripts/release/check_versions.py` — `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock` must agree |
-| Rust format | `cargo fmt --check` (in `src-tauri`) |
-| Rust lints | `cargo clippy --all-targets --locked -- -D warnings` (in `src-tauri`) |
-| Rust tests | `cargo test --locked` (in `src-tauri`) |
-| TypeScript | `npx tsc --noEmit` |
-| Release build | `release.yml` repeats the four code gates above between `npm ci` and `tauri build`, because a tag push does not trigger `ci.yml` |
-| Frontend build | `npm ci && npm run build` |
-| Code scanning | automatic — CodeQL default setup runs on PRs and on `main` |
+```sh
+bash scripts/gates.sh
+```
+
+It runs the version-carrier check, `tsc --noEmit`, `npm run build` (which does no
+type checking of its own), the design-contrast pairs, the command-ACL check, and
+`cargo fmt --check` / `clippy -D warnings` / `test`. CI runs the same steps as
+separate jobs, so a failure is attributed to a step; `release.yml` repeats the
+code gates because a tag push does not trigger `ci.yml`. Two things are CI-only:
+gitleaks over the full history, and CodeQL default setup on PRs and `main`.
 | Landing a change | branch → pull request → the four gates above run on the PR → squash merge; `main` is PR-only and admins cannot bypass it since 2026-11-19 |
 
 GitHub's secret-scanning **push protection** is enabled: a push whose diff contains a
@@ -93,7 +92,8 @@ This project keeps both languages in one file rather than a `.zh-CN` companion:
 - `README.md` — English first, then 中文. The English half is authoritative.
 - `CHANGELOG.md` — one section per release, English notes then the 中文 mirror.
 - `PLAN.md` / `STATUS.md` are in Chinese; `AGENTS.md` is in English; `docs/SPEC.md` is the
-  inherited Chinese spec with an English mirror in `docs/SPEC_EN.md`.
+  inherited Chinese spec (the English mirror was dropped; one copy keeps the
+  chapter numbers honest).
 
 A behaviour change updates `PLAN.md` (the contract), `AGENTS.md` (the traps worth
 remembering) and `CHANGELOG.md` in the same PR.
@@ -159,19 +159,16 @@ Release，从不下载任何东西；离线时打印 `checkFailed=True`，属预
 ## 必过检查
 
 CI（`.github/workflows/ci.yml`）必须全绿，branch protection 要求构建 job 通过。开 PR
-前在本地跑同样的命令：
+前把门禁一次跑完：
 
-| 门禁 | 命令 |
-|---|---|
-| 敏感信息 | gitleaks 扫全历史（CI） |
-| 版本号一致 | `python scripts/release/check_versions.py`——`package.json`、`package-lock.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 必须相同 |
-| Rust 格式 | `cargo fmt --check`（在 `src-tauri`） |
-| Rust lint | `cargo clippy --all-targets --locked -- -D warnings`（在 `src-tauri`） |
-| Rust 测试 | `cargo test --locked`（在 `src-tauri`） |
-| TypeScript | `npx tsc --noEmit` |
-| 发布构建 | `release.yml` 会在 `npm ci` 与 `tauri build` 之间重跑上面四条代码门禁，因为 tag 推送不触发 `ci.yml` |
-| 前端构建 | `npm ci && npm run build` |
-| 代码扫描 | 自动——CodeQL default setup 在 PR 与 `main` 上运行 |
+```sh
+bash scripts/gates.sh
+```
+
+它依次跑：版本载体、`tsc --noEmit`、`npm run build`、设计对比度、命令 ACL 校验，以及
+`cargo fmt --check` / `clippy -D warnings` / `test`。CI 把这些拆成独立 job（失败能归到具体
+一步），`release.yml` 会重复代码门禁（打 tag 不触发 `ci.yml`）。只有两项是 CI 独占：全历史
+gitleaks 与 PR/`main` 上的 CodeQL。
 | 合入方式 | 建分支 → 开 PR → 上面四条门禁在 PR 上跑 → squash 合并；`main` 自 2026-11-19 起只接受 PR，管理员也不能绕过 |
 
 GitHub 的 secret scanning **push protection** 是开着的：diff 里带被识别出的凭证时，推送
@@ -199,7 +196,7 @@ PYTHONUTF8=1 python demo/check_contrast.py    # 读 theme.css；所有对必须�
 - `README.md` —— 英文在前、中文在后，英文为权威版本。
 - `CHANGELOG.md` —— 每个 release 一节，英文在前、中文镜像在后。
 - `PLAN.md` / `STATUS.md` 为中文，`AGENTS.md` 为英文；`docs/SPEC.md` 是继承来的中文
-  规格，英文镜像在 `docs/SPEC_EN.md`。
+  规格（英文镜像已删除：两份 720 行的副本只会互相漂）。
 
 行为变更要在同一个 PR 里同时更新 `PLAN.md`（契约）、`AGENTS.md`（值得记的坑）与
 `CHANGELOG.md`。

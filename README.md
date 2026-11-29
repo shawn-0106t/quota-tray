@@ -156,14 +156,12 @@ PYTHONUTF8=1 python demo/make_readme_shots.py  # the screenshots above
 
 ## Repository layout
 
-| Path | Contents |
-| --- | --- |
-| `src/` | vanilla TS/HTML/CSS frontend, one entry per window (`main`, `settings`, `skills`, `menu`) |
-| `src-tauri/src/` | Rust backend: credentials, quota, DeepSeek client/parser, pollers, tray, windows, WebView2 recovery |
-| `src-tauri/tests/fixtures/` | inert DeepSeek payloads the parser tests assert against |
-| `docs/` | inherited behaviour spec (`SPEC.md` / `SPEC_EN.md`), screenshots |
-| `demo/` | frozen design references and zero-dependency review tooling (all-windows page, height and contrast checks, icon generation) |
-| `PLAN.md` | design and behaviour contract; `STATUS.md` is the progress snapshot |
+One Tauri 2 app: `src/` holds the four pages (vanilla TS/CSS, one entry per
+window), `src-tauri/src/` the Rust backend (credentials, quota, DeepSeek client
+and parser, two pollers, tray, windows, WebView2 recovery), `demo/` the frozen
+design references and the zero-dependency review tooling, `docs/` the inherited
+behaviour spec and the archived progress history. `AGENTS.md` carries the file-by-
+file map — this table used to repeat it and drifted.
 
 ## Limitations
 

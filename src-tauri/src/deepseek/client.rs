@@ -7,6 +7,7 @@
 // Every failure maps to a PLAN §5.2 error code and is never raised as a panic
 // or a dialog.
 
+use crate::deepseek::credentials;
 use crate::deepseek::parse;
 use crate::deepseek::{BalanceInfo, Diag, UsageInfo};
 use crate::settings;
@@ -37,42 +38,16 @@ const ENDPOINTS_FILE: &str = "deepseek-endpoints.json";
 const MODELS_FILE: &str = "deepseek-models.json";
 const MODELS_TTL_HOURS: i64 = 24;
 
-/// Claim the next `/models` attempt, atomically: a successful refresh is good
-/// for the cache TTL, a failed one retries after an hour, and two concurrent
-/// fetches (a scheduled poll and a hover prefetch) cannot both issue it. The
-/// old "once per process" flag either froze the official names for the session
-/// (a startup blip) or, after the first 24 h, for good — PLAN §6.1 promises a
-/// vendor rename reaches the panel within a day.
-static MODELS_ATTEMPT: std::sync::Mutex<Option<(std::time::Instant, bool)>> =
-    std::sync::Mutex::new(None);
+/// The `/models` endpoint is metadata, not a quota source: one attempt per
+/// process (AGENTS: "do not 'fix' that by refetching on a timer"). A stale or
+/// unknown cache is refreshed on the next launch, and the 24 h TTL decides
+/// whether that launch may reuse the cached names (PLAN §6.1). A timer here
+/// spent an anonymous request every 24 h for names nothing had asked to change.
+static MODELS_ATTEMPTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn claim_models_attempt() -> bool {
-    // A poisoned lock would mean a panic inside the critical section, which
-    // cannot happen here (no panicking calls); recover instead of taking the
-    // poller down with it.
-    let mut guard = match MODELS_ATTEMPT.lock() {
-        Ok(guard) => guard,
-        Err(poisoned) => poisoned.into_inner(),
-    };
-    if let Some((at, landed)) = *guard {
-        let wait = if landed {
-            std::time::Duration::from_secs(MODELS_TTL_HOURS as u64 * 3600)
-        } else {
-            std::time::Duration::from_secs(3600)
-        };
-        if at.elapsed() < wait {
-            return false;
-        }
-    }
-    // Pessimistic stamp: a panic or an early return still counts as an attempt.
-    *guard = Some((std::time::Instant::now(), false));
-    true
-}
-
-fn note_models_landed() {
-    if let Ok(mut guard) = MODELS_ATTEMPT.lock() {
-        *guard = Some((std::time::Instant::now(), true));
-    }
+    // Pessimistic: a panic or an early return still counts as the attempt.
+    !MODELS_ATTEMPTED.swap(true, std::sync::atomic::Ordering::SeqCst)
 }
 
 fn client() -> Option<&'static Client> {
@@ -144,6 +119,9 @@ async fn fetch_usage_body(
     // A base answering with the platform's refusal is recorded, not returned:
     // the answer that matters is whether *any* base accepted the token.
     let mut refused = false;
+    // A transport/server blip says nothing about the token, so it must outrank a
+    // refusal when no base worked: the retry path exists for exactly that case.
+    let mut transient: Option<String> = None;
     for base in &bases {
         let Some(client) = client() else {
             return Err("network-error".to_string());
@@ -157,26 +135,34 @@ async fn fetch_usage_body(
         let status = resp.status().as_u16();
         if !(200..300).contains(&status) {
             let error = usage_error(status);
-            if status == 404 || status == 410 {
-                diag.log(format!("usage/{kind} {url} -> {error}, next candidate"));
+            // Every failure, not just 404/410, is a reason to try the next base:
+            // a remembered endpoint goes stale and can answer 401/403/429/5xx
+            // while a compiled-in one still works. Returning here pinned the app
+            // to the dead base and failed every poll until the next sign-in — the
+            // same trap the 2xx-envelope branch below already walks around.
+            diag.log(format!("usage/{kind} {url} -> {error}, next candidate"));
+            if is_transient(&error) {
+                transient = Some(error);
+            } else {
+                if error == "token-expired" {
+                    refused = true;
+                }
                 last_error = error;
-                continue;
             }
-            diag.log(format!("usage/{kind} {url} -> {error}"));
-            return Err(error);
+            continue;
         }
         let body = resp.text().await.map_err(|_| "network-error".to_string())?;
         // A 2xx body that is not JSON at all (a proxy page, a truncated
         // response) is useless, and remembering it as this month's endpoint
         // would pin the app to it: `parse_usage` fails, the next poll hits the
         // same remembered base, and only deleting the file recovers.
-        if serde_json::from_str::<Value>(&body).is_err() {
+        let Ok(body_json) = serde_json::from_str::<Value>(&body) else {
             diag.log(format!(
                 "usage/{kind} {url} -> 200 that is not JSON, next candidate"
             ));
             last_error = "parse-error".to_string();
             continue;
-        }
+        };
         // A 2xx is not a success: the platform answers 200 with
         // `{"code":40003,…,"data":null}` for a dead token, which parses as an
         // all-zero month if accepted. Reject it before this base is remembered
@@ -191,12 +177,29 @@ async fn fetch_usage_body(
             refused = true;
             continue;
         }
+        // A 2xx with a valid envelope can still be the wrong document: a stale
+        // base answering a soft 200, or a proxy page that happens to be JSON.
+        // `parse_usage` rejects it later, but by then the base has been
+        // remembered and the healthy candidates are never tried. Check the
+        // shape here, before this base can be pinned.
+        if !parse::has_usage_shape(&body_json) {
+            diag.log(format!(
+                "usage/{kind} {url} -> 200 without data.biz_data, next candidate"
+            ));
+            last_error = "parse-error".to_string();
+            continue;
+        }
         log_top_level_keys(&body, kind, diag);
         if load_usage_base().as_deref() != Some(base.as_str()) {
             save_usage_base(base);
             diag.log(format!("usage/{kind} endpoint remembered: {base}"));
         }
         return Ok(body);
+    }
+    // A blip outranks a refusal: reporting "sign in again" for a token that is
+    // fine would send the user through a whole sign-in for a server hiccup.
+    if let Some(error) = transient {
+        return Err(error);
     }
     // A refusal from any base is the more useful answer than the last 404: it
     // is the one the pane renders as "sign in again".
@@ -250,6 +253,8 @@ pub async fn verify_user_token(token: &str) -> Result<(), String> {
     };
     let now = Local::now();
     let mut last_error = "server-error".to_string();
+    // See `fetch_usage_body`: a blip outranks a refusal when no base accepts.
+    let mut transient: Option<String> = None;
     // A token the platform itself refused is the more useful answer than some
     // other base's 404, and the loop's last write would otherwise win: with a
     // remembered dead base first, a bad token used to be reported as `http-404`.
@@ -294,18 +299,22 @@ pub async fn verify_user_token(token: &str) -> Result<(), String> {
             return Ok(());
         }
         let error = usage_error(status);
-        if status == 404 || status == 410 {
+        // Walk on for every failure, not just 404/410: a remembered base goes
+        // stale and can answer 401/403/429/5xx while a compiled-in one still
+        // accepts the token, and returning here locked a valid token out for good.
+        if is_transient(&error) {
+            // Transport-level: says nothing about the token, and it must outrank
+            // a refusal — a false rejection costs the user a whole sign-in.
+            transient = Some(error);
+        } else {
+            if error == "token-expired" {
+                refused = true;
+            }
             last_error = error;
-            continue;
         }
-        // A refusal already seen outranks this base's failure — but NOT when
-        // the failure is transport-level: a valid token whose remembered base
-        // answered with an auth envelope and whose live base then blipped would
-        // otherwise be dropped without the one re-try that exists for exactly
-        // that case (a false rejection is the direction this must never take).
-        if refused && !is_transient(&error) {
-            return Err("token-expired".to_string());
-        }
+        continue;
+    }
+    if let Some(error) = transient {
         return Err(error);
     }
     if refused {
@@ -440,14 +449,26 @@ fn save_endpoints(memo: &Endpoints) {
     let dir = settings::shared_dir();
     let _ = std::fs::create_dir_all(&dir);
     if let Ok(json) = serde_json::to_string_pretty(memo) {
-        let _ = std::fs::write(dir.join(ENDPOINTS_FILE), json);
+        // Temp + rename: the sibling Quota Tray build reads this file, and a
+        // truncated read parses as `Default` — dropping the remembered base and
+        // the learned `x-app-version`.
+        let _ = credentials::write_text(&dir.join(ENDPOINTS_FILE), &json);
     }
 }
 
 /// The base the last successful request (or the console, via the sign-in
 /// window) settled on; surfaced by `--test-login --verbose` (PLAN §6.2).
+///
+/// Re-validated on read. The file lives in a shared, user-writable directory
+/// (portable mode: next to the exe) and every poll sends the user token to
+/// whatever it names, so it gets the same host boundary as a page-supplied URL:
+/// a tampered file must not be able to redirect a credential.
 pub fn load_usage_base() -> Option<String> {
-    Some(load_endpoints().usage_base).filter(|b| !b.is_empty())
+    let base = load_endpoints().usage_base;
+    if base.is_empty() {
+        return None;
+    }
+    usage_base_from(&base)
 }
 fn save_usage_base(base: &str) {
     let mut memo = load_endpoints();
@@ -462,11 +483,11 @@ fn save_usage_base(base: &str) {
 /// The console's app-version header, learned first and compiled-in second.
 fn app_version() -> String {
     let learned = load_endpoints().app_version;
-    if sanitize_version(&learned).is_some() {
-        learned
-    } else {
-        APP_VERSION.to_string()
-    }
+    // The header value must be the *sanitised* one: checking it and then sending
+    // the raw string let a stored `" 1.0.0 "` reach the request builder.
+    sanitize_version(&learned)
+        .map(str::to_string)
+        .unwrap_or_else(|| APP_VERSION.to_string())
 }
 
 /// Accept only a short, header-safe version token: the value arrives from a
@@ -553,7 +574,9 @@ fn save_models(cache: &ModelsCache) {
     let dir = settings::shared_dir();
     let _ = std::fs::create_dir_all(&dir);
     if let Ok(json) = serde_json::to_string_pretty(cache) {
-        let _ = std::fs::write(dir.join(MODELS_FILE), json);
+        // Same rule as `save_endpoints`: a half-written cache resets the 24 h TTL
+        // clock and the display names for the other build too.
+        let _ = credentials::write_text(&dir.join(MODELS_FILE), &json);
     }
 }
 
@@ -566,8 +589,10 @@ pub async fn apply_display_names(usage: &mut UsageInfo, api_key: Option<&str>, d
     let fresh = cache.fetched_at.is_some_and(|at| {
         Local::now().signed_duration_since(at) < Duration::hours(MODELS_TTL_HOURS)
     });
-    // Refresh when the cache is stale, or when a model showed up that the
-    // cache has never seen (a release can ship a new id mid-day).
+    // Refresh when the cache is stale, or when a model showed up that the cache
+    // has never seen. Either trigger is worth exactly one attempt per process
+    // (`MODELS_ATTEMPTED`): no timer, and a long-resident instance does not keep
+    // spending requests on names that are already cached.
     let unknown = usage
         .by_model
         .iter()
@@ -584,7 +609,6 @@ pub async fn apply_display_names(usage: &mut UsageInfo, api_key: Option<&str>, d
                     cache.names = names;
                     cache.fetched_at = Some(Local::now());
                     save_models(&cache);
-                    note_models_landed();
                 }
             }
         }

@@ -11,7 +11,8 @@
     window's rules scoped to its wrapper, and the markup is the real body of each
     HTML file. Values are a representative snapshot, not a live fetch.
 
-    ?theme=dark switches the tokens.
+    ?theme=dark switches the tokens. ?focus=<id> puts :focus-visible on that
+    element (e.g. ?focus=version-row) so a keyboard-only state can be reviewed.
     Heights are content-driven in the app (panel_height / settings_height); here
     each card simply grows with its content, and the skills window keeps its fixed
     404x520 because that one is fixed in tauri.conf.json.
@@ -416,9 +417,25 @@ body {
 }
 .win-main #version-row{
   cursor: pointer;
+  
+  display: block;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--hair);
+  background: none;
+  
+  padding: 9px 0 10px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
 }
 .win-main #version-row:hover .row-label{
   color: var(--ink-1);
+}
+.win-main #version-row:focus-visible{
+  outline: 2px solid var(--accent-bar);
+  outline-offset: 2px;
 }
 .win-main .balance{
   padding: 2px 0 10px;
@@ -1042,16 +1059,17 @@ body {
             </div>
           </div>
 
-          <!-- CLI version row -->
-          <div class="row" id="version-row" title="View Kimi Code releases">
-            <div class="row-main">
+          <!-- CLI version row: a button, not a div with a click handler — every
+               other action in the panel is reachable by keyboard (PLAN §3.4). -->
+          <button class="row" id="version-row" type="button" title="View Kimi Code releases">
+            <span class="row-main">
               <span class="row-label">Kimi Code CLI</span>
               <span class="row-side">
                 <span class="row-value muted" id="cli-version">--</span>
                 <span class="badge" id="badge" hidden>Update</span>
               </span>
-            </div>
-          </div>
+            </span>
+          </button>
         </section>
 
         <!-- DeepSeek tab (PLAN §3.1): balance block, one row per model, total row.
@@ -1181,16 +1199,17 @@ body {
             </div>
           </div>
 
-          <!-- CLI version row -->
-          <div class="row" id="version-row" title="View Kimi Code releases">
-            <div class="row-main">
+          <!-- CLI version row: a button, not a div with a click handler — every
+               other action in the panel is reachable by keyboard (PLAN §3.4). -->
+          <button class="row" id="version-row" type="button" title="View Kimi Code releases">
+            <span class="row-main">
               <span class="row-label">Kimi Code CLI</span>
               <span class="row-side">
                 <span class="row-value muted" id="cli-version">--</span>
                 <span class="badge" id="badge" hidden>Update</span>
               </span>
-            </div>
-          </div>
+            </span>
+          </button>
         </section>
 
         <!-- DeepSeek tab (PLAN §3.1): balance block, one row per model, total row.
@@ -1510,7 +1529,9 @@ body {
           show(kimi, 'kimi-speed', true);
           set(kimi, 'cache-week', '99.5');
           kimi.querySelector('#cache-week-fill').style.width = '99.5%';
-          set(kimi, 'cache-week-note', count(3169) + ' requests');
+          // The scan time is part of the note now (`fmtScanTime` in main.ts):
+          // this block is the one that has to say when it was measured.
+          set(kimi, 'cache-week-note', count(3169) + ' requests · scanned 16:42');
           set(kimi, 'cache-today', '99.7');
           kimi.querySelector('#cache-today-fill').style.width = '99.7%';
           set(kimi, 'cache-today-note', count(807) + ' requests');
@@ -1630,26 +1651,47 @@ body {
 
         // Machine-readable card/window heights for demo/heights.py: the review
         // page is built from the shipped CSS, so its heights are the product's.
-        // `window` adds the 56px shadow room the app reports to its backend.
+        // `window` adds the shadow room the app reports to its backend: 56px for
+        // the four card windows (28 per side) and 48 for the tray menu, whose
+        // margin is 24 (menu.css, menu.ts) — `heights.py` printed 228 for a menu
+        // the app sizes to 220 until this was per-window.
         // A <script type="application/json"> keeps the page's layout untouched.
         const heights = {};
-        for (const [key, sel] of [
-          ['main-kimi', '.win-kimi'],
-          ['main-deepseek', '.win-deepseek'],
-          ['settings', '.win-settings'],
-          ['skills', '.win-skills'],
-          ['menu', '.win-menu'],
+        for (const [key, sel, room] of [
+          ['main-kimi', '.win-kimi', 56],
+          ['main-deepseek', '.win-deepseek', 56],
+          ['settings', '.win-settings', 56],
+          ['skills', '.win-skills', 56],
+          ['menu', '.win-menu', 48],
         ]) {
           const card = document.querySelector(sel + ' .root');
           if (!card) continue;
           const h = Math.round(card.getBoundingClientRect().height);
-          heights[key] = { card: h, window: h + 56 };
+          heights[key] = { card: h, window: h + room };
         }
         const readout = document.createElement('script');
         readout.type = 'application/json';
         readout.id = 'm-product';
         readout.textContent = JSON.stringify(heights);
         document.body.append(readout);
+
+        // ?focus=<id> puts :focus-visible on one element after the paint. Focus
+        // states only exist while interacting, so the page could not show them
+        // and the review of a new control (the CLI row that became a <button>)
+        // had to be done by hand. `focusVisible` is what makes Chromium apply the
+        // keyboard ring for a programmatic focus; without it `.focus()` would
+        // paint nothing and the screenshot would silently prove the opposite.
+        const focusId = params.get('focus');
+        if (focusId) {
+          const target = document.getElementById(focusId);
+          if (target) {
+            try {
+              target.focus({ focusVisible: true });
+            } catch (e) {
+              target.focus();
+            }
+          }
+        }
       })();
     </script>
     

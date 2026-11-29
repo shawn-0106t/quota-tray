@@ -41,6 +41,10 @@ pub struct AppUpdateStatus {
     /// The check itself failed (no answer, or a tag we cannot read). Not a
     /// fault of the app: nothing needs the user's attention beyond a retry.
     pub check_failed: bool,
+    /// Whether an answer exists at all. `latest: None` alone cannot carry this:
+    /// it is also what an unanswered check looks like, and the sheet must not
+    /// print "Up to date" for a question nobody asked.
+    pub checked: bool,
 }
 
 /// The running build's version. Compile-time, so no `AppHandle` is needed and
@@ -58,6 +62,7 @@ impl AppUpdateStatus {
             latest: None,
             update_available: false,
             check_failed: false,
+            checked: false,
         }
     }
 }
@@ -86,6 +91,7 @@ fn resolve(current: &str, tag: Option<&str>) -> AppUpdateStatus {
         check_failed: latest.is_none(),
         latest,
         update_available,
+        checked: true,
     }
 }
 
@@ -188,5 +194,11 @@ mod tests {
         let status = AppUpdateStatus::unchecked();
         assert_eq!(status.current, env!("CARGO_PKG_VERSION"));
         assert!(!status.update_available && !status.check_failed && status.latest.is_none());
+        // `checked` is what stops the sheet from printing "Up to date." for a
+        // question nobody asked: both an unanswered check and a failed one have
+        // `latest: None`.
+        assert!(!status.checked);
+        assert!(resolve("1.0.4", None).checked);
+        assert!(resolve("1.0.4", Some("v1.0.5")).checked);
     }
 }

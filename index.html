@@ -87,16 +87,17 @@
             </div>
           </div>
 
-          <!-- CLI version row -->
-          <div class="row" id="version-row" title="View Kimi Code releases">
-            <div class="row-main">
+          <!-- CLI version row: a button, not a div with a click handler — every
+               other action in the panel is reachable by keyboard (PLAN §3.4). -->
+          <button class="row" id="version-row" type="button" title="View Kimi Code releases">
+            <span class="row-main">
               <span class="row-label">Kimi Code CLI</span>
               <span class="row-side">
                 <span class="row-value muted" id="cli-version">--</span>
                 <span class="badge" id="badge" hidden>Update</span>
               </span>
-            </div>
-          </div>
+            </span>
+          </button>
         </section>
 
         <!-- DeepSeek tab (PLAN §3.1): balance block, one row per model, total row.

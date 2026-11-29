@@ -37,6 +37,11 @@ use windows::core::{Interface, PWSTR};
 /// Synthetic kind used when a show path finds the window missing (a rebuild is
 /// in flight or a previous rebuild failed).
 const KIND_MISSING_WINDOW: i32 = -2;
+/// Not a WebView2 value: `ProcessFailedKind` answers with an error, not a kind,
+/// when the args object is unusable. A webview did report a failure, so this
+/// must not fall through to `LogOnly` — that left a dead shell on screen
+/// (SPEC 22.4).
+const KIND_UNREADABLE: i32 = -1;
 /// Rebuild attempts are capped at 3 per sliding interval of this length
 /// (SPEC 22.4).
 const REBUILD_WINDOW: Duration = Duration::from_secs(30);
@@ -139,6 +144,14 @@ fn classify(kind: i32) -> Class {
     if kind == KIND_MISSING_WINDOW {
         return Class::Missing;
     }
+    // The args could not name the failure. Something did fail in that webview, so
+    // logging it as benign would leave the dead shell on screen; reload first and
+    // rebuild on a repeat, the least invasive action that still acts. A real
+    // browser-process exit fires this event on every window, and the ones whose
+    // kind *is* readable drive the full rebuild (SPEC 22.4).
+    if kind == KIND_UNREADABLE {
+        return Class::ReloadThenRebuild;
+    }
     if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED.0 {
         return Class::RebuildAll;
     }
@@ -154,6 +167,9 @@ fn classify(kind: i32) -> Class {
 fn kind_name(kind: i32) -> &'static str {
     if kind == KIND_MISSING_WINDOW {
         return "WindowMissing";
+    }
+    if kind == KIND_UNREADABLE {
+        return "Unreadable";
     }
     if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED.0 {
         return "BrowserProcessExited";
@@ -447,7 +463,7 @@ pub fn install(window: &WebviewWindow) {
             let Some(args) = args else {
                 return Ok(());
             };
-            let mut kind = -1i32;
+            let mut kind = KIND_UNREADABLE;
             let mut kind_value = COREWEBVIEW2_PROCESS_FAILED_KIND(0);
             if unsafe { args.ProcessFailedKind(&mut kind_value) }.is_ok() {
                 kind = kind_value.0;
@@ -518,6 +534,19 @@ pub fn start(app: &AppHandle) {
     });
 }
 
+/// Show a window that turned out to be healthy after all: a `Class::Missing`
+/// event whose shell was healed by a reload while it waited in the queue.
+fn show_healed(app: &AppHandle, label: &str) {
+    match label {
+        "main" => crate::panel::show_panel(app),
+        "settings" => crate::show_settings_window(app),
+        "skills" => crate::show_skills_window(app),
+        // The tray menu is positioned from the cursor, so a healthy one needs no
+        // action here.
+        _ => {}
+    }
+}
+
 async fn handle_batch(app: &AppHandle, batch: Vec<FailureEvent>) {
     let st = app.state::<AppState>();
     if st.recovery.disabled.load(Ordering::SeqCst) {
@@ -544,6 +573,38 @@ async fn handle_batch(app: &AppHandle, batch: Vec<FailureEvent>) {
         }
         let window_present = app.get_webview_window(&event.label).is_some();
         let class = classify(event.kind);
+        // `Class::Missing` is a synthetic request from `gate_show`: the window
+        // was missing or a dead shell when the click arrived. A reload can heal
+        // a shell while the event waits in the queue (`dead` is cleared only
+        // once the reload is accepted), and the requeue at the end of `rebuild`
+        // sends the same kind. Destroying a healed window burns one of the three
+        // recovery slots and delays the show the user asked for, so re-check
+        // liveness here: show a healthy shell, rebuild only a dead or gone one.
+        if matches!(class, Class::Missing) {
+            let healthy = window_present
+                && !st
+                    .recovery
+                    .inner
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .dead
+                    .contains(&event.label);
+            if healthy {
+                // The request is served by showing the window: consume the
+                // pending record exactly like `do_rebuild` does. Leaving it
+                // behind would make a later round re-show a window nobody asked
+                // for (and steal focus from whatever the user is typing in).
+                st.recovery
+                    .inner
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .pending_show
+                    .remove(&event.label);
+                show_healed(app, &event.label);
+                actions.push((event, "already healthy, shown instead".to_string()));
+                continue;
+            }
+        }
         {
             let mut inner = st.recovery.inner.lock().unwrap_or_else(|e| e.into_inner());
             match class {
@@ -583,13 +644,10 @@ async fn handle_batch(app: &AppHandle, batch: Vec<FailureEvent>) {
                 // RenderProcessExited + RenderProcessUnresponsive); only the
                 // first one in a batch counts as the single allowed reload.
                 if reloaded_in_batch.contains(&event.label) {
-                    // The first event in this batch already reloaded the page;
-                    // this duplicate must not leave the label marked dead or
-                    // the next show would destroy and rebuild a working window.
-                    {
-                        let mut inner = st.recovery.inner.lock().unwrap_or_else(|e| e.into_inner());
-                        inner.dead.remove(&event.label);
-                    }
+                    // The first event already scheduled the reload. The label's
+                    // `dead` mark is left alone here: it is cleared only once the
+                    // reload actually succeeds (below), so a failed reload cannot
+                    // leave a blank shell showable.
                     actions.push((event, "ignored (duplicate in batch)".to_string()));
                     continue;
                 }
@@ -614,13 +672,6 @@ async fn handle_batch(app: &AppHandle, batch: Vec<FailureEvent>) {
                             .push(Instant::now());
                     }
                     reloaded_in_batch.insert(event.label.clone());
-                    {
-                        // The reload replaces the failed renderer; clear the
-                        // dead flag optimistically (a repeat failure re-sets it
-                        // and escalates to a rebuild).
-                        let mut inner = st.recovery.inner.lock().unwrap_or_else(|e| e.into_inner());
-                        inner.dead.remove(&event.label);
-                    }
                     if !reload_labels.contains(&event.label) {
                         reload_labels.push(event.label.clone());
                     }
@@ -636,6 +687,15 @@ async fn handle_batch(app: &AppHandle, batch: Vec<FailureEvent>) {
     }
 
     if rebuild_all {
+        // BrowserProcessExited kills the sign-in window's webview too, but that
+        // window is not in tauri.conf.json and has no handler: leaving it would
+        // strand a blank, always-on-top shell over the panel. `destroy()` not
+        // `close()`: no CloseRequested dance, and no settings sheet re-shown in
+        // the middle of the rebuild.
+        if let Some(login) = app.get_webview_window(crate::login::LABEL) {
+            let _ = login.destroy();
+            log("recovery: destroyed the sign-in window with the browser process");
+        }
         let labels = app
             .config()
             .app
@@ -648,8 +708,30 @@ async fn handle_batch(app: &AppHandle, batch: Vec<FailureEvent>) {
     }
 
     for label in reload_labels {
-        if let Some(window) = app.get_webview_window(&label) {
-            let _ = window.reload();
+        // `dead` is cleared only here, once the reload was actually accepted.
+        // Clearing it at classify time (which is what this used to do) let a
+        // reload that never started leave the blank shell showable: WebView2 does
+        // not re-report a reload that failed, so `gate_show` would wave it
+        // through for the rest of the session.
+        let Some(window) = app.get_webview_window(&label) else {
+            if !rebuild_labels.contains(&label) {
+                rebuild_labels.push(label);
+            }
+            continue;
+        };
+        match window.reload() {
+            Ok(()) => {
+                let mut inner = st.recovery.inner.lock().unwrap_or_else(|e| e.into_inner());
+                inner.dead.remove(&label);
+            }
+            Err(error) => {
+                log(&format!("recovery reload failed label={label}: {error}"));
+                // The shell is still dead; rebuild it now instead of waiting for
+                // a ProcessFailed that may never come.
+                if !rebuild_labels.contains(&label) {
+                    rebuild_labels.push(label);
+                }
+            }
         }
     }
     if !rebuild_labels.is_empty() {
@@ -663,7 +745,14 @@ async fn rebuild(app: &AppHandle, labels: Vec<String>) {
     }
     let st = app.state::<AppState>();
     if st.recovery.recovering.swap(true, Ordering::SeqCst) {
-        log(&format!("recovery skipped (already running): {labels:?}"));
+        // Unreachable from today's only caller — `handle_batch` is driven by one
+        // coordinator task that awaits each round — but kept as the guard for
+        // whoever calls this next: never run two rounds at once. Concurrent
+        // failures are merged by the channel, not here: they queue in the mpsc
+        // receiver and land in the next batch (SPEC 22.4).
+        log(&format!(
+            "recovery skipped (round already running): {labels:?}"
+        ));
         return;
     }
 
@@ -730,7 +819,6 @@ async fn rebuild(app: &AppHandle, labels: Vec<String>) {
             let mut inner = st.recovery.inner.lock().unwrap_or_else(|e| e.into_inner());
             for label in &labels {
                 inner.reloads.remove(label);
-                inner.pending_show.remove(label);
             }
         }
         Err(error) => {
@@ -752,13 +840,16 @@ async fn rebuild(app: &AppHandle, labels: Vec<String>) {
     let mut extra: Vec<(String, u64)> = Vec::new();
     {
         let inner = st.recovery.inner.lock().unwrap_or_else(|e| e.into_inner());
+        // No `labels.contains` filter: `do_rebuild` removes exactly the requests
+        // it served, so anything still here — this round's labels included — is a
+        // click nobody answered. `handle_batch` re-checks liveness when it picks
+        // this event up, so a shell healed in the meantime is shown instead of
+        // being destroyed again.
         for label in &inner.pending_show {
-            if !labels.contains(label) {
-                extra.push((
-                    label.clone(),
-                    inner.generations.get(label).copied().unwrap_or(0),
-                ));
-            }
+            extra.push((
+                label.clone(),
+                inner.generations.get(label).copied().unwrap_or(0),
+            ));
         }
     }
     for (label, generation) in extra {
@@ -951,6 +1042,14 @@ async fn do_rebuild(app: &AppHandle, labels: &[String]) -> Result<(), String> {
                 inner.last_visible.insert(label.clone(), false);
             }
         }
+        // A show request that arrived *after* the snapshot above missed this
+        // round. It stays pending so the coordinator re-queues it; dropping it
+        // here is what used to swallow a tray click that landed mid-rebuild.
+        for (label, _, _) in &rebuilt {
+            if shown.contains(label) || label == "menu" {
+                inner.pending_show.remove(label);
+            }
+        }
     }
     if labels.iter().any(|l| l == "settings") && !shown.contains("settings") {
         st.settings_open.store(false, Ordering::SeqCst);
@@ -972,6 +1071,10 @@ mod tests {
     #[test]
     fn classify_covers_every_kind_bucket() {
         assert_eq!(classify(KIND_MISSING_WINDOW), Class::Missing);
+        // An unreadable args object is a failure, not a benign event: it must
+        // mark the window dead and act, or a blank shell can be shown again.
+        assert_eq!(classify(KIND_UNREADABLE), Class::ReloadThenRebuild);
+        assert_eq!(kind_name(KIND_UNREADABLE), "Unreadable");
         assert_eq!(
             classify(COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED.0),
             Class::RebuildAll

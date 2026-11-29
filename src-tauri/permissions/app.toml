@@ -1,0 +1,77 @@
+# The app's own commands, split per window.
+#
+# The four local pages share one command surface by default, so `quit_app` was
+# callable from `skills.html` and `menu.html`, and any page could end the tray
+# app. These sets are derived from the `invoke('…')` calls each page actually
+# makes (a literal `invoke` with no argument variable, checked 2026-11-29):
+#
+#   main.ts     get_state get_deepseek get_kimi_usage set_active_tab refresh_now
+#               open_settings open_console open_releases finish_hide_panel
+#               quit_app panel_height
+#   settings.ts get_state credential_status save_credential clear_credentials
+#               open_login close_settings save_settings check_app_update
+#               open_latest_release settings_height start_drag
+#   skills.ts   get_state get_skills close_skills start_drag
+#   menu.ts     get_state menu_action menu_height
+#
+# `get_state` is in all four because every page calls `initTheme()`.
+#
+# Keep these in step with `invoke_handlers()` and with the pages: a command
+# missing from a set is denied at runtime as a silent promise rejection, not a
+# build error. `close_login` and `open_skills` are granted to nobody — no page
+# calls them (`menu_action` dispatches them from Rust).
+#
+# `get_state` is read-only; `visibility` is why it is everywhere.
+
+[[permission]]
+identifier = "app-panel"
+description = "Main panel: quota, tab, sizing and the tray-facing actions."
+commands.allow = [
+  "get_state",
+  "get_deepseek",
+  "get_kimi_usage",
+  "set_active_tab",
+  "refresh_now",
+  "open_settings",
+  "open_console",
+  "open_releases",
+  "finish_hide_panel",
+  "quit_app",
+  "panel_height"
+]
+
+[[permission]]
+identifier = "app-settings"
+description = "Settings sheet: credential status and edits, theme/interval, the app's own version check."
+commands.allow = [
+  "get_state",
+  "credential_status",
+  "save_credential",
+  "clear_credentials",
+  "open_login",
+  "close_settings",
+  "save_settings",
+  "check_app_update",
+  "open_latest_release",
+  "settings_height",
+  "start_drag"
+]
+
+[[permission]]
+identifier = "app-skills"
+description = "Kimi skills list: read and close."
+commands.allow = [
+  "get_state",
+  "get_skills",
+  "close_skills",
+  "start_drag"
+]
+
+[[permission]]
+identifier = "app-menu"
+description = "Tray menu: dispatch one action, report its height."
+commands.allow = [
+  "get_state",
+  "menu_action",
+  "menu_height"
+]

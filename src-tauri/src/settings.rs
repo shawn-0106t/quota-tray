@@ -117,8 +117,11 @@ pub fn load() -> SettingsData {
     };
     let mut data: SettingsData = serde_json::from_str(&text).unwrap_or_default();
     // Normalise once here so every reader — panel, commands — sees a valid tab
-    // even after a hand edit (PLAN §7).
+    // and an interval the sheet can actually display, even after a hand edit
+    // (PLAN §7).
     data.active_tab = normalize_tab(&data.active_tab).to_string();
+    data.refresh_minutes = normalize_interval(data.refresh_minutes);
+    data.theme = normalize_theme(&data.theme).to_string();
     data
 }
 
@@ -143,6 +146,33 @@ pub fn normalize_tab(tab: &str) -> &'static str {
         "deepseek"
     } else {
         "kimi"
+    }
+}
+
+/// The refresh interval is one of four offered values, and the backend is the
+/// one that has to enforce it: a stale file or a page that calls the command
+/// with `2` would otherwise poll at a cadence the settings sheet cannot display
+/// (the radio backfill would show 5 while the app used 2). Rounds *up* to the
+/// next offered value, so an unrecognised setting never makes the app poll more
+/// often than it says; past 30 it stays at 30.
+pub fn normalize_interval(minutes: i64) -> i64 {
+    const ALLOWED: [i64; 4] = [1, 5, 10, 30];
+    ALLOWED
+        .iter()
+        .copied()
+        .find(|allowed| *allowed >= minutes)
+        .unwrap_or(30)
+}
+
+/// Theme names as persisted in `Theme` (PLAN §7). Anything else reads as
+/// `system` — the same rule the tab and the interval follow: a hand-edited value
+/// must not survive as a third state no control can show (and that
+/// `theme_watch::effective` would silently treat as "follow the system").
+pub fn normalize_theme(theme: &str) -> &'static str {
+    match theme {
+        "light" => "light",
+        "dark" => "dark",
+        _ => "system",
     }
 }
 
@@ -174,6 +204,31 @@ pub fn apply_auto_start(data: &SettingsData) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The sheet offers four values; anything else (a hand-edited file, a command
+    /// call with `2`) must land on one of them, or the radio backfill and the
+    /// poller disagree about what the app is doing. Rounding is upwards, so an
+    /// unrecognised value can never make the app poll more often than it says.
+    #[test]
+    fn the_interval_snaps_to_one_of_the_four_offered_values() {
+        for (input, expected) in [
+            (-5, 1),
+            (0, 1),
+            (1, 1),
+            (2, 5),
+            (3, 5),
+            (5, 5),
+            (7, 10),
+            (8, 10),
+            (10, 10),
+            (15, 30),
+            (20, 30),
+            (30, 30),
+            (60, 30),
+        ] {
+            assert_eq!(normalize_interval(input), expected, "input {input}");
+        }
+    }
 
     // The persisted shape and the fallback are a contract (PLAN §7): a
     // settings.json written before `ActiveTab` existed must still load, and a

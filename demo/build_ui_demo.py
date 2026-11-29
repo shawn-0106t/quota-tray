@@ -52,7 +52,7 @@ def prefix_selectors(css: str, scope: str) -> str:
         head = css[i:brace].strip()
         if head.startswith("@keyframes") or head.startswith("@font-face"):
             close = matching_brace(css, brace)
-            out.append(css[brace - len(head) - 1 : close + 1] if False else css[i : close + 1])
+            out.append(css[i : close + 1])
             i = close + 1
             continue
         if head.startswith("@media"):
@@ -112,10 +112,7 @@ def build() -> str:
 
     # Two panel instances: the provider tab is a radio group, so the second one
     # needs its own name or the two instances would steal the selection.
-    panel_kimi = (
-        panel.replace('name="provider"', 'name="provider-kimi"')
-        .replace('id="pane-deepseek" hidden>', 'id="pane-deepseek" hidden>')
-    )
+    panel_kimi = panel.replace('name="provider"', 'name="provider-kimi"')
     panel_ds = (
         panel.replace('name="provider"', 'name="provider-ds"')
         .replace('<section class="pane" id="pane-kimi">', '<section class="pane" id="pane-kimi" hidden>')
@@ -178,7 +175,9 @@ def build() -> str:
           show(kimi, 'kimi-speed', true);
           set(kimi, 'cache-week', '99.5');
           kimi.querySelector('#cache-week-fill').style.width = '99.5%';
-          set(kimi, 'cache-week-note', count(3169) + ' requests');
+          // The scan time is part of the note now (`fmtScanTime` in main.ts):
+          // this block is the one that has to say when it was measured.
+          set(kimi, 'cache-week-note', count(3169) + ' requests · scanned 16:42');
           set(kimi, 'cache-today', '99.7');
           kimi.querySelector('#cache-today-fill').style.width = '99.7%';
           set(kimi, 'cache-today-note', count(807) + ' requests');
@@ -298,26 +297,47 @@ def build() -> str:
 
         // Machine-readable card/window heights for demo/heights.py: the review
         // page is built from the shipped CSS, so its heights are the product's.
-        // `window` adds the 56px shadow room the app reports to its backend.
+        // `window` adds the shadow room the app reports to its backend: 56px for
+        // the four card windows (28 per side) and 48 for the tray menu, whose
+        // margin is 24 (menu.css, menu.ts) — `heights.py` printed 228 for a menu
+        // the app sizes to 220 until this was per-window.
         // A <script type="application/json"> keeps the page's layout untouched.
         const heights = {};
-        for (const [key, sel] of [
-          ['main-kimi', '.win-kimi'],
-          ['main-deepseek', '.win-deepseek'],
-          ['settings', '.win-settings'],
-          ['skills', '.win-skills'],
-          ['menu', '.win-menu'],
+        for (const [key, sel, room] of [
+          ['main-kimi', '.win-kimi', 56],
+          ['main-deepseek', '.win-deepseek', 56],
+          ['settings', '.win-settings', 56],
+          ['skills', '.win-skills', 56],
+          ['menu', '.win-menu', 48],
         ]) {
           const card = document.querySelector(sel + ' .root');
           if (!card) continue;
           const h = Math.round(card.getBoundingClientRect().height);
-          heights[key] = { card: h, window: h + 56 };
+          heights[key] = { card: h, window: h + room };
         }
         const readout = document.createElement('script');
         readout.type = 'application/json';
         readout.id = 'm-product';
         readout.textContent = JSON.stringify(heights);
         document.body.append(readout);
+
+        // ?focus=<id> puts :focus-visible on one element after the paint. Focus
+        // states only exist while interacting, so the page could not show them
+        // and the review of a new control (the CLI row that became a <button>)
+        // had to be done by hand. `focusVisible` is what makes Chromium apply the
+        // keyboard ring for a programmatic focus; without it `.focus()` would
+        // paint nothing and the screenshot would silently prove the opposite.
+        const focusId = params.get('focus');
+        if (focusId) {
+          const target = document.getElementById(focusId);
+          if (target) {
+            try {
+              target.focus({ focusVisible: true });
+            } catch (e) {
+              target.focus();
+            }
+          }
+        }
       })();
     </script>
     """
@@ -344,7 +364,8 @@ def build() -> str:
     window's rules scoped to its wrapper, and the markup is the real body of each
     HTML file. Values are a representative snapshot, not a live fetch.
 
-    ?theme=dark switches the tokens.
+    ?theme=dark switches the tokens. ?focus=<id> puts :focus-visible on that
+    element (e.g. ?focus=version-row) so a keyboard-only state can be reviewed.
     Heights are content-driven in the app (panel_height / settings_height); here
     each card simply grows with its content, and the skills window keeps its fixed
     404x520 because that one is fixed in tauri.conf.json.

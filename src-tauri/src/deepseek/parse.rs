@@ -49,8 +49,18 @@ pub fn parse_balance(json: &str) -> Result<BalanceInfo, serde_json::Error> {
 /// `amount` and `cost` are two independent console responses that must be
 /// merged: tokens carry no money and money carries no tokens.
 pub fn parse_usage(amount_json: &str, cost_json: &str) -> Result<UsageInfo, serde_json::Error> {
+    use serde::de::Error as _;
     let amount_root: Value = serde_json::from_str(amount_json)?;
     let cost_root: Value = serde_json::from_str(cost_json)?;
+    // A 200 is not usage data. `{"data":{"biz_data":{}}}` with a renamed field
+    // parses to an all-zero month, and that zero overwrites the last-good cache
+    // and — because the fetch remembers a base before parsing — pins the endpoint
+    // that produced it (PLAN §6.4). An empty `biz_data` (`{}` or `[]`) is the
+    // legitimate "no usage this month", so presence and shape are what is
+    // checked, not emptiness.
+    if !has_usage_shape(&amount_root) || !has_usage_shape(&cost_root) {
+        return Err(serde_json::Error::custom("not a usage payload"));
+    }
     let amount_biz = biz(&amount_root);
     let cost_biz = biz(&cost_root);
     let today = Local::now().format("%Y-%m-%d").to_string();
@@ -177,6 +187,13 @@ fn snap_money(amount: f64) -> f64 {
 }
 
 fn money_units(amount: f64) -> i64 {
+    // `as i64` saturates, so a finite-but-absurd value (`{"amount":"1e300"}`,
+    // which `num` accepts) used to print ¥92bn. The threshold is the saturation
+    // point of `amount * 1e8` (i64::MAX / 1e8 ≈ ¥92.2bn), not a rounder number:
+    // anything above it still saturates before the cast.
+    if !amount.is_finite() || amount.abs() >= i64::MAX as f64 / 1e8 {
+        return 0;
+    }
     (amount * 1e8).round() as i64
 }
 
@@ -216,6 +233,20 @@ fn biz(root: &Value) -> Option<&Value> {
         Some(v @ Value::Object(_)) => Some(v),
         _ => None,
     }
+}
+
+/// The envelope `biz()` walks: `data.biz_data` present as an object or an array.
+/// Separate from `biz()` because an *empty* array is a valid "no usage" answer
+/// (and `biz()` returns `None` for it), while a missing or renamed field is not.
+///
+/// `pub(crate)` so the usage fetch can reject a wrong-shaped 2xx *before* it
+/// remembers that base: a remembered bad base fails every poll and can only be
+/// cleared by deleting the endpoints file.
+pub(crate) fn has_usage_shape(root: &Value) -> bool {
+    root.get("data")
+        .filter(|d| d.is_object())
+        .and_then(|d| d.get("biz_data"))
+        .is_some_and(|b| b.is_object() || b.is_array())
 }
 
 /// Walk biz.<section>[]: each item is {model, usage:[{type, amount}]}.
@@ -403,6 +434,23 @@ mod tests {
     const AMOUNT_OK: &str = include_str!("../../tests/fixtures/amount_ok.json");
     const AMOUNT_SPARSE: &str = include_str!("../../tests/fixtures/amount_sparse.json");
     const COST_OK: &str = include_str!("../../tests/fixtures/cost_ok.json");
+
+    /// A 200 that is not the console's usage envelope must fail, not parse to an
+    /// all-zero month: the zero would overwrite the last-good cache and the fetch
+    /// remembers the base before parsing (PLAN §6.4).
+    #[test]
+    fn a_usage_payload_without_the_envelope_is_rejected() {
+        let empty = r#"{"code":0,"data":{}}"#;
+        assert!(parse_usage(empty, empty).is_err(), "missing biz_data");
+        let renamed = r#"{"code":0,"data":{"rows":[]}}"#;
+        assert!(parse_usage(renamed, renamed).is_err(), "renamed field");
+        // `biz_data` present but empty is the legitimate "nothing this month".
+        let none = r#"{"code":0,"data":{"biz_data":{}}}"#;
+        assert!(parse_usage(none, none).is_ok(), "empty month is valid");
+        // An empty array is the other shape the cost endpoint uses.
+        let list = r#"{"code":0,"data":{"biz_data":[]}}"#;
+        assert!(parse_usage(list, list).is_ok(), "empty array is valid");
+    }
 
     /// Fixtures mark "today" with @@TODAY@@ so the day-aggregation assertions
     /// do not depend on when the suite runs.

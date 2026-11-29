@@ -39,6 +39,10 @@ function el<T extends HTMLElement>(id: string): T {
 let tab: ProviderTab = 'kimi';
 let quota: QuotaResult | null = null;
 let deepseek: DeepseekResult | null = null;
+/** Last currency the balance block reported. `UsageInfo` has no currency of its
+    own, so a USD account must not fall back to `¥` when the balance half happens
+    to be missing on this refresh (a key was just cleared, a balance fetch failed). */
+let lastCurrency = 'CNY';
 let kimiUsage: KimiUsage | null = null;
 
 // ---- Rendering: Kimi (mirrors MainWindow.xaml.cs Render/SetCard/RenderExtra) ----
@@ -105,13 +109,15 @@ function renderCacheCell(
   prefix: 'week' | 'today',
   rate: number | null | undefined,
   window: KimiCacheWindow | undefined,
+  suffix = '',
 ): void {
   const pct = el(`cache-${prefix}`);
   const fill = el(`cache-${prefix}-fill`);
   const note = el(`cache-${prefix}-note`);
   const num = el(`cache-${prefix}-num`);
   const requests = window?.requests ?? 0;
-  note.textContent = requests > 0 ? `${fmtCount(requests)} requests` : 'No requests';
+  note.textContent =
+    (requests > 0 ? `${fmtCount(requests)} requests` : 'No requests') + suffix;
   if (rate == null) {
     pct.textContent = '--';
     fill.style.width = '0%';
@@ -138,7 +144,11 @@ function renderKimiUsage(u: KimiUsage | null): void {
     return;
   }
   block.hidden = false;
-  renderCacheCell('week', week, u.week);
+  // This block is the only one on the panel that can go stale without saying so:
+  // the quota header dates itself and the DeepSeek cache dates itself, but a
+  // scan that stops (or panics) would leave yesterday's numbers looking fresh.
+  const scanned = u.scannedAt ? ` · scanned ${fmtScanTime(u.scannedAt)}` : '';
+  renderCacheCell('week', week, u.week, scanned);
   renderCacheCell('today', today, u.today);
 
   const tps = u.week?.decodeTps ?? null;
@@ -205,7 +215,7 @@ function usageHintText(code: string): string {
 }
 
 /** One model row: name + month cost, token-share bar, tokens/cache + today. */
-function modelRow(m: DeepseekModelUsage, maxTokens: number): HTMLElement {
+function modelRow(m: DeepseekModelUsage, maxTokens: number, currency: string): HTMLElement {
   const row = document.createElement('div');
   row.className = 'mrow';
 
@@ -219,7 +229,7 @@ function modelRow(m: DeepseekModelUsage, maxTokens: number): HTMLElement {
   name.title = label; // the row ellipses a long official name
   const cost = document.createElement('span');
   cost.className = 'mcost';
-  cost.textContent = fmtMoney(m.monthCost);
+  cost.textContent = fmtMoney(m.monthCost, currency);
   main.append(name, cost);
 
   const bar = document.createElement('div');
@@ -239,14 +249,14 @@ function modelRow(m: DeepseekModelUsage, maxTokens: number): HTMLElement {
   hit.textContent = fmtHitRate(m.cacheHitRate);
   used.append(hit);
   const today = document.createElement('span');
-  today.textContent = `today ${fmtMoney(m.todayCost)}`;
+  today.textContent = `today ${fmtMoney(m.todayCost, currency)}`;
   meta.append(used, today);
 
   row.append(main, bar, meta);
   return row;
 }
 
-function renderModels(usage: DeepseekUsage): void {
+function renderModels(usage: DeepseekUsage, currency: string): void {
   const models = el('ds-models');
   const summary = el('ds-summary');
   const rows = usage.byModel;
@@ -259,11 +269,11 @@ function renderModels(usage: DeepseekUsage): void {
   }
   const maxTokens = Math.max(1, ...rows.map((m) => m.monthTokens));
   models.className = 'mrows';
-  models.replaceChildren(...rows.map((m) => modelRow(m, maxTokens)));
+  models.replaceChildren(...rows.map((m) => modelRow(m, maxTokens, currency)));
   models.hidden = false;
   el('ds-sum').textContent =
-    `This month ${fmtMoney(usage.monthCost)} · ${fmtTokens(usage.monthTokens)} tok`;
-  el('ds-sum-today').textContent = `today ${fmtMoney(usage.todayCost)}`;
+    `This month ${fmtMoney(usage.monthCost, currency)} · ${fmtTokens(usage.monthTokens)} tok`;
+  el('ds-sum-today').textContent = `today ${fmtMoney(usage.todayCost, currency)}`;
   summary.hidden = false;
 }
 
@@ -281,6 +291,7 @@ function renderDeepseek(r: DeepseekResult | null): void {
   // its own status, the model list keeps its own hint.
   const b = r?.balance ?? null;
   if (b) {
+    lastCurrency = b.currency;
     total.textContent = fmtMoney(b.total, b.currency);
     totalNum.classList.toggle('is-danger', isLowBalance(b.total, b.isAvailable));
     status.textContent = b.isAvailable ? 'Available' : 'Insufficient balance';
@@ -292,18 +303,32 @@ function renderDeepseek(r: DeepseekResult | null): void {
     total.textContent = '--';
     totalNum.classList.remove('is-danger');
     status.textContent = balanceStatusText(code);
-    status.classList.toggle('bad', code != null);
+    // "Not configured" is configuration, not a failure: red is reserved for the
+    // states the user has to fix (PLAN §5.3), and the header already paints this
+    // one neutrally — the body must agree with it.
+    status.classList.toggle(
+      'bad',
+      code != null && code !== NO_API_KEY && code !== NO_USER_TOKEN && code !== NO_TOKEN,
+    );
     detail.textContent = code === NO_API_KEY ? 'API key not set' : '';
     detail.hidden = detail.textContent === '';
   }
 
-  if (r?.usage) {
-    renderModels(r.usage);
-  } else if (r?.usageError) {
+  // Error first: PLAN §5.2 replaces the whole usage block with one line for
+  // every usage error. A refilled last-good month used to win this branch, so
+  // "Usage token expired — sign in again to sync" was unreachable and the user
+  // saw last month's numbers instead.
+  if (r?.usageError) {
     models.className = 'hint bad';
     models.textContent = usageHintText(r.usageError);
     models.hidden = false;
     summary.hidden = true;
+  } else if (r?.usage) {
+    // Usage costs are yuan on the wire, but a USD account has to see `$` here
+    // too: the balance block below already uses `currency`, and one pane must
+    // not mix symbols. `UsageInfo` carries no currency of its own, so the
+    // balance's is the account's (remembered when it was last seen).
+    renderModels(r.usage, r.balance?.currency ?? lastCurrency);
   } else {
     // Nothing fetched yet: no rows, no hint, no hairline.
     models.replaceChildren();
@@ -362,6 +387,22 @@ function renderStamp(force = false): void {
   }
   stamp.textContent = text;
   stamp.classList.toggle('bad', bad);
+}
+
+/** When the local scan ran: `14:52`, prefixed `M/D ` when it was an earlier day.
+    Reuses the store-stamp rule so the whole panel dates itself the same way. */
+function fmtScanTime(atIso: string): string {
+  const d = new Date(atIso);
+  if (Number.isNaN(d.getTime())) return '--';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  const day = sameDay ? '' : `${d.getMonth() + 1}/${d.getDate()} `;
+  return `${day}${hh}:${mm}`;
 }
 
 // ---- Provider tab (PLAN §3.4 / §3.6) ----
@@ -665,11 +706,19 @@ window.addEventListener('DOMContentLoaded', async () => {
   // registers the same way for the same reason). `panel-hide` is the expensive
   // one to lose — it never calls `finish_hide_panel`, so the backend's re-entry
   // guard would keep every later hide a no-op until the next show.
+  let quotaLive = false;
+  let updateLive = false;
   const ready = Promise.all([
-    listen<QuotaResult>('quota-updated', (e) => renderQuota(e.payload)),
+    listen<QuotaResult>('quota-updated', (e) => {
+      quotaLive = true;
+      renderQuota(e.payload);
+    }),
     listen<DeepseekResult>('deepseek-updated', (e) => renderDeepseek(e.payload)),
     listen<KimiUsage>('kimi-usage-updated', (e) => renderKimiUsage(e.payload)),
-    listen<UpdateStatus>('update-status', (e) => renderVersion(e.payload)),
+    listen<UpdateStatus>('update-status', (e) => {
+      updateLive = true;
+      renderVersion(e.payload);
+    }),
     listen('panel-show', () => playShow()),
     listen('panel-hide', () => playHide()),
   ]);
@@ -695,8 +744,10 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
   applyTab();
   if (state) {
-    renderQuota(state.quota);
-    renderVersion(state.update);
+    // Same rule as the theme in `initTheme`: `get_state` is a round trip, and an
+    // event that landed while it was in flight is newer than the snapshot.
+    if (!quotaLive) renderQuota(state.quota);
+    if (!updateLive) renderVersion(state.update);
   }
   // Re-report once fonts have settled: the first measurement can precede the
   // final line heights and leave the window a few pixels off.
