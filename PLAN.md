@@ -158,7 +158,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 - 未开通的两副形状都要判 `Not activated`：`isEnabled=false`，或没有 `isEnabled` 而 `status` 不是 `STATUS_ACTIVE`——两种情况下 `amountLeft` 都是估算值，不是余额。
 - **5 小时窗口取 `limits[0]`**：报文没有窗口标识（`detail` 只有 used/limit/resetTime），只能按数组序取第一个；5h 重置与周重置相差整 7 天，可据此核对。若将来插入别的窗口，这里要改成按字段选择——`quota.rs` 的 `the_five_hour_window_is_the_first_limit_entry` 钉住了「只取第一个」。
 - **周窗口百分比有三个来源**（按权威度）：`usages.limit_7d.used_ratio`（小数）→ `usage.used/limit` → `usage.limit - usage.remaining`（线上只有整数，看不到 1% 以下的细节）。`usage.resetTime` 仍是重置时间的来源；只有 ratio 的报文也要出卡片（resetAt 为空）。
-- CLI 版本：`kimi --version`；新版徽章来自官方 changelog（GitHub API 兜底）。
+- CLI 版本：`kimi --version` **每次检查都重新执行**（不缓存：升级 CLI 后点 Refresh 就要生效）；新版徽章来自官方 changelog（GitHub API 兜底），**只有 latest 进 6 h 缓存**，失败不缓存。
 - **缓存命中与解码速度来自本机会话日志**（2026-11-14 落地，`src-tauri/src/kimi_usage.rs`）：
   - 服务端没有这组数字——`usages` 只有窗口百分比与钱包，官方文档也只有额度与计费口径。CLI 自己的记录里有：`sessions/<workspace>/<session>/agents/<agent>/wire.jsonl` 的 `usage.record`（`usageScope=turn`）带 `inputCacheRead` / `inputCacheCreation` / `inputOther` / `output`。
   - 命中率 = `cacheRead ÷ (cacheRead + cacheCreation + inputOther)`，按**求和后再相除**，不是"每次命中率的平均"。`inputCacheCreation` 目前恒为 0，但公式保留它。
