@@ -2,15 +2,17 @@
 """Package the reviewable surface into one markdown file for an external reviewer.
 
 The output is a single self-contained document: a one-page header (baseline,
-rules, what is already fixed) followed by every reviewable file verbatim in a
-fenced block. It is generated, never hand-edited, and gitignored — the reviewer
-uploads it; the repository does not track it.
+rules, what is already fixed), an optional "Review target" section (the commits,
+stat and diff between a base revision and HEAD), followed by every reviewable
+file verbatim in a fenced block. It is generated, never hand-edited, and
+gitignored — the reviewer uploads it; the repository does not track it.
 
 Excluded on purpose: lockfiles, vendored/generated trees (`node_modules`,
 `dist`, `src-tauri/target`, `src-tauri/gen`), screenshots and the frozen design
 demos. They are not reviewable line by line and would multiply the size.
 
 Run: PYTHONUTF8=1 python scripts/make_review_pack.py [--out PATH]
+                                                   [--diff-from REV]
 """
 import argparse
 import datetime as dt
@@ -26,6 +28,7 @@ SECTIONS: list[tuple[str, list[str]]] = [
         "Contracts (read first)",
         ["AGENTS.md", "PLAN.md", "docs/SPEC.md", "STATUS.md"],
     ),
+    ("Release history", ["CHANGELOG.md"]),
     (
         "Rust backend",
         [
@@ -153,15 +156,38 @@ def fence_for(text: str) -> str:
     return "`" * max(3, longest + 1)
 
 
+def review_target(rev: str) -> str:
+    """The change under review: its commits, stat and full diff."""
+    log = git("log", "--format=- %h %s%n%n%b", f"{rev}..HEAD")
+    stat = git("diff", "--stat", f"{rev}..HEAD")
+    diff = git("diff", f"{rev}..HEAD")
+    if diff == "unknown":
+        raise SystemExit(f"cannot diff {rev}..HEAD - is {rev} a revision here?")
+    log_fence = fence_for(log)
+    diff_fence = fence_for(diff)
+    parts = [
+        "## Review target\n",
+        f"This pack was generated to review `{rev}..HEAD`. The commits, the "
+        "stat and the full diff follow; the files under Contents are already "
+        "the tree at HEAD, so the change is applied there.\n",
+        "### Commits\n",
+        f"{log_fence}text\n{log or '(no commits)'}\n{log_fence}\n",
+        "### `git diff --stat`\n",
+        f"```text\n{stat or '(empty)'}\n```\n",
+        "### Diff\n",
+        f"{diff_fence}diff\n{diff}\n{diff_fence}\n",
+    ]
+    return "\n".join(parts) + "\n"
+
+
 HEADER = """# Quota Tray — review pack
 
-Single-file snapshot of the reviewable surface, generated from the working tree
-(including the uncommitted fixes described below). Every file follows verbatim in
-its own fenced block; nothing is hand-edited.
+Single-file snapshot of the reviewable surface, generated from the working tree.
+Every file follows verbatim in its own fenced block; nothing is hand-edited.
 
 - Repository: Windows-only Tauri 2 tray app (Rust backend + vanilla TypeScript
-  frontend, no framework). Branch `{branch}`, HEAD `{head}`, {dirty} tracked files
-  modified and {untracked} untracked file(s) in the working tree.
+  frontend, no framework). Branch `{branch}`, HEAD `{head}`, {dirty} tracked
+  file(s) modified and {untracked} untracked file(s) in the working tree.
 - Generated: {generated}.
 - Read the four contract documents first (`AGENTS.md`, `PLAN.md`, `docs/SPEC.md`,
   `STATUS.md`). Where code and PLAN disagree, PLAN wins; where code and a
@@ -177,14 +203,14 @@ its own fenced block; nothing is hand-edited.
 - Each finding: severity, title, `path:line`, evidence (<= 10 lines), why it is
   wrong (which contract or which real trigger path), impact, suggested fix. Merge
   one root cause into one finding; mark speculation as an assumption.
-- Already fixed in this working tree (do not re-report, but check the fixes):
+- Fixed before this review target (do not re-report, but check it still holds):
   {fixed}.
 - Known and deliberately not fixed: {deferred}.
-- The repository's own gates are green (`scripts/gates.sh`: 71 tests, clippy
-  `-D warnings`, tsc, vite build, contrast, command-ACL, version carriers), so a
-  finding here is something the gates cannot see.
+- The project's gates are `scripts/gates.sh` (version carriers, tsc, vite build,
+  contrast, command-ACL, `cargo fmt --check`, clippy `-D warnings`, tests) plus
+  CI. A finding is most useful when it is something those cannot see.
 
-## Contents
+{target}## Contents
 
 {contents}
 
@@ -198,6 +224,12 @@ def main() -> int:
         "--out",
         default=str(ROOT / "REVIEW-PACK.md"),
         help="output path (default: REVIEW-PACK.md at the repo root)",
+    )
+    parser.add_argument(
+        "--diff-from",
+        default="",
+        metavar="REV",
+        help="embed the commits, stat and diff of REV..HEAD as the review target",
     )
     args = parser.parse_args()
 
@@ -234,16 +266,8 @@ def main() -> int:
             body.append(f"{fence}{lang}\n{text.rstrip(chr(10))}\n{fence}\n")
 
     fixed = (
-        "the Kimi usage index now shares one schema version (C1); recovery "
-        "re-checks liveness before rebuilding and consumes its pending show; the "
-        "self-update force path waits for the gate and reuses a fresh answer; "
-        "release.yml runs the contrast and command-ACL gates; a half-configured "
-        "environment reports `env`; the usage base is shape-checked before it is "
-        "remembered and host-checked before use; `/models` is one attempt per "
-        "process; both providers refill last-good only on a real failure; the "
-        "wallet gate is read by value; the ACL script understands every "
-        "capability shape; the CLI tag parser keeps the scoped form; the tray "
-        "retry is bounded"
+        "the previous round's findings are committed on `main`, listed under "
+        "1.0.5 in `CHANGELOG.md`"
     )
     deferred = (
         "menu shadow room 24px vs the 26px the shadow needs; menu_height is not "
@@ -263,6 +287,7 @@ def main() -> int:
         generated=generated,
         fixed=fixed,
         deferred=deferred,
+        target=review_target(args.diff_from) if args.diff_from else "",
         contents="\n".join(contents),
     )
     out = pathlib.Path(args.out)
