@@ -5,6 +5,22 @@ All notable changes to Quota Tray are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each section carries
 the English notes first, then the Chinese mirror.
 
+## [Unreleased]
+
+### Fixed
+
+- Upgrading the Kimi Code CLI could leave the `Kimi Code CLI` row and its
+  `Update` badge on the old version for up to six hours: the six-hour cache held
+  the whole status, `local_version` included, so only a restart re-ran `kimi
+  --version`. Only the published latest version is cached now; the local probe
+  runs on every check.
+
+### 中文
+
+- **修复**：升级 Kimi Code CLI 后，`Kimi Code CLI` 行与 `Update` badge 可能继续显示旧版本、
+  最长六小时——6 h 缓存把整个状态（含 `local_version`）一起存了，只有重启才会重新执行
+  `kimi --version`。现在只缓存网络侧的 latest，local 每次检查都重新探测。
+
 ## [1.0.5] — 2026-11-29
 
 ### Added
