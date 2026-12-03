@@ -348,7 +348,7 @@ async fn save_credential(app: AppHandle, field: String, value: String) -> Result
     let _ = app.emit("deepseek-credentials-changed", ());
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh_deepseek(&handle).await;
+        polling::safe_refresh_deepseek_after_credentials(&handle).await;
     });
     Ok(())
 }
@@ -387,7 +387,7 @@ fn clear_credentials(app: AppHandle) -> Result<(), String> {
     let _ = app.emit("deepseek-credentials-changed", ());
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh_deepseek(&handle).await;
+        polling::safe_refresh_deepseek_after_credentials(&handle).await;
     });
     if landed {
         Ok(())

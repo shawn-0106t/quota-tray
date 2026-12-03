@@ -9,6 +9,13 @@ the English notes first, then the Chinese mirror.
 
 ### Fixed
 
+- A credential change could be swallowed by a fetch that was already running: the
+  refresh after saving a credential, `Clear` or a completed sign-in went through
+  the single-flight gate's "return last-good" path, so the pane kept
+  `Usage token not configured` after a sign-in for up to a whole period (there is
+  no 30 s retry — "not configured" is not a failure), and the cleared account's
+  numbers came back under a fresh timestamp. Those three paths now wait for the
+  in-flight fetch instead of skipping it.
 - DeepSeek's `today` figure was read from the month endpoint's `days[]` rows,
   which the platform buckets by **UTC** date. At UTC+8 that printed
   `today ¥0.00` every night until 08:00 and the previous UTC day's usage
@@ -28,6 +35,10 @@ the English notes first, then the Chinese mirror.
 
 ### 中文
 
+- **修复**：凭证变更触发的刷新可能被已经在跑的抓取吞掉——保存、`Clear` 或登录成功后的那次刷新
+  撞上单飞闸门时走了「直接返回 last-good」的分支，于是登录后面板最长一个周期仍显示
+  `Usage token not configured`（「未配置」不算 failure，没有 30 s 快重试），Clear 后旧账号的
+  数字还会带着新时间戳回来。这三条路径现在会等那次在跑的抓取，而不是把自己丢掉。
 - **修复**：DeepSeek 的 `today` 原先取自月接口的 `days[]`，而平台按 **UTC 日期**分桶——
   UTC+8 下每晚 00:00–08:00 都显示 `today ¥0.00`，08:00 之后显示的是前一个 UTC 天的用量
   （本地一天被切成两行，没有一行是「今天」）。现在 today 走控制台自己「今天」页签的 range
