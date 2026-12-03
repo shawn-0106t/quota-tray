@@ -264,7 +264,10 @@ fn range_series(biz: &Value) -> Option<&[Value]> {
     }
     let items = biz.get("data")?.as_array()?;
     match items.first() {
-        Some(item) => item.get("series").and_then(Value::as_array).map(Vec::as_slice),
+        Some(item) => item
+            .get("series")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice),
         None => Some(&[]),
     }
 }
@@ -737,7 +740,10 @@ mod tests {
             "the range endpoint's zero row is carried, not drawn"
         );
         assert!(
-            usage.visible_models().iter().all(|m| m.model != "deepseek-chat"),
+            usage
+                .visible_models()
+                .iter()
+                .all(|m| m.model != "deepseek-chat"),
             "an all-zero row never reaches the pane"
         );
     }

@@ -126,7 +126,8 @@ pub async fn fetch_usage(user_token: &str, diag: &mut Diag) -> Result<UsageInfo,
         diag,
     )
     .await?;
-    let today = parse::parse_today(&day_amount, &day_cost).map_err(|_| "parse-error".to_string())?;
+    let today =
+        parse::parse_today(&day_amount, &day_cost).map_err(|_| "parse-error".to_string())?;
     parse::apply_today(&mut usage, &today);
 
     if diag.enabled {
