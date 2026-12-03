@@ -606,10 +606,12 @@ pub fn learn_request(url: &str, version_header: &str) -> Option<String> {
 /// The value arrives from a remote page and the result is where the user token
 /// goes on every poll, so every part of it is a boundary (PLAN §6.2): the scheme,
 /// the host (exactly — `platform.deepseek.com.evil.example` is a different site,
-/// not a prefix match), the port, any userinfo, and the query/fragment. The old
-/// `find("/usage")` on the raw string could cut inside a query
-/// (`/api?x=/usage/amount`); requiring `/usage` to be a whole path segment still
-/// accepts the shape the console sends today
+/// not a prefix match), the port and any userinfo. Only `parsed.path()` is
+/// searched, so the returned base can never carry a query or a fragment — the
+/// console always sends `?month=…` — and a `/usage` that appears inside a query
+/// (`/api?x=/usage/amount`) is not a path segment at all. The old string cut
+/// could be fooled by exactly that. Requiring `/usage` to be a whole segment
+/// still accepts the shape the console sends today
 /// (`/api/v0/usage/by_api_key/amount`, captured 2026-12-03).
 fn usage_base_from(url: &str) -> Option<String> {
     const HOST: &str = "platform.deepseek.com";
@@ -624,8 +626,6 @@ fn usage_base_from(url: &str) -> Option<String> {
         || parsed.port().is_some()
         || !parsed.username().is_empty()
         || parsed.password().is_some()
-        || parsed.query().is_some()
-        || parsed.fragment().is_some()
     {
         return None;
     }
