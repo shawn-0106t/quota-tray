@@ -306,9 +306,12 @@ pub fn parse_today(amount_json: &str, cost_json: &str) -> Result<TodayUsage, ser
     let mut models = TodayModels::default();
 
     // amount: series[].buckets[].usage{"TYPE": number}. REQUEST is a call count,
-    // not tokens, exactly as in the month payload.
+    // not tokens, exactly as in the month payload. A series with no buckets is
+    // still a model the console reported, so it keeps an all-zero row — the same
+    // tolerance the month payload grants an empty `usage[]`.
     for series in biz(&amount_root).and_then(range_series).unwrap_or_default() {
         let model = model_of(series);
+        models.entry(&model);
         for bucket in buckets_of(series) {
             let Some(usage) = bucket.get("usage").and_then(Value::as_object) else {
                 continue;
@@ -325,6 +328,7 @@ pub fn parse_today(amount_json: &str, cost_json: &str) -> Result<TodayUsage, ser
     // cost: series[].buckets[].cost, already yuan as a decimal string.
     for series in biz(&cost_root).and_then(range_series).unwrap_or_default() {
         let model = model_of(series);
+        models.entry(&model);
         for bucket in buckets_of(series) {
             let cost = num(bucket.get("cost"));
             models.entry(&model).cost += cost;
