@@ -41,10 +41,7 @@ impl RefreshReason {
 /// removed account's numbers come back under a fresh timestamp (REVIEW-REPORT
 /// M1). Waiting is bounded: it is one user action, and every request of the
 /// fetch it waits for has a 15 s timeout.
-async fn acquire_gate<'a>(
-    gate: &'a Mutex<()>,
-    reason: RefreshReason,
-) -> Option<MutexGuard<'a, ()>> {
+async fn acquire_gate(gate: &Mutex<()>, reason: RefreshReason) -> Option<MutexGuard<'_, ()>> {
     if reason.waits() {
         Some(gate.lock().await)
     } else {
