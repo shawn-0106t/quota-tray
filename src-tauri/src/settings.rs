@@ -294,7 +294,10 @@ mod tests {
         let target = dir.join("payload.json");
 
         assert!(write_atomic(&target, "{\"a\":1}"));
-        assert_eq!(fs::read_to_string(&target).expect("the write landed"), "{\"a\":1}");
+        assert_eq!(
+            fs::read_to_string(&target).expect("the write landed"),
+            "{\"a\":1}"
+        );
         assert_eq!(names(&dir), vec!["payload.json"], "a temp was left behind");
 
         // A rename that cannot land must not leave the temp behind either. A
