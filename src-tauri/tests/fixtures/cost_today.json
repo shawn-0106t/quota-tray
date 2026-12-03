@@ -1,0 +1,70 @@
+{
+  "code": 0,
+  "msg": "",
+  "data": {
+    "biz_code": 0,
+    "biz_msg": "",
+    "biz_data": {
+      "start": 1796227200,
+      "end": 1796313600,
+      "bucket": 3600,
+      "models": ["deepseek-v4-pro", "deepseek-v4-flash"],
+      "functions": [],
+      "data": [
+        {
+          "currency": "CNY",
+          "series": [
+            {
+              "api_key": {
+                "key_type": "NORMAL",
+                "name": "primary",
+                "sensitive_id": "sk-test****************0001",
+                "tracking_id": "00000000-0000-0000-0000-000000000001",
+                "valid": true
+              },
+              "model": "deepseek-v4-pro",
+              "buckets": [
+                { "time": 1796227200, "cost": "0.2000000000000000" },
+                { "time": 1796230800, "cost": "0.1000000000000000" }
+              ]
+            },
+            {
+              "api_key": {
+                "key_type": "NORMAL",
+                "name": "batch",
+                "sensitive_id": "sk-test****************0002",
+                "tracking_id": "00000000-0000-0000-0000-000000000002",
+                "valid": true
+              },
+              "model": "deepseek-v4-pro",
+              "buckets": [{ "time": 1796227200, "cost": "0.0500000000000000" }]
+            },
+            {
+              "api_key": {
+                "key_type": "NORMAL",
+                "name": "primary",
+                "sensitive_id": "sk-test****************0001",
+                "tracking_id": "00000000-0000-0000-0000-000000000001",
+                "valid": true
+              },
+              "model": "deepseek-v4-flash",
+              "buckets": [{ "time": 1796227200, "cost": "0.0800000000000000" }]
+            },
+            {
+              "api_key": {
+                "key_type": "NORMAL",
+                "name": "batch",
+                "sensitive_id": "sk-test****************0002",
+                "tracking_id": "00000000-0000-0000-0000-000000000002",
+                "valid": true
+              },
+              "model": "deepseek-chat",
+              "buckets": []
+            }
+          ],
+          "function_series": []
+        }
+      ]
+    }
+  }
+}
