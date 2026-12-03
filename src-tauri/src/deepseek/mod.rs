@@ -9,6 +9,7 @@ pub mod parse;
 use crate::settings;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 
 const CACHE_FILE: &str = "deepseek-cache.json";
 
@@ -210,28 +211,55 @@ pub async fn fetch_diag(verbose: bool) -> (DeepseekResult, Vec<String>) {
     (result, diag.lines)
 }
 
+/// Does an account own these numbers? The cache is account state, and a fetch
+/// that started before `Clear` still holds the credential that was removed, so
+/// it would write the old numbers back on its way out — under a fresh
+/// timestamp, and the next launch paints them for the ~2 s before the first
+/// fetch lands, which is what L3 deletes the file to prevent (review major 2).
+/// A half-configured account still owns its numbers.
+fn cache_is_owned(creds: &credentials::Credentials) -> bool {
+    creds.api_key.is_some() || creds.user_token.is_some()
+}
+
 /// Last successful payload, so the pane has numbers before the first poll
 /// lands. Historical error strings are dropped: a stale failure must not show
 /// up as "update failed" on a cold start.
 pub fn load_cache() -> Option<DeepseekResult> {
-    let text = std::fs::read_to_string(settings::config_dir().join(CACHE_FILE)).ok()?;
+    load_cache_if(&settings::config_dir(), &credentials::load())
+}
+
+/// The writer's rule, from the reading side: a payload on disk belongs to an
+/// account, and `Clear`'s delete can fail (an AV scanner holding the file open)
+/// — without this check that file would be repainted at every launch and
+/// nothing would ever overwrite it (review minor 3). `dir` and `creds` are
+/// parameters so a test can prove both branches against a temp directory.
+fn load_cache_if(dir: &Path, creds: &credentials::Credentials) -> Option<DeepseekResult> {
+    if !cache_is_owned(creds) {
+        return None;
+    }
+    let text = std::fs::read_to_string(dir.join(CACHE_FILE)).ok()?;
     let mut result: DeepseekResult = serde_json::from_str(&text).ok()?;
     result.balance_error = None;
     result.usage_error = None;
     Some(result)
 }
 
-/// Atomic write (temp + rename); a failure keeps the previous file (PLAN §5.2).
+/// Atomic write (temp + rename); a failure keeps the previous file (PLAN §5.2),
+/// and `cache_is_owned` decides whether there is an account to write for.
 pub fn save_cache(result: &DeepseekResult) {
-    let dir = settings::config_dir();
-    let _ = std::fs::create_dir_all(&dir);
+    save_cache_if(result, &credentials::load(), &settings::config_dir());
+}
+
+/// The credential and the directory are parameters so a test can prove the gate
+/// without writing to the user's real cache.
+fn save_cache_if(result: &DeepseekResult, creds: &credentials::Credentials, dir: &Path) {
+    if !cache_is_owned(creds) {
+        return;
+    }
     let Ok(json) = serde_json::to_string(result) else {
         return;
     };
-    let tmp = dir.join(format!("{CACHE_FILE}.tmp"));
-    if std::fs::write(&tmp, json).is_ok() {
-        let _ = std::fs::rename(&tmp, dir.join(CACHE_FILE));
-    }
+    let _ = settings::write_atomic(&dir.join(CACHE_FILE), &json);
 }
 
 /// Delete the cached payload. `Clear` calls this with the credential wipe: the
@@ -239,8 +267,24 @@ pub fn save_cache(result: &DeepseekResult) {
 /// paints them for the ~2 s before the first fetch lands (REVIEW-REPORT L3). A
 /// missing file is not an error.
 pub fn clear_cache() {
-    let _ = std::fs::remove_file(settings::config_dir().join(CACHE_FILE));
-    let _ = std::fs::remove_file(settings::config_dir().join(format!("{CACHE_FILE}.tmp")));
+    let dir = settings::config_dir();
+    // Up to v1.0.5 the writer used this fixed name and left it behind on a
+    // failed rename; no build will ever write it again, so `Clear` is its only
+    // chance to disappear.
+    let _ = std::fs::remove_file(dir.join(format!("{CACHE_FILE}.tmp")));
+    let _ = std::fs::remove_file(dir.join(CACHE_FILE));
+    // Since v1.0.6 the atomic writer names its temp per process, so an orphan
+    // from a killed run has no fixed name to delete: sweep the siblings this
+    // file's writes could have left behind. Clear is user-triggered and rare,
+    // which is what makes deleting another process's in-flight temp acceptable.
+    let prefix = format!("{CACHE_FILE}.tmp-");
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().starts_with(&prefix) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -254,6 +298,17 @@ mod tests {
             balance_error: None,
             usage_error: None,
             fetched_at: at,
+        }
+    }
+
+    fn creds(api_key: Option<&str>, user_token: Option<&str>) -> credentials::Credentials {
+        credentials::Credentials {
+            api_key: api_key.map(str::to_string),
+            user_token: user_token.map(str::to_string),
+            source: credentials::Source::File,
+            env: false,
+            api_key_unreadable: false,
+            user_token_unreadable: false,
         }
     }
 
@@ -282,5 +337,44 @@ mod tests {
         };
         partial.fill_missing_from(&good(earlier));
         assert_ne!(partial.fetched_at, earlier, "one half really is new");
+    }
+
+    /// REVIEW major 2: `Clear` deletes the cache, but a fetch that started
+    /// before it still holds the removed credential and used to rebuild the file
+    /// on its way out — under a fresh timestamp, so the next launch painted the
+    /// cleared account. The write asks whether a credential exists *now*.
+    #[test]
+    fn a_cleared_account_cannot_write_its_cache_back() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join(CACHE_FILE);
+        let result = good(Local::now());
+
+        save_cache_if(&result, &creds(None, None), &dir);
+        assert!(!path.exists(), "no credential, no cache");
+
+        // Half-configured accounts still own their numbers: a missing API key
+        // only blanks the balance, and the usage half is real.
+        save_cache_if(&result, &creds(None, Some("token")), &dir);
+        assert!(path.exists(), "a configured account caches");
+        let back = load_cache_if(&dir, &creds(None, Some("token"))).expect("and reads it back");
+        assert_eq!(back.fetched_at, result.fetched_at);
+        assert!(cache_is_owned(&creds(Some("key"), None)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The read side of the same rule (review minor 3): a cache file whose
+    /// `Clear` could not delete must not be painted for an account that is gone.
+    #[test]
+    fn a_cache_left_on_disk_is_not_read_without_an_account() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-read-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let result = good(Local::now());
+        save_cache_if(&result, &creds(None, Some("token")), &dir);
+
+        assert!(load_cache_if(&dir, &creds(None, None)).is_none());
+        let back = load_cache_if(&dir, &creds(None, Some("token"))).expect("the owner reads it");
+        assert_eq!(back.fetched_at, result.fetched_at);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

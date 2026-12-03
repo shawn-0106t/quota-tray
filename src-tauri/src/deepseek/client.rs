@@ -7,7 +7,6 @@
 // Every failure maps to a PLAN §5.2 error code and is never raised as a panic
 // or a dialog.
 
-use crate::deepseek::credentials;
 use crate::deepseek::parse;
 use crate::deepseek::{BalanceInfo, Diag, UsageInfo};
 use crate::settings;
@@ -517,10 +516,10 @@ fn save_endpoints(memo: &Endpoints) {
     let dir = settings::shared_dir();
     let _ = std::fs::create_dir_all(&dir);
     if let Ok(json) = serde_json::to_string_pretty(memo) {
-        // Temp + rename: the sibling Quota Tray build reads this file, and a
-        // truncated read parses as `Default` — dropping the remembered base and
-        // the learned `x-app-version`.
-        let _ = credentials::write_text(&dir.join(ENDPOINTS_FILE), &json);
+        // Atomic (settings::write_atomic): the sibling Quota Tray build reads
+        // this file, and a truncated read parses as `Default` — dropping the
+        // remembered base and the learned `x-app-version`.
+        settings::write_atomic(&dir.join(ENDPOINTS_FILE), &json);
     }
 }
 
@@ -662,7 +661,7 @@ fn save_models(cache: &ModelsCache) {
     if let Ok(json) = serde_json::to_string_pretty(cache) {
         // Same rule as `save_endpoints`: a half-written cache resets the 24 h TTL
         // clock and the display names for the other build too.
-        let _ = credentials::write_text(&dir.join(MODELS_FILE), &json);
+        settings::write_atomic(&dir.join(MODELS_FILE), &json);
     }
 }
 

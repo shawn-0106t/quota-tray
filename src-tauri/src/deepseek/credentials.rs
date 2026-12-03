@@ -270,7 +270,7 @@ fn write(file: &CredFile) -> bool {
 
 fn write_to(path: &Path, file: &CredFile) -> bool {
     match serde_json::to_string_pretty(file) {
-        Ok(json) => write_text(path, &json),
+        Ok(json) => settings::write_atomic(path, &json),
         Err(_) => false,
     }
 }
@@ -280,25 +280,6 @@ fn write_to(path: &Path, file: &CredFile) -> bool {
 /// used to rename the cleared values straight back (the exact outcome "Clear"
 /// exists to prevent).
 static FILE_LOCK: Mutex<()> = Mutex::new(());
-
-/// Temp + rename, shared with the endpoint/model caches in `client.rs`.
-pub(crate) fn write_text(path: &Path, text: &str) -> bool {
-    let Some(dir) = path.parent() else {
-        return false;
-    };
-    let _ = fs::create_dir_all(dir);
-    // Temp + rename so a crash cannot leave a truncated credential file. The
-    // temp name is per-process: the other Quota Tray build writes this same
-    // file, and a fixed name would let one process rename the other's
-    // half-written copy into place.
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let tmp = dir.join(format!("{name}.tmp-{}", std::process::id()));
-    if fs::write(&tmp, text).is_err() || fs::rename(&tmp, path).is_err() {
-        let _ = fs::remove_file(&tmp);
-        return false;
-    }
-    true
-}
 
 /// First run after the shared-directory split: copy a configured pre-split file
 /// to the shared path so the other Quota Tray build sees the account too. The
@@ -317,7 +298,7 @@ fn migrate_to_shared() {
         if cleared_marker(&text) {
             return;
         }
-        write_text(&shared, &text);
+        settings::write_atomic(&shared, &text);
     }
 }
 

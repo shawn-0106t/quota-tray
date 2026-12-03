@@ -292,8 +292,12 @@ fn parse_index(text: &str) -> Index {
 }
 
 fn save_index(index: &Index, today: i32) {
-    let dir = crate::settings::shared_dir();
-    let _ = fs::create_dir_all(&dir);
+    save_index_to(&index_path(), index, today);
+}
+
+/// The write itself, with its target as a parameter so a test can exercise the
+/// whole path against a temp directory instead of the user's real index.
+fn save_index_to(target: &Path, index: &Index, today: i32) {
     let mut pruned = Index {
         v: INDEX_V,
         files: BTreeMap::new(),
@@ -321,14 +325,13 @@ fn save_index(index: &Index, today: i32) {
     let Ok(json) = serde_json::to_string(&pruned) else {
         return;
     };
-    // Temp + rename: a crash must not leave a truncated index behind. The temp
-    // name is per-process because the other Quota Tray build writes this same
-    // index (shared_dir()), and a shared temp path would let one process
-    // install the other's half-written body.
-    let tmp = dir.join(format!("{INDEX_FILE}.tmp-{}", std::process::id()));
-    if fs::write(&tmp, json).is_ok() {
-        let _ = fs::rename(&tmp, index_path());
-    }
+    // `write_atomic` derives its temp from this same path, so the rename can
+    // never become a cross-directory operation (review major 1). The write is
+    // best-effort, and losing it is visible: `scan_inner` reloads the index on
+    // every pass, so without a landed file the odd `scan_known` tick starts from
+    // an empty (or stale) index and the pane blinks to zero — which is exactly
+    // what the split into two directories used to produce by accident.
+    let _ = crate::settings::write_atomic(target, &json);
 }
 
 /// Bytes kept to prove the resume point still is where it was.
@@ -711,6 +714,42 @@ mod tests {
     fn the_usage_index_is_private_and_pinned_to_its_schema() {
         assert_eq!(index_path(), crate::settings::config_dir().join(INDEX_FILE));
         assert_eq!(INDEX_V, 3);
+    }
+
+    /// The atomic write has to reach its target even when the directory does not
+    /// exist yet, and leave no temp behind. The temp-beside-target property
+    /// itself is structural: `save_index_to` has no directory of its own to pass
+    /// to `settings::write_atomic`, which is the single writer the settings,
+    /// credential and cache files already share.
+    #[test]
+    fn the_index_lands_beside_its_target_and_leaves_no_temp() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-index-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let target = dir.join(INDEX_FILE);
+        let mut index = Index {
+            v: INDEX_V,
+            files: BTreeMap::new(),
+        };
+        index.files.insert(
+            "wire.jsonl".to_string(),
+            FileState {
+                len: 42,
+                tail: "00ff".to_string(),
+                mtime_ms: 1,
+                days: BTreeMap::new(),
+            },
+        );
+        let today = day_key(now_ms()).expect("today has a key");
+        save_index_to(&target, &index, today);
+
+        let text = fs::read_to_string(&target).expect("the index must land");
+        assert_eq!(parse_index(&text).files.len(), 1);
+        let left: Vec<String> = fs::read_dir(&dir)
+            .expect("the directory was created")
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(left, vec![INDEX_FILE.to_string()], "a temp was left behind");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     // Two different days must land in two buckets, and the index must round-trip.
