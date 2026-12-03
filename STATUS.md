@@ -81,5 +81,5 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 1. **合并 #34**（CI 绿，`main` 是 PR-only、0 approvals 可自合），合并后 `main` 即含 today 修复；本机若方便，跑一次真实 exe 的 `--test-deepseek --verbose` 复核 `today window: start=… tz=28800` 与面板数字。
 2. **发 v1.0.6**：`[Unreleased]` 定版（today + H2 两条）→ 五载体升 1.0.6 → `python scripts/release/check_versions.py` → PR → tag `v1.0.6` → `release.yml` 出草稿 → 人工发布。本地没有 Rust，fmt/clippy/test 由 tag workflow 重跑。
 3. **继续 REVIEW-REPORT**：建议顺序 **M1 → M4 → M3 → M2**，M5 先 VERIFY；L 组可随附。
-4. **审查遗留（本分支未做）**：M2 的行为改法（`UsageInfo` 加 today 错误字段，让月合计单独存活）、m4（`verify_user_token` 顺带探一次 range）、m1（cost 的 `data[0].currency` 校验）、m2（`data: [{currency}]` 这种空区间变体）、n2/n3/n4（不可达分支的测试、DST ±1 h 与负偏移的注释）。
+4. **#34 独立审查的遗留**（与上面 `REVIEW-REPORT` 的编号无关）：today 窗口失败拖垮月合计的行为改法（`UsageInfo` 加 today 错误字段，让月数据单独存活）、`verify_user_token` 顺带探一次 range、cost 的 `data[0].currency` 校验、`data: [{currency}]` 这种空区间变体，以及不可达分支的测试与 DST/负偏移注释。
 5. **Slint 分支**：H2 与它无关（那边没有 `check_cached`），仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时要一起带上。
