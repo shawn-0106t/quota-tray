@@ -253,7 +253,9 @@ fn model_entries(biz: Option<&Value>, section: &str) -> Vec<(String, Vec<(String
 /// print a confident `today ¥0.00` under a fresh timestamp, which is the defect
 /// this whole split exists for (PLAN §5.2, §6.4).
 pub(crate) fn has_amount_range_shape(root: &Value) -> bool {
-    range_shape(root, |bucket| bucket.get("usage").is_some_and(Value::is_object))
+    range_shape(root, |bucket| {
+        bucket.get("usage").is_some_and(Value::is_object)
+    })
 }
 
 /// The cost document's counterpart: buckets carry `cost`.
