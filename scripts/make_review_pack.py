@@ -266,8 +266,9 @@ def main() -> int:
             body.append(f"{fence}{lang}\n{text.rstrip(chr(10))}\n{fence}\n")
 
     fixed = (
-        "the previous round's findings are committed on `main`, listed under "
-        "1.0.5 in `CHANGELOG.md`"
+        "the release-gate review's findings are committed on `main` and released "
+        "as v1.0.6, listed under `1.0.6` in `CHANGELOG.md`; `STATUS.md` records "
+        "the three review rounds and what each one changed"
     )
     deferred = (
         "menu shadow room 24px vs the 26px the shadow needs; menu_height is not "
@@ -276,7 +277,13 @@ def main() -> int:
         "release tag shares `check_failed` with a network failure; the 6 h cache "
         "uses `Instant` (does not advance across sleep); gitleaks does not pin "
         "`--all`; `apply_panel_size` re-applies every tick; one login pending/"
-        "verifying micro-race"
+        "verifying micro-race; the DeepSeek cache gate proves an account exists, "
+        "not that it is the same one (an account switch keeps the in-flight "
+        "payload until the refresh those paths wait for overwrites it); "
+        "`save_cache`'s `credentials::load()` wiring has no injection point, so "
+        "the gate and the writer are tested and the one-line composition is not; "
+        "a hard kill can leave a per-process `.tmp` that nothing sweeps except "
+        "`clear_cache` for its own file"
     )
 
     header = HEADER.format(
