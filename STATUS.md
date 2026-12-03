@@ -1,13 +1,13 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-03 13:15**，`main` = `2695997`（#34 已合并），`fix/review-medium` 上 **PR #35**（REVIEW-REPORT 的 M 组）已开、CI 绿，待审阅/合并。
+> 快照：**2026-12-03 13:40**，`main` = `954d403`（#35 已合并），`fix/review-low` 上 **PR #36**（REVIEW-REPORT 的 L 组）已开、CI 绿，待审阅/合并。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
-> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并 #35，然后做 REVIEW-REPORT 的 L 组（L6 不动）。**
+> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并 #36 → 发 v1.0.6（`[Unreleased]` 已积累 9 条）。**
 
 ## 现在的位置
 
-- `main` = `2695997`（2026-12-03 13:00，PR #34 squash 合并：DeepSeek today 改走本地日 range 接口）；最新已发布 release 仍是 **v1.0.5**（2026-11-29）。
-- 一个 open PR：**#35** `fix/review-medium` — REVIEW-REPORT 的 Medium 组（M1/M2/M4/M3/M5，外加 L5）。`Build & test (windows-latest)` 在 `fa8d623` 绿（89 tests）。
+- `main` = `954d403`（2026-12-03 13:33，PR #35 squash 合并：REVIEW-REPORT 的 M 组 + L5）；最新已发布 release 仍是 **v1.0.5**（2026-11-29）。
+- 一个 open PR：**#36** `fix/review-low` — REVIEW-REPORT 的 L 组（L1/L2/L3/L4/L7/L8；L6 按报告不动）。`Build & test (windows-latest)` 在 `bc89ace` 绿（91 tests）。
 - 三个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
 | PR | 提交 | 内容 |
@@ -21,7 +21,16 @@
 
 ## 这一轮做了什么（v1.0.5 → main / PR #34 / PR #35）
 
-### REVIEW-REPORT 的 M 组 + L5（PR #35，待合并）
+### REVIEW-REPORT 的 L 组（PR #36，待合并）
+
+- **L3**：`Clear` 现在一并删除 `deepseek-cache.json`（以及残留的 `.tmp`）——此前重启会先画出已清除账号的余额约两秒。只在清凭证真的落盘时删。
+- **L4**：`parse_five_hour` 的回退从「找不到 300 分钟描述符」收紧为「整份报文没有任何描述符」；描述符存在但没有 5 小时那一个 ⇒ 空卡，不再把 `limits[0]`（可能是周窗口）画成 5h。三个测试分别钉住三条规则。
+- **L7**：`fmtTokens` 的单位改按**取整后**的数判断，999,950–999,999 从 `1000K` 变成 `1M`；999,949 仍是 `999.9K`。
+- **L1**：表头先判「真故障」再判「未配置」——没有 API Key 且 usage token 过期时显示 `Fetch failed`，与托盘 `(fetch failed)`、后端 `is_failure()` 同一口径。
+- **L2**：`get_deepseek` / `get_kimi_usage` 的快照渲染加了 `*Live` 守卫，事件先到时不会被旧快照覆盖。
+- **L8**：ACL gate 的 `invoke()` 正则换成小解析器：能读嵌套泛型（`invoke<Array<X>>('cmd')`），读不出字面量就 FAIL，`selftest()` 每次运行都自检——这个脚本的失败模式就是「假绿」。
+
+### REVIEW-REPORT 的 M 组 + L5（PR #35，已合并）
 
 - **M1 凭证变更的刷新不再被吞**：保存 / 登录成功 / `Clear` 三条路径改为在单飞闸门上**等待**（`safe_refresh_deepseek_after_credentials`），轮询、手动 Refresh、悬停仍走 `try_lock` 拿 last-good——排队会饿死轮询，但换证的那次不能丢。三个测试钉住策略（`only_a_credential_change_waits` + 两个门测试）。
 - **M2 心跳日志**：`kimi-usage` 只在 signature 变化时写 `webview.log`，不再每分钟一行。
@@ -52,6 +61,7 @@
 
 ## 验证状态
 
+- **PR #36 的 `Build & test (windows-latest)` 绿**（`bc89ace`，0 annotations，**91 tests**）：L 组一次跑完；两次红分别是 rustfmt 的换行与 clippy 的 `redundant closure`。
 - **PR #35 的 `Build & test (windows-latest)` 绿**（`fa8d623`，0 annotations，**89 tests**）：M 组改动与 L5 一次跑完；中途两次红分别是 M3 的 query 误拒（真实模板用例抓到）与 rustfmt。
 - **PR #34 的 `Build & test (windows-latest)` 绿**（`e873c99`，run 47037731635，0 annotations）：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo build --locked`、`cargo test --locked`（**85 passed**）、`tsc --noEmit`、`vite build` 与三个 Python gate 全过。前三次跑分别暴露了 rustfmt 的 3 处 chain 换行、`parse_today` 的一个真 bug（空 `buckets[]` 的 series 不建零行）与形状谓词 closure 的排版，都已修在分支上。
 - **独立审查**（explore subagent + `code-review` skill，只读，覆盖 `67e2d46...d054e8f` 的 diff 与周边调用链）：0 blocker / 2 major / 6 minor / 4 nit。已修进本分支：**M1** 形状守卫按文档拆分（`has_amount_range_shape` 认 `usage`、`has_cost_range_shape` 认 `cost`；此前单一谓词会放行「cost URL 回 amount 文档」并 pin 住那个 base，返回 `Ok` + `todayCost=0`）、**m3** 日窗口在发请求前重读时钟、**n1** 删掉恒真的断言、**m6** 把 fixture 等价性限定到月聚合。**M2**（日窗口失败拖垮月合计，冷启动连月数据一起丢）、**m5**（月边界 `This month ¥0.00` 配非零 `today`）、**m4**（`verify_user_token` 只探月路径，`verify=ok` 不再等于面板可用）按审查建议写进 PLAN §5.2 / AGENTS trap，作为已知取舍。
@@ -69,7 +79,13 @@
 | ~~M4~~ | `.github/workflows/release.yml` | ✅ #35：workflow 级 `contents: read`、checkout `persist-credentials: false`、去掉 rust cache；assets/notes 走 artifact 交给单独 `publish` job（`contents: write`） |
 | ~~M5~~ | `kimi_usage.rs` | ✅ #35，VERIFY 结果与假设不同：Slint 分支写 `v: 1`、无 `tail`、读取不校验版本 ⇒ 改为索引放 `config_dir()`（不共享），测试钉住路径与 `INDEX_V = 3` |
 | ~~L5~~ | `kimi_usage.rs` | ✅ #35：`if dirty` 才写索引 |
-| L1–L4、L7–L8 | 见报告 | 待做：表头 `no-api-key` 盖掉 `token-expired`、快照无 `*Live` 防护、Clear 不清 `deepseek-cache.json`、5 h 卡回退、`1000K` 显示、ACL 脚本漏检嵌套泛型 |
+| ~~L1~~ | `src/main.ts` | ✅ #36：真故障优先于 `Not configured`，与托盘 / `is_failure()` 同口径 |
+| ~~L2~~ | `src/main.ts` | ✅ #36：`get_deepseek` / `get_kimi_usage` 快照加 `*Live` 守卫 |
+| ~~L3~~ | `lib.rs` / `deepseek/mod.rs` | ✅ #36：Clear 删除 `deepseek-cache.json`（+ `.tmp`） |
+| ~~L4~~ | `quota.rs` | ✅ #36：只有「完全没有描述符」才回退 `limits[0]`；重新定义过的窗口集给空卡 |
+| ~~L7~~ | `common.ts` | ✅ #36：999,950 起显示 `1M` |
+| ~~L8~~ | `scripts/check_command_acl.py` | ✅ #36：小解析器 + 读不出即 FAIL + `selftest()` |
+| L6 | `polling.rs` / `client.rs` | 报告标 `DISCUSS`：`token-expired` 按 failure 每 30 s 重试；**明确不改** |
 
 L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「不修改」。
 
@@ -89,7 +105,7 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 
 ## 下一步
 
-1. **合并 #35**（CI 绿），`main` 即含 M1/M2/M3/M4/M5/L5；合并后可按报告顺序做 L 组：L3、L7、L8、L2、L1、L4（L6 明确不改）。
+1. **合并 #36**（CI 绿），`main` 即含全部可执行的 REVIEW-REPORT 项（H2、M 组、L1–L5、L7、L8；L6 明确不改）。
 2. **发 v1.0.6**：`[Unreleased]` 定版（today + H2 两条）→ 五载体升 1.0.6 → `python scripts/release/check_versions.py` → PR → tag `v1.0.6` → `release.yml` 出草稿 → 人工发布。本地没有 Rust，fmt/clippy/test 由 tag workflow 重跑。
 3. **继续 REVIEW-REPORT**：建议顺序 **M1 → M4 → M3 → M2**，M5 先 VERIFY；L 组可随附。
 4. **#34 独立审查的遗留**（与上面 `REVIEW-REPORT` 的编号无关）：today 窗口失败拖垮月合计的行为改法（`UsageInfo` 加 today 错误字段，让月数据单独存活）、`verify_user_token` 顺带探一次 range、cost 的 `data[0].currency` 校验、`data: [{currency}]` 这种空区间变体，以及不可达分支的测试与 DST/负偏移注释。
