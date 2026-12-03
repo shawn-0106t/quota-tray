@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
@@ -126,16 +126,36 @@ pub fn load() -> SettingsData {
 }
 
 pub fn save(data: &SettingsData) {
-    let dir = config_dir();
-    let _ = fs::create_dir_all(&dir);
     if let Ok(json) = serde_json::to_string_pretty(data) {
-        // Temp + rename: a crash mid-write must not leave a truncated file,
-        // which `load` would silently turn into every setting's default.
-        let tmp = dir.join("settings.json.tmp");
-        if fs::write(&tmp, json).is_ok() && fs::rename(&tmp, file_path()).is_err() {
-            let _ = fs::remove_file(&tmp);
-        }
+        // A crash mid-write must not leave a truncated file, which `load` would
+        // silently turn into every setting's default.
+        write_atomic(&file_path(), &json);
     }
+}
+
+/// The one atomic text write in the app: settings, the credential file, the
+/// endpoint/model caches, the DeepSeek cache and the Kimi usage index all go
+/// through here, so the properties below hold for every one of them.
+///
+/// The temp file is a **sibling of the target** (never a fixed directory such
+/// as `shared_dir()`): `rename` is only guaranteed to work inside one directory,
+/// and a cross-volume rename fails outright — with the caller's error swallowed,
+/// that leaves the target untouched forever (review major 1). The per-process
+/// name keeps two writers of the same file from installing each other's
+/// half-written body, and a hard-killed process's leftover is never picked up by
+/// the next one. Both failure paths delete the temp: nothing else knows its name.
+pub(crate) fn write_atomic(path: &Path, text: &str) -> bool {
+    let Some(dir) = path.parent() else {
+        return false;
+    };
+    let _ = fs::create_dir_all(dir);
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let tmp = dir.join(format!("{name}.tmp-{}", std::process::id()));
+    if fs::write(&tmp, text).is_err() || fs::rename(&tmp, path).is_err() {
+        let _ = fs::remove_file(&tmp);
+        return false;
+    }
+    true
 }
 
 /// Provider tab names as persisted in `ActiveTab` (PLAN §7). Anything that is
@@ -258,5 +278,32 @@ mod tests {
         assert_eq!(normalize_tab("kimi"), "kimi");
         assert_eq!(normalize_tab(""), "kimi");
         assert_eq!(normalize_tab("DeepSeek"), "kimi");
+    }
+
+    /// The single atomic writer (review major 1 / minor 4): it creates the
+    /// target's directory, lands the text, and leaves no temp in either the
+    /// success or the failure path.
+    #[test]
+    fn the_atomic_write_lands_and_cleans_up_after_itself() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-write-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let target = dir.join("payload.json");
+
+        assert!(write_atomic(&target, "{\"a\":1}"));
+        assert_eq!(fs::read_to_string(&target).expect("the write landed"), "{\"a\":1}");
+
+        // A rename that cannot land must not leave the temp behind. A directory
+        // sitting on the target's name is the portable way to make it fail.
+        let blocked = dir.join("blocked");
+        fs::create_dir(&blocked).expect("the blocker directory is creatable");
+        assert!(!write_atomic(&blocked, "{}"));
+        let stray: Vec<String> = fs::read_dir(&dir)
+            .expect("the directory exists")
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.starts_with("blocked.tmp-"))
+            .collect();
+        assert!(stray.is_empty(), "a temp was left behind: {stray:?}");
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -165,7 +165,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
   - 解码速度 = `Σoutput ÷ ΣllmServerDecodeMs`（`event` 记录里的每次调用计时），首 token = 平均 `llmServerFirstTokenMs`。这是**服务端解码阶段的平均速度**，不是墙上时钟吞吐。
   - 窗口只有两个：**最近 7 天**（含今天）与**今天**，按 `time`（epoch ms）落到本地日历日。
   - 只读 `usage` 相关字段，绝不成段保留对话内容；`message.meta.usage` 是同一组数字的副本、`usageScope=session` 是会话合计，两者都不计，否则翻倍。
-  - 索引 `config_dir()/kimi-usage.json`：每个文件记录已读字节长度、mtime、末尾字节与按天的小计。**不共享**——两个 Quota Tray 构建对该文件的 schema 版本不同（Slint 分支写 `v: 1`、没有 tail、读取时不校验版本），共享只会让双方互相丢弃或误续游标（REVIEW-REPORT M5，2026-12-03 VERIFY）；数字仍由同一批日志算出，两边一致。追加只读新字节；文件变短或等长重写则清掉它的小计重扫；只保留 30 天。后台任务启动先走一次全量（走树约 0.1 s + 首次读约 1 s），之后**每分钟一次、隔分钟走一次目录树**（走树约 0.1 s，只 stat 约 30 ms），数字变了才发 `kimi-usage-updated`。
+  - 索引 `config_dir()/kimi-usage.json`：每个文件记录已读字节长度、mtime、末尾字节与按天的小计。**不共享**——两个 Quota Tray 构建对该文件的 schema 版本不同（Slint 分支写 `v: 1`、没有 tail、读取时不校验版本），共享只会让双方互相丢弃或误续游标（REVIEW-REPORT M5，2026-12-03 VERIFY）；数字仍由同一批日志算出，两边一致。追加只读新字节；文件变短或等长重写则清掉它的小计重扫；只保留 30 天。原子写与其他所有自有 JSON 文件共用 `settings::write_atomic`——临时文件就在目标旁边（不是 `shared_dir()`）：跨卷 `rename` 会失败，失败被吞掉时索引永远不落盘、每个 tick 都在全量重扫。后台任务启动先走一次全量（走树约 0.1 s + 首次读约 1 s），之后**每分钟一次、隔分钟走一次目录树**（走树约 0.1 s，只 stat 约 30 ms），数字变了才发 `kimi-usage-updated`。
   - 与 DeepSeek 的口径差异必须写在界面上：DeepSeek 是账号级（平台控制台聚合），Kimi 是**本机 CLI**——面板标签写 `Cache 7d · local`。
 
 ### 5.2 DeepSeek
@@ -184,7 +184,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
   **2xx 不等于通过**（2026-11-15 实测）：平台对无效 token 回 `HTTP 200` + `{"code":40003,"msg":"Authorization Failed (invalid token)","data":null}`，所以浏览器 token 的验证必须读 body 里非零的 `code`（`data: null` 本身不算拒绝——零用量账号可能长这样）；一个候选 base 被判拒时**继续试下一个**，记住的 base 可能是坏的，直接返回会永久锁死有效 token 的登录。临时性失败（`network-error` / `rate-limited` / `server-error`）对**同一个**候选重试一次——页面的钩子按 `lastToken` 去重，被丢掉的候选不会重发；`token-expired` 不重试。已经见过拒绝时，后续 base 的**非临时**失败也报 `token-expired`，临时失败仍交给重试。关闭登录窗或 `Clear` 都会 bump `epoch`：在途的验证不得保存、改标题或关闭之后才出现的窗口。
   一次只验一个：验证期间到达的新候选顶掉队列里的旧候选，并在本次验证失败后重试——页面按自己的 `lastToken` 去重，被丢掉的候选不会被重发，等于白登一次。`--test-login` 的 probe URL 带 `quotatray=probe` 标记，宿主据此拒绝学习端点。
   有意的取舍：密钥绑当前 Windows 账号，便携盘插到别的账号下解不开（重填即可）；迁移期新旧两版不再共用凭证（旧版读不了密文，新版也不再回写旧文件）。
-- 缓存：`config_dir()/deepseek-cache.json`（原子写 temp + rename，失败保留上次成功值）。
+- 缓存：`config_dir()/deepseek-cache.json`（原子写 temp + rename，失败保留上次成功值）。**写前要求落盘这一刻仍有凭证**：`Clear` 删文件是在单飞闸门外执行的，而在途抓取握着刚被删除的那份凭证，返回时会把旧账号的数字写回去（还带新时间戳），重启就重新画出来——所以缓存写入问的是「现在有没有凭证」，不是「抓取时有没有」。半配置（只有其中一项）仍算有凭证。**读侧同样要问**：`load_cache` 在没有凭证时直接返回空，这样即使 `Clear` 的删除失败（文件被杀软短暂占用），那份旧账号的数字也不会在每次启动时被重新画出来、并且再也没人覆盖它。
 - 错误码：`key-invalid` / `token-expired` / `rate-limited` / `server-error` / `http-N` / `network-error` / `parse-error`；余额与用量两类错误互相独立。
 - 解析：`data.biz_data` 既可能是对象也可能是数组（取 `[0]`）；`total[]` 按模型聚合，`REQUEST` 计请求不计 token，`PROMPT_CACHE_HIT/MISS_TOKEN` 算命中率；**`days[]` 一律不读**——它是 UTC 日期（见上一条 range 接口），月载荷里那行「今天」只是预建的空行；today 只来自 range 响应，`parse_today` 按模型求和后再 `apply_today` 折进月载荷；金额保 double 精度、token 取整（`round_ties_even`，即 .NET `Math.Round` 的默认中点舍入）；**金额按 1e-8 元量子归整**（与本页钱包 `amountLeft` 同一单位）—— 逐条 f64 求和的末位漂移会让面板显示 `24.279870719999998` 而不是 `24.27987072`，归整后与旧版 decimal 逐位一致。过滤全零占位与取前 4 由 `visible_models` 在 fetch 边界执行，见下方「展示口径」最后一条。
 - 阈值：命中率 <60% 标红（不含琥珀档）；余额 < ¥10 或 `is_available=false` 标红。两个判定只在**前端**（`common.ts` 的 `isLowCacheHit` / `isLowBalance`）存在——它们只决定颜色、不影响数据，放进 Rust 就会成为没有调用方的死代码。
