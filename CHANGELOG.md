@@ -64,14 +64,16 @@ the English notes first, then the Chinese mirror.
   --version`. Only the published latest version is cached now; the local probe
   runs on every check.
 - The Kimi usage index's atomic write built its temp file in the shared account
-  directory and renamed it into the config directory. Those sit on one volume in
-  a default install, so it usually worked — but on a portable copy whose config
-  directory is on another volume the rename failed, the error was swallowed, and
-  the index silently never landed: every poll re-walked the session tree while
-  still calling itself incremental. Either way a `.tmp-<pid>` sat in the shared
-  folder until the process exited. Settings, credentials, the endpoint/model
-  caches, the DeepSeek cache and this index now share one atomic writer, which
-  keeps its temp beside the target and deletes it on both failure paths.
+  directory and renamed it into the config directory. Those are one volume in a
+  default install, so it normally worked — but with `%APPDATA%` unset
+  `config_dir()` falls back to the exe's folder while `shared_dir()` stays under
+  `%USERPROFILE%`, and a copy running from another drive then hit a rename that
+  failed with its error swallowed: the index never landed, so every poll
+  re-walked the session tree while still calling itself incremental. A failed
+  rename also left a `.tmp-<pid>` in the shared folder for good. Settings,
+  credentials, the endpoint/model caches, the DeepSeek cache and this index now
+  share one atomic writer, which keeps its temp beside the target and deletes it
+  on both failure paths.
 - `Clear` deleted `deepseek-cache.json`, but a fetch already in flight still held
   the credential that had just been removed and wrote the old numbers back on
   its way out, under a fresh timestamp: the next launch painted the cleared
@@ -116,10 +118,11 @@ the English notes first, then the Chinese mirror.
   最长六小时——6 h 缓存把整个状态（含 `local_version`）一起存了，只有重启才会重新执行
   `kimi --version`。现在只缓存网络侧的 latest，local 每次检查都重新探测。
 - **修复**：Kimi 用量索引的原子写把临时文件建在共享账号目录，却 rename 到 config 目录。默认安装里
-  这两处同卷，所以通常能用；但便携副本的 config 目录落在另一个卷时，rename 失败、错误被吞掉，
-  索引就永远不落盘——每次轮询都重新走一遍会话树，却仍自称增量。无论哪种情况，共享目录都会留下
-  一个进程活多久就躺多久的 `.tmp-<pid>`。现在设置、凭证、端点/模型缓存、DeepSeek 缓存与这个
-  索引共用一个原子写，临时文件就在目标旁边，两条失败路径都会删掉它。
+  这两处同卷，所以通常能用；但 `%APPDATA%` 未设置时 `config_dir()` 回退到 exe 所在目录、
+  `shared_dir()` 仍在 `%USERPROFILE%` 下，程序放在另一个盘上就会撞上必然失败的 rename，而错误被
+  吞掉——索引永远不落盘，每次轮询都重新走一遍会话树，却仍自称增量。rename 失败时共享目录还会
+  永久留下一个 `.tmp-<pid>`。现在设置、凭证、端点/模型缓存、DeepSeek 缓存与这个索引共用一个
+  原子写，临时文件就在目标旁边，两条失败路径都会删掉它。
 - **修复**：`Clear` 会删掉 `deepseek-cache.json`，但已经在跑的抓取仍握着刚被删除的那份凭证，
   返回时把旧账号的数字写了回去，还带着新时间戳——重启后面板会先画已清除账号的余额约两秒。
   现在缓存写入问的是「落盘这一刻还有没有凭证」，而不是「抓取时有没有」；读取也问同一个问题，

@@ -225,14 +225,19 @@ fn cache_is_owned(creds: &credentials::Credentials) -> bool {
 /// lands. Historical error strings are dropped: a stale failure must not show
 /// up as "update failed" on a cold start.
 pub fn load_cache() -> Option<DeepseekResult> {
-    // The writer's rule, from the reading side: a payload on disk belongs to an
-    // account, and `Clear`'s delete can fail (an AV scanner holding the file
-    // open) — without this check that file would be repainted at every launch
-    // and nothing would ever overwrite it (review minor 3).
-    if !cache_is_owned(&credentials::load()) {
+    load_cache_if(&settings::config_dir(), &credentials::load())
+}
+
+/// The writer's rule, from the reading side: a payload on disk belongs to an
+/// account, and `Clear`'s delete can fail (an AV scanner holding the file open)
+/// — without this check that file would be repainted at every launch and
+/// nothing would ever overwrite it (review minor 3). `dir` and `creds` are
+/// parameters so a test can prove both branches against a temp directory.
+fn load_cache_if(dir: &Path, creds: &credentials::Credentials) -> Option<DeepseekResult> {
+    if !cache_is_owned(creds) {
         return None;
     }
-    let text = std::fs::read_to_string(settings::config_dir().join(CACHE_FILE)).ok()?;
+    let text = std::fs::read_to_string(dir.join(CACHE_FILE)).ok()?;
     let mut result: DeepseekResult = serde_json::from_str(&text).ok()?;
     result.balance_error = None;
     result.usage_error = None;
@@ -262,8 +267,20 @@ fn save_cache_if(result: &DeepseekResult, creds: &credentials::Credentials, dir:
 /// paints them for the ~2 s before the first fetch lands (REVIEW-REPORT L3). A
 /// missing file is not an error.
 pub fn clear_cache() {
-    let _ = std::fs::remove_file(settings::config_dir().join(CACHE_FILE));
-    let _ = std::fs::remove_file(settings::config_dir().join(format!("{CACHE_FILE}.tmp")));
+    let dir = settings::config_dir();
+    let _ = std::fs::remove_file(dir.join(CACHE_FILE));
+    // The atomic writer names its temp per process, so an orphan from a killed
+    // run has no fixed name to delete: sweep the siblings this file's writes
+    // could have left behind. Clear is user-triggered and rare, which is what
+    // makes deleting another process's in-flight temp acceptable here.
+    let prefix = format!("{CACHE_FILE}.tmp-");
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().starts_with(&prefix) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -335,11 +352,25 @@ mod tests {
         // Half-configured accounts still own their numbers: a missing API key
         // only blanks the balance, and the usage half is real.
         save_cache_if(&result, &creds(None, Some("token")), &dir);
-        let text = std::fs::read_to_string(&path).expect("a configured account caches");
-        let back: DeepseekResult = serde_json::from_str(&text).expect("the cache parses");
+        assert!(path.exists(), "a configured account caches");
+        let back = load_cache_if(&dir, &creds(None, Some("token"))).expect("and reads it back");
         assert_eq!(back.fetched_at, result.fetched_at);
-
         assert!(cache_is_owned(&creds(Some("key"), None)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The read side of the same rule (review minor 3): a cache file whose
+    /// `Clear` could not delete must not be painted for an account that is gone.
+    #[test]
+    fn a_cache_left_on_disk_is_not_read_without_an_account() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-read-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let result = good(Local::now());
+        save_cache_if(&result, &creds(None, Some("token")), &dir);
+
+        assert!(load_cache_if(&dir, &creds(None, None)).is_none());
+        let back = load_cache_if(&dir, &creds(None, Some("token"))).expect("the owner reads it");
+        assert_eq!(back.fetched_at, result.fetched_at);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

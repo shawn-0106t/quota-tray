@@ -144,6 +144,9 @@ pub fn save(data: &SettingsData) {
 /// name keeps two writers of the same file from installing each other's
 /// half-written body, and a hard-killed process's leftover is never picked up by
 /// the next one. Both failure paths delete the temp: nothing else knows its name.
+/// The price is that a hard kill can leave one orphaned temp that nothing sweeps
+/// (the fixed temp names this replaced were overwritten by the next write);
+/// `deepseek::clear_cache` sweeps its own file's siblings, nothing sweeps the rest.
 pub(crate) fn write_atomic(path: &Path, text: &str) -> bool {
     let Some(dir) = path.parent() else {
         return false;
@@ -281,8 +284,9 @@ mod tests {
     }
 
     /// The single atomic writer (review major 1 / minor 4): it creates the
-    /// target's directory, lands the text, and leaves no temp in either the
-    /// success or the failure path.
+    /// target's directory, lands the text, and leaves nothing else behind in
+    /// either the success or the failure path — asserted on the whole directory,
+    /// not on one guessed temp name.
     #[test]
     fn the_atomic_write_lands_and_cleans_up_after_itself() {
         let dir = std::env::temp_dir().join(format!("quota-tray-write-{}", std::process::id()));
@@ -291,19 +295,30 @@ mod tests {
 
         assert!(write_atomic(&target, "{\"a\":1}"));
         assert_eq!(fs::read_to_string(&target).expect("the write landed"), "{\"a\":1}");
+        assert_eq!(names(&dir), vec!["payload.json"], "a temp was left behind");
 
-        // A rename that cannot land must not leave the temp behind. A directory
-        // sitting on the target's name is the portable way to make it fail.
+        // A rename that cannot land must not leave the temp behind either. A
+        // directory sitting on the target's name makes it fail: a file cannot
+        // replace one.
         let blocked = dir.join("blocked");
         fs::create_dir(&blocked).expect("the blocker directory is creatable");
         assert!(!write_atomic(&blocked, "{}"));
-        let stray: Vec<String> = fs::read_dir(&dir)
-            .expect("the directory exists")
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|name| name.starts_with("blocked.tmp-"))
-            .collect();
-        assert!(stray.is_empty(), "a temp was left behind: {stray:?}");
+        assert_eq!(
+            names(&dir),
+            vec!["blocked", "payload.json"],
+            "a temp was left behind"
+        );
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Sorted file names in `dir`, so an assertion can say "and nothing else".
+    fn names(dir: &Path) -> Vec<String> {
+        let mut list: Vec<String> = fs::read_dir(dir)
+            .expect("the directory exists")
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        list.sort();
+        list
     }
 }

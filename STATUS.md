@@ -1,12 +1,12 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-03 22:05**，`main` = `e29e10c`（#37），无 open PR；**发版前 review 的两个 major 已在工作区改好（未提交），并对这次修复又跑了一轮独立 review（1 major / 4 minor / 2 nit，全部处理）**；测试仍是 94 个。原 review 的 5 minor / 3 nit 未动。
+> 快照：**2026-12-03 22:20**，`main` = `e29e10c`（#37）；**分支 `fix/review-majors`** 上两个 major 已修（`9b3ebb9` + 第二轮 review 的修复提交），无 open PR，**待 push + PR + CI**。测试 **95** 个。原 REVIEW-REPORT 的 5 minor / 3 nit 未动。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
-> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：提 PR 跑 CI → 发 v1.0.6。**
+> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：push 分支 → PR → CI 绿 → 发 v1.0.6。**
 
 ## 现在的位置
 
-- `main` = `e29e10c`（2026-12-03，PR #37 只改文档：上一版 STATUS + 发版前 review 的结论）；最新已发布 release 仍是 **v1.0.5**（2026-11-29）。发版前 review 的两个 major 已在工作区修好（未提交），见下节。
+- `main` = `e29e10c`（2026-12-03，PR #37 只改文档：上一版 STATUS + 发版前 review 的结论）；最新已发布 release 仍是 **v1.0.5**（2026-11-29）。发版前 review 的两个 major 在分支 `fix/review-majors` 上修好，见下节。
 - **无 open PR**。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
 - 六个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
@@ -62,31 +62,40 @@
 
 `--diff-from REV` 把 `REV..HEAD` 的 commit message、stat 与完整 diff 插在 Contents 之前；header 不再声称「gates are green」（生成机没有 Rust 工具链时那是假话）；`CHANGELOG.md` 进 pack 的 Release history。
 
-## 修掉的两个 major（工作区改动，未提交）
+## 修掉的两个 major（分支 `fix/review-majors`，`9b3ebb9` + 后续修复提交）
 
 ### Major 1：`save_index` 的临时文件回到目标旁边（`kimi_usage.rs` + `settings.rs`）
 
-- **症状**：索引的 tmp 建在 `shared_dir()`，`rename` 目标却是 `config_dir()/kimi-usage.json`——两个目录。默认安装同卷，所以通常能用；但 `APPDATA` 缺失回退到 exe 目录、或便携副本的 config 目录在另一个卷时，`rename` 必然失败，而失败被 `let _ =` 吞掉：索引永不落盘、每 poll 全量重扫、面板在正确值与零之间跳；无论成败，共享目录都留下一份进程活多久就躺多久的 `.tmp-<pid>`。
-- **修法**：全仓库收敛成**一个**原子写 `settings::write_atomic(path, text)`——settings、凭证、端点/模型缓存、DeepSeek 缓存、Kimi 索引都走它；临时文件由 `path.parent()` 派生（永远与目标同目录），名字带 pid，`write` 与 `rename` 两条失败路径都删 tmp。`save_index` 拆成 `save_index_to(target, …)`，测试可指向临时目录。三个地方 `create_dir_all` 也统一到这一处。
-- **测试**：`the_atomic_write_lands_and_cleans_up_after_itself`（settings；建目录、落盘、rename 失败时不留 tmp——用「目标位置是个目录」制造失败）、`the_index_lands_beside_its_target_and_leaves_no_temp`（索引端到端：目录不存在也能落盘、`parse_index` 能读回、目录里只剩索引一个文件）。都走临时目录，不碰真实 `config_dir()`。
+- **症状**：索引的 tmp 建在 `shared_dir()`，`rename` 目标却是 `config_dir()/kimi-usage.json`——两个目录。默认安装同卷，所以通常能用；但 `APPDATA` 未设置时 `config_dir()` 回退到 exe 目录、`shared_dir()` 仍在 `%USERPROFILE%` 下，程序放在另一个盘上时 `rename` 必然失败，而失败被 `let _ =` 吞掉：索引永不落盘、每 poll 全量重扫、面板在正确值与零之间跳；`rename` 失败时还会永久留下 `.tmp-<pid>`（per-pid 名字没人回收）。
+- **修法**：全仓库收敛成**一个**原子写 `settings::write_atomic(path, text)`——settings、凭证、端点/模型缓存、DeepSeek 缓存、Kimi 索引都走它；临时文件由 `path.parent()` 派生（永远与目标同目录），名字带 pid，`write` 与 `rename` 两条失败路径都删 tmp。`save_index` 拆成 `save_index_to(target, …)`，测试可指向临时目录。代价：硬杀会留下一个没人扫的 per-pid 孤儿（旧的固定名会被下次写入覆盖），`deepseek::clear_cache` 只清自己那个文件的兄弟。
+- **测试**：`the_atomic_write_lands_and_cleans_up_after_itself`（settings；建目录、落盘、rename 失败不留 tmp——用「目标位置是个目录」制造失败，断言的是**整个目录的内容**而不是某个猜出来的名字）、`the_index_lands_beside_its_target_and_leaves_no_temp`（索引端到端：目录不存在也能落盘、`parse_index` 能读回、目录里只剩索引一个文件）。都走临时目录，不碰真实 `config_dir()`。
 
 ### Major 2：`Clear` 之后在途抓取不能把缓存写回（`deepseek/mod.rs`）
 
 - **症状**：`clear_credentials` 的 `clear_cache()` 在单飞闸门外执行，而在途抓取在开始时已经读定旧凭证。它成功返回后 `save_cache` 会把旧账号的数字连新时间戳一起写回 `deepseek-cache.json`（紧接着等闸门的凭证刷新拿到 `no-api-key`，不算 failure、不写缓存），重启时 `load_cache` 又把它们画出来——正是 L3 删文件要防的那两秒。today 的 delta 把在途窗口从 2 个请求拉长到 4 个，命中率更高。
-- **修法**：`save_cache` 落盘前问「**现在**还有没有凭证」（`cache_is_owned`），不是「抓取时有没有」；`load_cache` 读之前问同一个问题，所以删除失败（杀软短暂占用）的那份缓存也不会被反复画给一个已经不存在的账号。半配置（只有 API Key 或只有 usage token）仍算有凭证；`env` 来源在 Clear 后依然成立，因此继续缓存。凭证与目录改成参数（`save_cache_if`），测试不碰真实 config 目录。
-- **测试**：`a_cleared_account_cannot_write_its_cache_back`（无凭证 → 文件不出现；只有 token → 写入且能反序列化回来）。
-- **残留窗口**：`load()` 与 `rename` 之间理论上有微秒级竞态（Clear 恰好落在其中）。review 的处方是「写前要求有凭证」，这已经把窗口从 4 个请求压到微秒级；彻底关掉要引入 `clears` 之类的计数器，属于状态机改动，不做。
-- **测试覆盖的边界**（独立 review 指出、作者认可）：`save_cache` 里 `credentials::load()` 那一行接线没有注入点，测不到「把旧凭证传进去」这种改法；门与写入器各有一个真实测试，接线只有一行、无分支。
+- **修法**：`save_cache` 落盘前问「**现在**还有没有凭证」（`cache_is_owned`），不是「抓取时有没有」；`load_cache` 读之前问同一个问题（`load_cache_if(dir, creds)`），所以删除失败（杀软短暂占用）的那份缓存也不会被反复画给一个已经不存在的账号；`clear_cache` 按前缀清掉这个文件的 per-pid 临时文件，不再是那个已经作废的固定名。半配置（只有 API Key 或只有 usage token）仍算有凭证；`env` 来源在 Clear 后依然成立，因此继续缓存。
+- **测试**：`a_cleared_account_cannot_write_its_cache_back`（无凭证 → 文件不出现；只有 token → 写入并能读回）、`a_cache_left_on_disk_is_not_read_without_an_account`（读侧：文件在、账号没了 → 不画）。
+- **残留窗口**（写进 PLAN §5.2 / AGENTS）：① `load()` 与 `rename` 之间理论上有微秒级竞态，彻底关掉要引入 `clears` 之类计数器，属状态机改动；② 门证明「有账号」，不证明「是同一个账号」——换号时在途那份会短暂留在缓存里，但换号路径等待的刷新会在几秒内覆盖，只有中间崩溃才露出来；③ DPAPI 解不开的凭证按「没有凭证」处理，便携盘换 Windows 账号后冷启动从空开始。
+- **测试覆盖的边界**（两轮 review 都指出、作者认可）：`save_cache` 里 `credentials::load()` 那一行接线没有注入点，测不到「把旧凭证传进去」这种改法；门与写入器各有真实测试，接线只有一行、无分支。
 
-## 对这两个修复的独立 review（2026-12-03 晚）
+## 对这两个修复的两轮独立 review（2026-12-03 晚）
 
-- 方式：explore subagent + `code-review` skill，只读，审查工作区 diff 与周边调用链。
-- 结论：**0 blocker / 1 major / 4 minor / 2 nit**，全部当场处理：
-  - **major**：原三个测试钉不住修复（`index_tmp_path` 那条是函数体复述；`save_cache` 的接线没覆盖）。→ 抽 `settings::write_atomic`（结构上不存在「别的目录」这个参数），删掉自证测试，把清理语义做成一个真实测试；接线缺口按上节说明保留。
-  - **minor**：① `AGENTS.md` / `CHANGELOG.md` 把「跨目录」写成「跨卷」——已改为条件句；② 凭证门只在写侧、读侧仍会画已清除账号——`load_cache` 也过门；③ `write` 失败路径留 tmp——`write_atomic` 两条路径都清；④ STATUS 指向不存在的分支——已改成「工作区改动」。
-  - **nit**：`!dir.exists()` 断言钉实现细节——删掉；原子写有三份实现且清理策略漂移——收敛成 `settings::write_atomic` 一份。
+**第一轮**（explore subagent + `code-review` skill，只读，审查工作区 diff）：**0 blocker / 1 major / 4 minor / 2 nit**，全部当场处理。
 
-**没动的**：review 的 5 minor / 3 nit 原样保留（`release.yml` 的 `timeout-minutes: 90`、PLAN 里 today 的措辞、`review-m3` 的窗口描述符风险等），本轮只修两个 major。
+- **major**：原三个测试钉不住修复（`index_tmp_path` 那条是函数体复述；`save_cache` 的接线没覆盖）。→ 抽 `settings::write_atomic`（结构上不存在「别的目录」这个参数），删掉自证测试，把清理语义做成真实测试；接线缺口按上节说明保留。
+- **minor**：① 文档把「跨目录」写成「跨卷」；② 凭证门只在写侧；③ `write` 失败路径留 tmp；④ STATUS 指向不存在的分支。
+- **nit**：`!dir.exists()` 断言钉实现细节；原子写有三份实现且清理策略漂移 → 收敛成一份。
+
+**第二轮**（提交 `9b3ebb9` 之后，同一方式，审查 `e29e10c..HEAD`）：**0 blocker / 0 major / 7 minor / 3 nit**。真问题都修了：
+
+- 成因写错（**便携模式下 `config_dir()` 与 `shared_dir()` 是同一目录**，不可能跨卷；真实路径是 `APPDATA` 未设置时 exe 目录 vs `%USERPROFILE%`），且「tmp 一定留下」应为「rename 失败才留下、且是永久的」→ `CHANGELOG` 两版、`AGENTS`、本文件全部改正。
+- `clear_cache` 第二行还在删旧的固定名 `.tmp`，重构后成了死代码 → 改为按前缀清扫 per-pid 临时文件。
+- settings 的清理测试用名字前缀过滤，回退成固定名 `blocked.tmp` 仍会绿 → 改为断言整个目录内容。
+- 读侧门零覆盖 → `load_cache_if(dir, creds)` + `a_cache_left_on_disk_is_not_read_without_an_account`（测试 94 → **95**）。
+- 换号场景（门只证明「有账号」）→ 写进 PLAN/AGENTS 的已知边界，不修。
+- STATUS 说「未提交」但改动已在提交里、以及「三处 `create_dir_all` 统一」不成立 → 本节改正。
+
+**没动的**：原 REVIEW-REPORT 的 5 minor / 3 nit 原样保留（`release.yml` 的 `timeout-minutes: 90`、PLAN 里 today 的措辞、`review-m3` 的窗口描述符风险等），本轮只修两个 major。
 
 ## 发版前的独立 review（2026-12-03，`v1.0.5..HEAD`）
 
@@ -95,7 +104,7 @@
 
 **Major（本轮已修，见上一节）**
 
-1. ✅ **`save_index` 的迁移只做了一半**（`kimi_usage.rs:295` / `:328-330`）：tmp 仍建在 `shared_dir()`，`rename` 目标却是 `config_dir()/kimi-usage.json`。后果：共享目录永久残留 `kimi-usage.json.tmp-<pid>`（进程被硬杀后无人清理，且注释「另一个构建写同一个索引」已不成立）；`config_dir()` 与 `shared_dir()` 不同卷时（`APPDATA` 缺失回退到 exe 目录 / 便携副本在别的盘）`rename` 恒失败且被 `let _ =` 吞掉，索引永不落盘、每 tick 全量重扫、面板在正确值与零之间跳。修法：读写共用 `index_path()` 的父目录（`path.parent()`），并补能钉住 writer 目标的测试。
+1. ✅ **`save_index` 的迁移只做了一半**（`kimi_usage.rs:295` / `:328-330`）：tmp 仍建在 `shared_dir()`，`rename` 目标却是 `config_dir()/kimi-usage.json`。后果：`rename` 失败时共享目录永久残留 `kimi-usage.json.tmp-<pid>`（进程被硬杀后无人清理，且注释「另一个构建写同一个索引」已不成立）；`config_dir()` 与 `shared_dir()` 不同卷时（`APPDATA` 未设置 ⇒ exe 目录 vs `%USERPROFILE%`，便携模式不在此列——那时两者是同一目录）`rename` 恒失败且被 `let _ =` 吞掉，索引永不落盘、每 tick 全量重扫、面板在正确值与零之间跳。修法：读写共用 `index_path()` 的父目录（`path.parent()`），并补能钉住 writer 目标的测试。
 2. ✅ **`Clear` 删掉的缓存会被在途抓取写回**（`lib.rs:376-380`、`polling.rs:144-146`、`deepseek/mod.rs:179`）：`clear_cache()` 在闸门外执行，而抓取在开始时已读定旧凭证；悬停预取那次成功返回后会 `save_cache` 重建文件，随后等待闸门的凭证刷新拿到 `no-api-key`（不算 failure，不写缓存）→ 旧账号数字留在盘上，重启被 `load_cache` 画出来。delta 把在途窗口从 2 个请求拉长到 4 个，命中率更高。修法：`save_cache` 写前要求「当前有凭证」（纯函数 + 测试），`clear_cache` 保留。
 
 **Minor**
@@ -158,7 +167,7 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 
 ## 下一步
 
-1. **提交 + 提 PR 跑 CI**：改动还在工作区（未提交）；本地没有 Rust 工具链，`cargo fmt --check` / `clippy -D warnings` / `cargo test`（应为 **94**）只能由 `Build & test (windows-latest)` 覆盖。
+1. **push `fix/review-majors` → PR → CI**：本地没有 Rust 工具链，`cargo fmt --check` / `clippy -D warnings` / `cargo test`（应为 **95**）只能由 `Build & test (windows-latest)` 覆盖。CI 红就按报错改（rustfmt 的换行、clippy 的简化建议是最常见的两类）。
 2. **发 v1.0.6**：`[Unreleased]`（13 条英中）定版 → 五载体升 1.0.6 → `python scripts/release/check_versions.py` → PR → tag `v1.0.6` → `release.yml` 出草稿 → 人工发布。
 3. **review 的 5 minor / 3 nit 仍未动**：`release.yml` 的 `timeout-minutes: 90`、PLAN 里 today 的措辞收窄（review-m2）、range 整体失效与 `token-expired` 无退避（review-m1）、窗口描述符尾部追加风险（review-m3）、四份文档共用 base（review-m4）。
 4. **#34 独立审查的遗留**（与上面 `REVIEW-REPORT` 的编号无关）：today 窗口失败拖垮月合计的行为改法（`UsageInfo` 加 today 错误字段，让月数据单独存活）、`verify_user_token` 顺带探一次 range、cost 的 `data[0].currency` 校验、`data: [{currency}]` 这种空区间变体，以及不可达分支的测试与 DST/负偏移注释。

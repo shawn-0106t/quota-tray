@@ -325,9 +325,11 @@ fn save_index_to(target: &Path, index: &Index, today: i32) {
     let Ok(json) = serde_json::to_string(&pruned) else {
         return;
     };
-    // `write_atomic` keeps its temp beside the target, so the rename stays
-    // inside one directory — a cross-volume rename fails, and the failure is
-    // swallowed here (review major 1).
+    // `write_atomic` derives its temp from this same path, so the rename can
+    // never become a cross-directory operation (review major 1). The write is
+    // best-effort: a lost index costs one full rescan, and a directory that
+    // cannot be written at all costs one per tick — the symptom the split into
+    // two directories used to produce by accident.
     let _ = crate::settings::write_atomic(target, &json);
 }
 
