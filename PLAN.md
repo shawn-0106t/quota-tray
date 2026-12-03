@@ -277,7 +277,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 
 **顺序调整（2026-11-14 决定）**：P2 剩余的分段 tab 移到 P3 之后。理由是先让 DeepSeek 有真实数据，tab 一次做对，不做空态占位面板。tab 于同日随后落地，验收仍是「连点 30 次不跳位、底边与右边缘不动」。
 
-**P5 之后（2026-11-15）**：tab 切换动效按 Windows 原生 motion 重做（§3.6），并新增发版门禁 `scripts/release/check_versions.py`（五个版本载体必须一致，CI 对 `main` 的推送与每个 PR 都跑、release 带 `--tag` 跑）。两者都在 `CHANGELOG.md` 的 `## [1.0.1]` 段，并作为 **v1.0.1 发布**（2026-11-15 07:30 UTC）；此后是 v1.0.2（2026-11-19）、v1.0.3（2026-11-21，全量审查的修复）与 v1.0.4（2026-11-21，抓取单飞）。
+**P5 之后（2026-11-15）**：tab 切换动效按 Windows 原生 motion 重做（§3.6），并新增发版门禁 `scripts/release/check_versions.py`（五个版本载体必须一致，CI 对 `main` 的推送与每个 PR 都跑、release 带 `--tag` 跑）。两者都在 `CHANGELOG.md` 的 `## [1.0.1]` 段，并作为 **v1.0.1 发布**（2026-11-15 07:30 UTC）；此后是 v1.0.2（2026-11-19）、v1.0.3（2026-11-21，全量审查的修复）、v1.0.4（2026-11-21，抓取单飞）、v1.0.5（2026-11-29，设置窗 `App` 分区与只查不换的自更新检查）与 v1.0.6（2026-12-03，发版前审查的两个 major：索引原子写与缓存凭证门）。
 
 **P5 之后（2026-11-29）**：设置窗新增 `App` 分区——本应用版本 + 自更新检查（**只查不换**，§5.4）。新增 `src-tauri/src/selfupdate.rs`、`check_app_update` / `open_latest_release` 两个命令、`--test-app-update` 自检与 `tests/fixtures/gh-release.json`；`update.rs`（Kimi CLI 版本）只把 `http_client` / `parse_semver` 提为 `pub(crate)` 供复用，语义不变。版本载体不升（仍是 1.0.4），随下一次发版一起出。
 
