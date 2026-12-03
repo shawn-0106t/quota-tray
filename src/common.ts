@@ -249,7 +249,10 @@ export function fmtMoney(yuan: number, currency = 'CNY'): string {
 /** FmtTokens: 1.33M / 284K / 96, two decimals at most and no trailing zeros. */
 export function fmtTokens(tokens: number): string {
   const trim = (s: string): string => s.replace(/\.?0+$/, '');
-  if (tokens >= 1_000_000) return `${trim((tokens / 1_000_000).toFixed(2))}M`;
+  // The unit follows the *rounded* number, not the raw one: from 999,950 the
+  // one-decimal K value rounds to 1000.0, and "1000K" is a thousand thousand —
+  // it has to read 1M (REVIEW-REPORT L7).
+  if (tokens >= 999_950) return `${trim((tokens / 1_000_000).toFixed(2))}M`;
   if (tokens >= 1_000) return `${trim((tokens / 1_000).toFixed(1))}K`;
   return String(tokens);
 }
