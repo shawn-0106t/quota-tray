@@ -244,9 +244,7 @@ fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
 /// Does the entry name its window? A `window: null` is not a descriptor, so a
 /// payload that carries one on some entries is still "unnamed" for the rest.
 fn has_window_descriptor(entry: &Value) -> bool {
-    entry
-        .get("window")
-        .is_some_and(|window| window.is_object())
+    entry.get("window").is_some_and(|window| window.is_object())
 }
 
 /// `duration` 300 in minutes (the proto also allows seconds, so accept 18000).
