@@ -7,10 +7,13 @@ on:
   push:
     tags: ['v*']
 
-# contents:write is required to create the draft release and upload its assets;
-# the scan job keeps read
+# Build and publish are separate jobs on purpose (REVIEW-REPORT M4): the build
+# job runs `npm ci` (lifecycle scripts), `build.rs` and a checkout, so it must
+# not hold a token that can write to the repository. It runs read-only and hands
+# the assets to the publish job through artifacts; only that job gets
+# `contents: write`, and only for the `gh release` commands.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -39,14 +42,21 @@ jobs:
           # #2170: rules load but never match). Drop the pin once verified fixed.
           GITLEAKS_VERSION: 8.29.1
 
-  draft-release:
-    name: Build & draft release (windows-latest)
+  build:
+    name: Build (windows-latest)
     needs: gitleaks
     runs-on: windows-latest
     timeout-minutes: 60
+    # Read-only on purpose: nothing here may write to the repository, and the
+    # checkout must not leave a credential in `.git/config` for `npm ci`'s
+    # scripts, `build.rs` or a restored cache to find (REVIEW-REPORT M4).
+    permissions:
+      contents: read
     steps:
-      - name: Checkout (tag)
+      - name: Checkout (tag, no stored credentials)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -61,11 +71,10 @@ jobs:
           build-warnings: warn
           cache: false
 
-      - name: Rust cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-
+      # No `Swatinem/rust-cache` here on purpose (REVIEW-REPORT M4): a restored
+      # cache is content the build step trusts, and the release job is the one
+      # place where a poisoned artifact would ship. The tag build pays for a
+      # cold compile instead.
       # The tag names a version; the carriers decide which version gets built.
       # A mismatch would publish an exe whose file properties lie, or a source
       # zip whose lockfile disagrees with it. Runs before `npm ci` so a stale
@@ -260,8 +269,52 @@ jobs:
           PY
           test -s "$RUNNER_TEMP/notes.md"
 
+      # The assets travel as artifacts, so the job that runs `npm ci`, `build.rs`
+      # and a cold cargo build never holds a write token (REVIEW-REPORT M4).
+      # `if-no-files-found: error` keeps a missing asset from turning into a
+      # draft release with two files.
+      - name: Upload release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          if-no-files-found: error
+          path: |
+            QuotaTray.exe
+            QuotaTray-v*.zip
+            SHA256SUMS.txt
+
+      - name: Upload release notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          if-no-files-found: error
+          path: ${{ runner.temp }}/notes.md
+
+  publish:
+    name: Draft release (ubuntu-latest)
+    needs: build
+    runs-on: ubuntu-latest
+    # The only job with write access. It runs one preinstalled tool (`gh`) on the
+    # files the build produced and executes nothing from the repository, which is
+    # what makes the split worth its extra job (REVIEW-REPORT M4).
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: assets
+
+      - name: Download release notes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: assets
+
       - name: Create draft release
         shell: bash
+        working-directory: assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -271,6 +324,7 @@ jobs:
           test -f "QuotaTray.exe"
           test -f "QuotaTray-v${version}.zip"
           test -f "SHA256SUMS.txt"
+          test -f "notes.md"
           # gh release create is not idempotent: a failed earlier run may leave
           # a draft behind. Clean only DRAFTS — never touch a published release.
           # Capture, do not pipe into `grep -q`: grep exits on the first match and
@@ -281,5 +335,5 @@ jobs:
             gh release delete "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --yes
           fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --draft --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" \
+            --draft --title "$GITHUB_REF_NAME" --notes-file notes.md \
             QuotaTray.exe "QuotaTray-v${version}.zip" SHA256SUMS.txt

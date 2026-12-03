@@ -9,6 +9,24 @@ the English notes first, then the Chinese mirror.
 
 ### Fixed
 
+- The Kimi usage scan no longer writes a heartbeat line to `webview.log` every
+  minute, nor rewrites its ~100 KB index when nothing changed. Sixty lines an
+  hour pushed the WebView2 diagnostics the log exists for out of its 256 KB
+  window within about a day; a steady account now logs only when a number moves.
+- The Kimi usage index moved from the shared account directory to this app's own
+  config directory. The two Quota Tray builds version that file differently — the
+  Slint shell writes `v: 1`, has no `tail` field and never checks the version it
+  reads — so a shared file made each build discard or mis-resume the other's
+  cursor. The numbers are derived from the same session logs either way; only the
+  incremental cursor is now per app. The cost is one full rescan (~1 s) on the
+  first launch after upgrading.
+- A credential change could be swallowed by a fetch that was already running: the
+  refresh after saving a credential, `Clear` or a completed sign-in went through
+  the single-flight gate's "return last-good" path, so the pane kept
+  `Usage token not configured` after a sign-in for up to a whole period (there is
+  no 30 s retry — "not configured" is not a failure), and the cleared account's
+  numbers came back under a fresh timestamp. Those three paths now wait for the
+  in-flight fetch instead of skipping it.
 - DeepSeek's `today` figure was read from the month endpoint's `days[]` rows,
   which the platform buckets by **UTC** date. At UTC+8 that printed
   `today ¥0.00` every night until 08:00 and the previous UTC day's usage
@@ -28,6 +46,17 @@ the English notes first, then the Chinese mirror.
 
 ### 中文
 
+- **修复**：Kimi 用量扫描不再每分钟往 `webview.log` 写一行心跳，也不再在什么都没变时重写约
+  100 KB 的索引。每小时 60 行会把 256 KB 日志窗口里真正要看的 WebView2 诊断记录冲掉；现在
+  账号安静时就不写日志。
+- **修复**：Kimi 用量索引从共享账号目录移到本应用自己的 config 目录。两个 Quota Tray 构建
+  对这个文件的 schema 版本不同——Slint 版写 `v: 1`、没有 `tail` 字段、读取时也不校验版本——
+  共享只会让双方互相丢弃或误续游标。数字本来就由同一批会话日志算出；现在只有增量游标是各自
+  私有的。代价是升级后首次启动多一次全量扫描（约 1 s）。
+- **修复**：凭证变更触发的刷新可能被已经在跑的抓取吞掉——保存、`Clear` 或登录成功后的那次刷新
+  撞上单飞闸门时走了「直接返回 last-good」的分支，于是登录后面板最长一个周期仍显示
+  `Usage token not configured`（「未配置」不算 failure，没有 30 s 快重试），Clear 后旧账号的
+  数字还会带着新时间戳回来。这三条路径现在会等那次在跑的抓取，而不是把自己丢掉。
 - **修复**：DeepSeek 的 `today` 原先取自月接口的 `days[]`，而平台按 **UTC 日期**分桶——
   UTC+8 下每晚 00:00–08:00 都显示 `today ¥0.00`，08:00 之后显示的是前一个 UTC 天的用量
   （本地一天被切成两行，没有一行是「今天」）。现在 today 走控制台自己「今天」页签的 range

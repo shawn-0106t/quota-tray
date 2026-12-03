@@ -9,6 +9,45 @@ use crate::state::{AppState, Provider};
 use crate::tray;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
+use tokio::sync::{Mutex, MutexGuard};
+
+/// Why a DeepSeek refresh was asked for. It decides one thing: whether the
+/// caller may return last-good when a fetch is already in flight (see
+/// `acquire_gate`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RefreshReason {
+    /// The poll loop, the manual Refresh and the tray's hover prefetch.
+    Poll,
+    /// A credential was just saved (manual paste or the sign-in window) or
+    /// cleared.
+    CredentialsChanged,
+}
+
+impl RefreshReason {
+    fn waits(self) -> bool {
+        matches!(self, RefreshReason::CredentialsChanged)
+    }
+}
+
+/// The single-flight gate, with the one exception PLAN §5.3 allows.
+///
+/// The periodic callers must never queue: the hover prefetch fires every 10 s
+/// while one DeepSeek fetch can take ~90 s, so a queue would starve the poll
+/// loop (SPEC 16.5). A credential change is the opposite case — it must not be
+/// dropped. The fetch already in flight is using the credential the user just
+/// replaced or removed, and its result would stand for a whole period: after a
+/// sign-in the pane keeps `Usage token not configured` (`no-user-token` is not a
+/// failure, so there is no 30 s retry) for up to 30 min, and after a Clear the
+/// removed account's numbers come back under a fresh timestamp (REVIEW-REPORT
+/// M1). Waiting is bounded: it is one user action, and every request of the
+/// fetch it waits for has a 15 s timeout.
+async fn acquire_gate(gate: &Mutex<()>, reason: RefreshReason) -> Option<MutexGuard<'_, ()>> {
+    if reason.waits() {
+        Some(gate.lock().await)
+    } else {
+        gate.try_lock().ok()
+    }
+}
 
 /// The configured interval, clamped to at least one minute.
 fn period(app: &AppHandle) -> Duration {
@@ -69,19 +108,27 @@ pub async fn safe_refresh(app: &AppHandle) -> QuotaResult {
     r
 }
 
-/// DeepSeek counterpart of `safe_refresh`. Same failure semantics, separate
-/// last-good slot: the two providers never overwrite each other (PLAN §5.3).
+/// DeepSeek counterpart of `safe_refresh`, for callers that know why they are
+/// asking. Same failure semantics, separate last-good slot: the two providers
+/// never overwrite each other (PLAN §5.3).
 pub async fn safe_refresh_deepseek(app: &AppHandle) -> DeepseekResult {
-    // Same rule as its Kimi counterpart, on its own provider: the fetch is
-    // single-flight, and a caller that arrives during one keeps the last-good
-    // result rather than queueing behind it.
+    safe_refresh_deepseek_for(app, RefreshReason::Poll).await
+}
+
+/// A credential was just saved (manual paste or the sign-in window) or cleared:
+/// the one caller that waits for an in-flight fetch instead of returning
+/// last-good (`acquire_gate`, REVIEW-REPORT M1).
+pub async fn safe_refresh_deepseek_after_credentials(app: &AppHandle) -> DeepseekResult {
+    safe_refresh_deepseek_for(app, RefreshReason::CredentialsChanged).await
+}
+
+/// Same refresh, with the gate policy chosen by `reason`.
+async fn safe_refresh_deepseek_for(app: &AppHandle, reason: RefreshReason) -> DeepseekResult {
     let st = app.state::<AppState>();
-    let mut r = {
-        let Ok(_gate) = st.deepseek_gate.try_lock() else {
-            return st.last_deepseek.read().unwrap().clone().unwrap_or_default();
-        };
-        deepseek::fetch().await
+    let Some(_gate) = acquire_gate(&st.deepseek_gate, reason).await else {
+        return st.last_deepseek.read().unwrap().clone().unwrap_or_default();
     };
+    let mut r = deepseek::fetch().await;
     // Keep the last-known-good halves only on a real fetch failure. An
     // unconfigured provider (`no-api-key` / `no-user-token`) is not a failure:
     // refilling there kept stale numbers on screen after Clear and made the
@@ -167,5 +214,53 @@ async fn run_loop(app: AppHandle, provider: Provider) {
         } else {
             period(&app)
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    /// The gate policy is the fix (REVIEW-REPORT M1): periodic callers keep the
+    /// no-queue rule, a credential change must not be dropped.
+    #[test]
+    fn only_a_credential_change_waits() {
+        assert!(RefreshReason::CredentialsChanged.waits());
+        assert!(!RefreshReason::Poll.waits());
+    }
+
+    #[tokio::test]
+    async fn a_poll_does_not_queue_behind_the_fetch_in_flight() {
+        let gate = Mutex::new(());
+        let held = gate.lock().await;
+        assert!(
+            acquire_gate(&gate, RefreshReason::Poll).await.is_none(),
+            "a periodic caller must fall back to last-good"
+        );
+        drop(held);
+    }
+
+    #[tokio::test]
+    async fn a_credential_change_waits_for_the_fetch_in_flight() {
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().await;
+        let waiter = {
+            let gate = Arc::clone(&gate);
+            tokio::spawn(async move {
+                acquire_gate(&gate, RefreshReason::CredentialsChanged)
+                    .await
+                    .is_some()
+            })
+        };
+        // A waiter cannot finish while the gate is held, so this asserts the
+        // policy rather than the scheduler's speed.
+        tokio::time::sleep(Duration::from_millis(25)).await;
+        assert!(!waiter.is_finished(), "it must wait, not return last-good");
+        drop(held);
+        assert!(
+            waiter.await.expect("the waiter task finishes"),
+            "it takes the gate as soon as the in-flight fetch releases it"
+        );
     }
 }

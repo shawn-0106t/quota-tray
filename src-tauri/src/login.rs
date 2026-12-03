@@ -299,7 +299,7 @@ async fn verify_and_save(app: &AppHandle, mut token: String, epoch: u64) {
                 // new numbers so the user sees the effect of signing in.
                 let _ = app.emit("deepseek-credentials-changed", ());
                 st.login.verifying.store(false, Ordering::SeqCst);
-                polling::safe_refresh_deepseek(app).await;
+                polling::safe_refresh_deepseek_after_credentials(app).await;
                 tokio::time::sleep(Duration::from_millis(900)).await;
                 // The window may have been closed and reopened during the pause;
                 // closing its replacement would be this future overreaching.

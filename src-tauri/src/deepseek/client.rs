@@ -12,7 +12,7 @@ use crate::deepseek::parse;
 use crate::deepseek::{BalanceInfo, Diag, UsageInfo};
 use crate::settings;
 use chrono::{DateTime, Datelike, Duration, Local, Offset, TimeZone, Timelike};
-use reqwest::Client;
+use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -602,24 +602,42 @@ pub fn learn_request(url: &str, version_header: &str) -> Option<String> {
 
 /// `https://platform.deepseek.com/api/v0/usage/amount?month=…` -> `…/api/v0/usage`.
 /// A relative URL is resolved against the console host it was captured on.
+///
+/// The value arrives from a remote page and the result is where the user token
+/// goes on every poll, so every part of it is a boundary (PLAN §6.2): the scheme,
+/// the host (exactly — `platform.deepseek.com.evil.example` is a different site,
+/// not a prefix match), the port and any userinfo. Only `parsed.path()` is
+/// searched, so the returned base can never carry a query or a fragment — the
+/// console always sends `?month=…` — and a `/usage` that appears inside a query
+/// (`/api?x=/usage/amount`) is not a path segment at all. The old string cut
+/// could be fooled by exactly that. Requiring `/usage` to be a whole segment
+/// still accepts the shape the console sends today
+/// (`/api/v0/usage/by_api_key/amount`, captured 2026-12-03).
 fn usage_base_from(url: &str) -> Option<String> {
-    const HOST: &str = "https://platform.deepseek.com";
+    const HOST: &str = "platform.deepseek.com";
     let absolute = if url.starts_with('/') {
-        format!("{HOST}{url}")
+        format!("https://{HOST}{url}")
     } else {
         url.to_string()
     };
-    let rest = absolute.strip_prefix(HOST)?;
-    // The host must END at `HOST`: `https://platform.deepseek.com.evil.example/…`
-    // also starts with it, and this base is where the user token goes on every
-    // poll (PLAN §6.2).
-    if !rest.starts_with('/') {
+    let parsed = Url::parse(&absolute).ok()?;
+    if parsed.scheme() != "https"
+        || parsed.host_str() != Some(HOST)
+        || parsed.port().is_some()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+    {
         return None;
     }
-    let idx = rest.find("/usage")?;
-    // Cut at "/usage", so the base cannot carry a query or a fragment: the old
-    // `?`/`#` checks here were dead code (they tested a string already trimmed).
-    Some(format!("{HOST}{}", &rest[..idx + "/usage".len()]))
+    let path = parsed.path();
+    let at = path.find("/usage")?;
+    let tail = &path[at + "/usage".len()..];
+    // `/usage` has to be a whole segment: `/api/v0/usage` and
+    // `/api/v0/usage/by_api_key/amount` are templates, `/api/v0/usagefoo` is not.
+    if !(tail.is_empty() || tail.starts_with('/')) {
+        return None;
+    }
+    Some(format!("https://{HOST}{}", &path[..at + "/usage".len()]))
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -817,6 +835,44 @@ mod tests {
         );
         assert_eq!(
             usage_base_from("https://platform.deepseek.com/api/v0/models"),
+            None
+        );
+        // The live console's "today" tab (captured 2026-12-03): the base still
+        // stops at `/usage`, so the learned template covers the new sub-path.
+        assert_eq!(
+            usage_base_from(
+                "https://platform.deepseek.com/api/v0/usage/by_api_key/amount?start=1&end=2&tz=28800"
+            )
+            .as_deref(),
+            Some("https://platform.deepseek.com/api/v0/usage")
+        );
+        // `/usage` inside a query or a fragment is not a path segment
+        // (REVIEW-REPORT M3): the old string cut could turn either into a base.
+        assert_eq!(
+            usage_base_from("https://platform.deepseek.com/api?x=/usage/amount"),
+            None
+        );
+        assert_eq!(
+            usage_base_from("https://platform.deepseek.com/api#/usage/amount"),
+            None
+        );
+        // Nor is a path that merely starts with the word.
+        assert_eq!(
+            usage_base_from("https://platform.deepseek.com/api/v0/usagefoo/amount"),
+            None
+        );
+        // Userinfo, a non-default port and plain HTTP are all outside the
+        // boundary the token may travel in.
+        assert_eq!(
+            usage_base_from("https://user:pass@platform.deepseek.com/api/v0/usage/amount"),
+            None
+        );
+        assert_eq!(
+            usage_base_from("https://platform.deepseek.com:8443/api/v0/usage/amount"),
+            None
+        );
+        assert_eq!(
+            usage_base_from("http://platform.deepseek.com/api/v0/usage/amount"),
             None
         );
     }
