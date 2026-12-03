@@ -1,13 +1,13 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-03 23:00**，`main` = `e29e10c`（#37）；分支 `fix/review-majors` 已开 **PR #38**，CI（run #111）在 `37ea29f` **全绿**，**待合并**。测试 **95** 个。原 REVIEW-REPORT 的 5 minor / 3 nit 未动。
+> 快照：**2026-12-03 23:15**，`main` = `9b8bd1d`（PR #38 squash 已合并，两个 major + 三轮 review 的修复全部落地）；分支 `release/v1.0.6` 正在收尾（CHANGELOG 已定版、五载体已升 1.0.6），**待 PR → 合并 → tag**。测试 **95** 个。原 REVIEW-REPORT 的 5 minor / 3 nit 未动。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
-> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并 PR #38 → 发 v1.0.6。**
+> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并发版 PR → tag `v1.0.6` → 草稿 release → 人工发布。**
 
 ## 现在的位置
 
-- `main` = `e29e10c`（2026-12-03，PR #37 只改文档：上一版 STATUS + 发版前 review 的结论）；最新已发布 release 仍是 **v1.0.5**（2026-11-29）。发版前 review 的两个 major 在分支 `fix/review-majors` 上修好，已开 PR #38，CI 绿，见下节。
-- **open PR 一个**：#38（`fix/review-majors`，3 个提交 `9b3ebb9` / `a00624d` / `37ea29f`，+307/−71，9 个文件），`Build & test (windows-latest)` 与 gitleaks 均通过。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
+- `main` = `9b8bd1d`（2026-12-03，PR #38 squash 合并：两个 major + 第二/三轮 review 的全部修复）；最新已发布 release 仍是 **v1.0.5**（2026-11-29），v1.0.6 待发。
+- **无 open PR**（#38 已合并）。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
 - 六个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
 | PR | 提交 | 内容 |
@@ -175,8 +175,9 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 
 ## 下一步
 
-1. **合并 PR #38**（squash）：CI 已在 `37ea29f` 跑通（run #111：gitleaks 11s + `Build & test` 2m12s，含 `cargo fmt --check`、`clippy -D warnings`、`cargo build --locked`、95 个测试）。合并后 `main` 前进，本文件的 main 指针在发版 PR 里一并更新。
-2. **发 v1.0.6**：`[Unreleased]`（13 条英中）定版 → 五载体升 1.0.6 → `python scripts/release/check_versions.py` → PR → tag `v1.0.6` → `release.yml` 出草稿 → 人工发布。
-3. **review 的 5 minor / 3 nit 仍未动**：`release.yml` 的 `timeout-minutes: 90`、PLAN 里 today 的措辞收窄（review-m2）、range 整体失效与 `token-expired` 无退避（review-m1）、窗口描述符尾部追加风险（review-m3）、四份文档共用 base（review-m4）。
-4. **#34 独立审查的遗留**（与上面 `REVIEW-REPORT` 的编号无关）：today 窗口失败拖垮月合计的行为改法（`UsageInfo` 加 today 错误字段，让月数据单独存活）、`verify_user_token` 顺带探一次 range、cost 的 `data[0].currency` 校验、`data: [{currency}]` 这种空区间变体，以及不可达分支的测试与 DST/负偏移注释。
-5. **Slint 分支**：H2 与它无关（那边没有 `check_cached`），仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时要一起带上。
+1. **合并发版 PR**（`release/v1.0.6`）：CHANGELOG 已定版（`## [1.0.6] — 2026-12-03`，英中各 13 条），五载体已升 1.0.6 且 `check_versions.py` 全过；CI 会重跑 fmt/clippy/build/test。
+2. **tag `v1.0.6`**：`release.yml` 用 `check_versions.py --tag` 复核 tag 与五载体一致，然后 gitleaks → 便携 exe → 源 zip + SHA256SUMS → **草稿** release。发布这一步人工点。
+3. **发版后**：把 STATUS 的 main 指针与「最新 release」更新到 v1.0.6（下次改动时一并带上即可）。
+4. **review 的 5 minor / 3 nit 仍未动**：`release.yml` 的 `timeout-minutes: 90`、PLAN 里 today 的措辞收窄（review-m2）、range 整体失效与 `token-expired` 无退避（review-m1）、窗口描述符尾部追加风险（review-m3）、四份文档共用 base（review-m4）。
+5. **#34 独立审查的遗留**（与上面 `REVIEW-REPORT` 的编号无关）：today 窗口失败拖垮月合计的行为改法（`UsageInfo` 加 today 错误字段，让月数据单独存活）、`verify_user_token` 顺带探一次 range、cost 的 `data[0].currency` 校验、`data: [{currency}]` 这种空区间变体，以及不可达分支的测试与 DST/负偏移注释。
+6. **Slint 分支**：H2 与它无关（那边没有 `check_cached`），仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时要一起带上。
