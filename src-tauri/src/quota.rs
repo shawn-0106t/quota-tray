@@ -235,7 +235,7 @@ fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
     // none of them is the 5-hour one, the array has been redefined, and guessing
     // `limits[0]` can draw the weekly window under the 5-hour heading
     // (REVIEW-REPORT L4). An empty card is the honest answer.
-    if limits.iter().any(|entry| has_window_descriptor(entry)) {
+    if limits.iter().any(has_window_descriptor) {
         return None;
     }
     limits.first().and_then(detail)
