@@ -268,11 +268,15 @@ fn save_cache_if(result: &DeepseekResult, creds: &credentials::Credentials, dir:
 /// missing file is not an error.
 pub fn clear_cache() {
     let dir = settings::config_dir();
+    // Up to v1.0.5 the writer used this fixed name and left it behind on a
+    // failed rename; no build will ever write it again, so `Clear` is its only
+    // chance to disappear.
+    let _ = std::fs::remove_file(dir.join(format!("{CACHE_FILE}.tmp")));
     let _ = std::fs::remove_file(dir.join(CACHE_FILE));
-    // The atomic writer names its temp per process, so an orphan from a killed
-    // run has no fixed name to delete: sweep the siblings this file's writes
-    // could have left behind. Clear is user-triggered and rare, which is what
-    // makes deleting another process's in-flight temp acceptable here.
+    // Since v1.0.6 the atomic writer names its temp per process, so an orphan
+    // from a killed run has no fixed name to delete: sweep the siblings this
+    // file's writes could have left behind. Clear is user-triggered and rare,
+    // which is what makes deleting another process's in-flight temp acceptable.
     let prefix = format!("{CACHE_FILE}.tmp-");
     if let Ok(entries) = std::fs::read_dir(&dir) {
         for entry in entries.flatten() {

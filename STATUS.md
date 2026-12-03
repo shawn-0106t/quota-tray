@@ -1,13 +1,13 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-03 22:20**，`main` = `e29e10c`（#37）；**分支 `fix/review-majors`** 上两个 major 已修（`9b3ebb9` + 第二轮 review 的修复提交），无 open PR，**待 push + PR + CI**。测试 **95** 个。原 REVIEW-REPORT 的 5 minor / 3 nit 未动。
+> 快照：**2026-12-03 23:00**，`main` = `e29e10c`（#37）；分支 `fix/review-majors` 已开 **PR #38**，CI（run #111）在 `37ea29f` **全绿**，**待合并**。测试 **95** 个。原 REVIEW-REPORT 的 5 minor / 3 nit 未动。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
-> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：push 分支 → PR → CI 绿 → 发 v1.0.6。**
+> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并 PR #38 → 发 v1.0.6。**
 
 ## 现在的位置
 
-- `main` = `e29e10c`（2026-12-03，PR #37 只改文档：上一版 STATUS + 发版前 review 的结论）；最新已发布 release 仍是 **v1.0.5**（2026-11-29）。发版前 review 的两个 major 在分支 `fix/review-majors` 上修好，见下节。
-- **无 open PR**。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
+- `main` = `e29e10c`（2026-12-03，PR #37 只改文档：上一版 STATUS + 发版前 review 的结论）；最新已发布 release 仍是 **v1.0.5**（2026-11-29）。发版前 review 的两个 major 在分支 `fix/review-majors` 上修好，已开 PR #38，CI 绿，见下节。
+- **open PR 一个**：#38（`fix/review-majors`，3 个提交 `9b3ebb9` / `a00624d` / `37ea29f`，+307/−71，9 个文件），`Build & test (windows-latest)` 与 gitleaks 均通过。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
 - 六个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
 | PR | 提交 | 内容 |
@@ -95,6 +95,14 @@
 - 换号场景（门只证明「有账号」）→ 写进 PLAN/AGENTS 的已知边界，不修。
 - STATUS 说「未提交」但改动已在提交里、以及「三处 `create_dir_all` 统一」不成立 → 本节改正。
 
+**第三轮**（全量，`e29e10c..37ea29f`，CI 已绿故不查格式/编译）：**0 blocker / 0 major / 2 minor / 3 nit**。
+
+- **M1 文档把症状写错**：我写的四处（CHANGELOG 英中、PLAN §5.1、AGENTS 索引 trap）都说「每个 tick / 每次轮询全量重扫」。实际 `scan_inner` 每次从磁盘 `load_index()`，索引写不进去时**奇数 tick 的 `scan_known` 从空索引开始**：面板掉到 0、并发一条全零事件，偶数 tick 的全量扫描再补回真值——每两分钟在 0 与真值之间跳，走树也一次没省下。四处 + `kimi_usage.rs` 的注释一起按实测改写；CHANGELOG 补上用户真正会抱怨的那一半。
+- **M2 `clear_cache` 漏掉旧版本的固定名 tmp**：≤v1.0.5 的写入器用 `deepseek-cache.json.tmp`（失败不清理），而新前缀只匹配 `.tmp-<pid>`；改那一行时正好把它唯一的清扫路径删了 → 现在两行都删。
+- **N1** `write_atomic` 注释说「两个写者」——per-pid 只对**跨进程**成立，同进程内两个写者（`deepseek-endpoints.json`）共用同一个 tmp；注释改成如实（crash guard，不是互斥）。
+- **N2** `kimi_usage` 那条新测试的「beside」既不测也钉不住（同卷下把 tmp 放回 `shared_dir()` 仍会绿）；测试名与 AGENTS 的措辞改成它真正断言的东西，结构属性由 `write_atomic` 单点保证。
+- **N3** STATUS 的「待 push + PR + CI」已过期 → 本节改正（PR #38、CI 绿、待合并）。
+
 **没动的**：原 REVIEW-REPORT 的 5 minor / 3 nit 原样保留（`release.yml` 的 `timeout-minutes: 90`、PLAN 里 today 的措辞、`review-m3` 的窗口描述符风险等），本轮只修两个 major。
 
 ## 发版前的独立 review（2026-12-03，`v1.0.5..HEAD`）
@@ -167,7 +175,7 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 
 ## 下一步
 
-1. **push `fix/review-majors` → PR → CI**：本地没有 Rust 工具链，`cargo fmt --check` / `clippy -D warnings` / `cargo test`（应为 **95**）只能由 `Build & test (windows-latest)` 覆盖。CI 红就按报错改（rustfmt 的换行、clippy 的简化建议是最常见的两类）。
+1. **合并 PR #38**（squash）：CI 已在 `37ea29f` 跑通（run #111：gitleaks 11s + `Build & test` 2m12s，含 `cargo fmt --check`、`clippy -D warnings`、`cargo build --locked`、95 个测试）。合并后 `main` 前进，本文件的 main 指针在发版 PR 里一并更新。
 2. **发 v1.0.6**：`[Unreleased]`（13 条英中）定版 → 五载体升 1.0.6 → `python scripts/release/check_versions.py` → PR → tag `v1.0.6` → `release.yml` 出草稿 → 人工发布。
 3. **review 的 5 minor / 3 nit 仍未动**：`release.yml` 的 `timeout-minutes: 90`、PLAN 里 today 的措辞收窄（review-m2）、range 整体失效与 `token-expired` 无退避（review-m1）、窗口描述符尾部追加风险（review-m3）、四份文档共用 base（review-m4）。
 4. **#34 独立审查的遗留**（与上面 `REVIEW-REPORT` 的编号无关）：today 窗口失败拖垮月合计的行为改法（`UsageInfo` 加 today 错误字段，让月数据单独存活）、`verify_user_token` 顺带探一次 range、cost 的 `data[0].currency` 校验、`data: [{currency}]` 这种空区间变体，以及不可达分支的测试与 DST/负偏移注释。

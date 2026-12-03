@@ -141,12 +141,14 @@ pub fn save(data: &SettingsData) {
 /// as `shared_dir()`): `rename` is only guaranteed to work inside one directory,
 /// and a cross-volume rename fails outright — with the caller's error swallowed,
 /// that leaves the target untouched forever (review major 1). The per-process
-/// name keeps two writers of the same file from installing each other's
-/// half-written body, and a hard-killed process's leftover is never picked up by
-/// the next one. Both failure paths delete the temp: nothing else knows its name.
-/// The price is that a hard kill can leave one orphaned temp that nothing sweeps
-/// (the fixed temp names this replaced were overwritten by the next write);
-/// `deepseek::clear_cache` sweeps its own file's siblings, nothing sweeps the rest.
+/// name keeps two **processes** writing the same file from installing each
+/// other's half-written body; two writers inside one process still share it
+/// (`deepseek-endpoints.json` has such a pair), so this is a crash guard, not
+/// mutual exclusion. Both failure paths delete the temp: nothing else knows its
+/// name. The price is that a hard kill can leave one orphaned temp that nothing
+/// sweeps (the fixed temp names this replaced were overwritten by the next
+/// write); `deepseek::clear_cache` sweeps its own file's siblings, nothing
+/// sweeps the rest.
 pub(crate) fn write_atomic(path: &Path, text: &str) -> bool {
     let Some(dir) = path.parent() else {
         return false;

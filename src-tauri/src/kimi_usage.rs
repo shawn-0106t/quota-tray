@@ -327,9 +327,10 @@ fn save_index_to(target: &Path, index: &Index, today: i32) {
     };
     // `write_atomic` derives its temp from this same path, so the rename can
     // never become a cross-directory operation (review major 1). The write is
-    // best-effort: a lost index costs one full rescan, and a directory that
-    // cannot be written at all costs one per tick — the symptom the split into
-    // two directories used to produce by accident.
+    // best-effort, and losing it is visible: `scan_inner` reloads the index on
+    // every pass, so without a landed file the odd `scan_known` tick starts from
+    // an empty (or stale) index and the pane blinks to zero — which is exactly
+    // what the split into two directories used to produce by accident.
     let _ = crate::settings::write_atomic(target, &json);
 }
 

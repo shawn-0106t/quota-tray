@@ -68,12 +68,13 @@ the English notes first, then the Chinese mirror.
   default install, so it normally worked — but with `%APPDATA%` unset
   `config_dir()` falls back to the exe's folder while `shared_dir()` stays under
   `%USERPROFILE%`, and a copy running from another drive then hit a rename that
-  failed with its error swallowed: the index never landed, so every poll
-  re-walked the session tree while still calling itself incremental. A failed
-  rename also left a `.tmp-<pid>` in the shared folder for good. Settings,
-  credentials, the endpoint/model caches, the DeepSeek cache and this index now
-  share one atomic writer, which keeps its temp beside the target and deletes it
-  on both failure paths.
+  failed with its error swallowed. The index never landed, so the panel fell to
+  zero on every other tick and re-walked the whole session tree on the tick after
+  — the numbers blinked between 0 and the real ones every two minutes, while the
+  scan still called itself incremental. A failed rename also left a `.tmp-<pid>`
+  in the shared folder for good. Settings, credentials, the endpoint/model
+  caches, the DeepSeek cache and this index now share one atomic writer, which
+  keeps its temp beside the target and deletes it on both failure paths.
 - `Clear` deleted `deepseek-cache.json`, but a fetch already in flight still held
   the credential that had just been removed and wrote the old numbers back on
   its way out, under a fresh timestamp: the next launch painted the cleared
@@ -120,9 +121,10 @@ the English notes first, then the Chinese mirror.
 - **修复**：Kimi 用量索引的原子写把临时文件建在共享账号目录，却 rename 到 config 目录。默认安装里
   这两处同卷，所以通常能用；但 `%APPDATA%` 未设置时 `config_dir()` 回退到 exe 所在目录、
   `shared_dir()` 仍在 `%USERPROFILE%` 下，程序放在另一个盘上就会撞上必然失败的 rename，而错误被
-  吞掉——索引永远不落盘，每次轮询都重新走一遍会话树，却仍自称增量。rename 失败时共享目录还会
-  永久留下一个 `.tmp-<pid>`。现在设置、凭证、端点/模型缓存、DeepSeek 缓存与这个索引共用一个
-  原子写，临时文件就在目标旁边，两条失败路径都会删掉它。
+  吞掉。索引于是永远不落盘：奇数 tick 的 `scan_known` 从空索引开始，面板掉到 0；偶数 tick 的全量
+  扫描再把它补回真值——数字每两分钟在 0 与真实值之间跳，而那个全量扫描同时还在走整棵会话树，
+  却仍自称增量。rename 失败时共享目录还会永久留下一个 `.tmp-<pid>`。现在设置、凭证、端点/模型
+  缓存、DeepSeek 缓存与这个索引共用一个原子写，临时文件就在目标旁边，两条失败路径都会删掉它。
 - **修复**：`Clear` 会删掉 `deepseek-cache.json`，但已经在跑的抓取仍握着刚被删除的那份凭证，
   返回时把旧账号的数字写了回去，还带着新时间戳——重启后面板会先画已清除账号的余额约两秒。
   现在缓存写入问的是「落盘这一刻还有没有凭证」，而不是「抓取时有没有」；读取也问同一个问题，
