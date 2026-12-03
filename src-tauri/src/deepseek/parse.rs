@@ -7,9 +7,10 @@
 //  - a model with a missing or empty usage[] still gets an all-zero entry
 //  - unknown token types fall through to the token total
 //  - a missing model id is reported as "unknown"
+//  - "today" never comes from the month payload's `days[]`: those rows are UTC
+//    dates, so a local day is split across two of them (see `parse_today`)
 
 use crate::deepseek::{BalanceInfo, ModelUsage, UsageInfo};
-use chrono::Local;
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -46,8 +47,14 @@ pub fn parse_balance(json: &str) -> Result<BalanceInfo, serde_json::Error> {
     Ok(info)
 }
 
+/// Month totals from the console's `/usage/{amount,cost}?month=&year=` pair.
 /// `amount` and `cost` are two independent console responses that must be
 /// merged: tokens carry no money and money carries no tokens.
+///
+/// Today's figures are deliberately absent here — the month payload's `days[]`
+/// rows are UTC dates (PLAN §5.2), so a local day straddles two of them and
+/// neither is "today". `parse_today` answers that question from the range
+/// endpoint, and `apply_today` folds the answer in.
 pub fn parse_usage(amount_json: &str, cost_json: &str) -> Result<UsageInfo, serde_json::Error> {
     use serde::de::Error as _;
     let amount_root: Value = serde_json::from_str(amount_json)?;
@@ -63,7 +70,6 @@ pub fn parse_usage(amount_json: &str, cost_json: &str) -> Result<UsageInfo, serd
     }
     let amount_biz = biz(&amount_root);
     let cost_biz = biz(&cost_root);
-    let today = Local::now().format("%Y-%m-%d").to_string();
 
     let mut models = Models::default();
 
@@ -102,17 +108,6 @@ pub fn parse_usage(amount_json: &str, cost_json: &str) -> Result<UsageInfo, serd
         miss_all = miss_all.saturating_add(miss);
     }
 
-    // Today's tokens: only the days[] row matching the local date.
-    for (model, entries) in day_entries(amount_biz, "days", &today) {
-        for (token_type, amount) in entries {
-            if token_type == "REQUEST" {
-                continue;
-            }
-            let m = models.entry(&model);
-            m.today_tokens = m.today_tokens.saturating_add(tokens(amount));
-        }
-    }
-
     // Money (yuan, fraction preserved). cost responses carry REQUEST too, and
     // including it would inflate the month total by the request count.
     for (model, entries) in model_entries(cost_biz, "total") {
@@ -123,20 +118,10 @@ pub fn parse_usage(amount_json: &str, cost_json: &str) -> Result<UsageInfo, serd
             models.entry(&model).month_cost += amount;
         }
     }
-    for (model, entries) in day_entries(cost_biz, "days", &today) {
-        for (token_type, amount) in entries {
-            if token_type == "REQUEST" {
-                continue;
-            }
-            models.entry(&model).today_cost += amount;
-        }
-    }
 
     let mut month_tokens = 0i64;
     let mut month_requests = 0i64;
     let mut month_cost_units = 0i64;
-    let mut today_tokens = 0i64;
-    let mut today_cost_units = 0i64;
     // The console reports money to 1e-8 yuan. Summing in f64 drifts in the
     // last bits (24.279870719999998 instead of 24.27987072), so each aggregate
     // is snapped to that quantum: the pane has to show the number the console
@@ -146,14 +131,11 @@ pub fn parse_usage(amount_json: &str, cost_json: &str) -> Result<UsageInfo, serd
     // larger than the cards below it.
     for m in &mut models.list {
         m.month_cost = snap_money(m.month_cost);
-        m.today_cost = snap_money(m.today_cost);
     }
     for m in &models.list {
         month_tokens = month_tokens.saturating_add(m.month_tokens);
         month_requests = month_requests.saturating_add(m.month_requests);
         month_cost_units = month_cost_units.saturating_add(money_units(m.month_cost));
-        today_tokens = today_tokens.saturating_add(m.today_tokens);
-        today_cost_units = today_cost_units.saturating_add(money_units(m.today_cost));
     }
 
     // `as f64` divides a pair of saturated counters, so the sum itself must
@@ -170,8 +152,10 @@ pub fn parse_usage(amount_json: &str, cost_json: &str) -> Result<UsageInfo, serd
         } else {
             None
         },
-        today_tokens,
-        today_cost: today_cost_units as f64 / 1e8,
+        // Filled in by `apply_today` from the range endpoint; the month payload
+        // cannot answer this (see the doc comment).
+        today_tokens: 0,
+        today_cost: 0.0,
         by_model: models.list,
     })
 }
@@ -261,28 +245,188 @@ fn model_entries(biz: Option<&Value>, section: &str) -> Vec<(String, Vec<(String
     out
 }
 
-/// Walk biz.days[] for the row whose date is `date`: {date, data:[{model, usage}]}.
-fn day_entries(
-    biz: Option<&Value>,
-    section: &str,
-    date: &str,
-) -> Vec<(String, Vec<(String, f64)>)> {
-    let mut out = Vec::new();
-    let Some(days) = biz.and_then(|b| b.get(section)).and_then(Value::as_array) else {
-        return out;
+/// A 2xx from `/usage/by_api_key/amount` is only "today" when it is the *amount*
+/// document: `series[]` (either at `biz_data.series` or `biz_data.data[0].series`)
+/// whose buckets speak `usage`. The two endpoints share the envelope, so the
+/// document has to be told apart by what a bucket carries — an amount document
+/// answered on the cost URL would otherwise pass, be remembered as the base, and
+/// print a confident `today ¥0.00` under a fresh timestamp, which is the defect
+/// this whole split exists for (PLAN §5.2, §6.4).
+pub(crate) fn has_amount_range_shape(root: &Value) -> bool {
+    range_shape(root, |bucket| {
+        bucket.get("usage").is_some_and(Value::is_object)
+    })
+}
+
+/// The cost document's counterpart: buckets carry `cost`.
+pub(crate) fn has_cost_range_shape(root: &Value) -> bool {
+    range_shape(root, |bucket| bucket.get("cost").is_some())
+}
+
+/// `build` says what one bucket of the expected document must carry. A document
+/// with no rows at all is legitimate — a zero-usage day answers `series: []` —
+/// and cannot be told apart from the other endpoint's answer; accepting it is
+/// harmless because there is nothing to read out of it.
+fn range_shape(root: &Value, build: impl Fn(&Value) -> bool) -> bool {
+    let Some(series) = biz(root).and_then(range_series) else {
+        return false;
     };
-    for day in days {
-        if day.get("date").and_then(Value::as_str) != Some(date) {
-            continue;
-        }
-        let Some(list) = day.get("data").and_then(Value::as_array) else {
-            continue;
-        };
-        for item in list {
-            out.push((model_of(item), entries_of(item.get("usage"))));
+    series.is_empty() || series.iter().any(|s| buckets_of(s).iter().any(&build))
+}
+
+/// The range document's per-model series. `amount` puts it at `biz.series`,
+/// `cost` nests it under `biz.data[0].series`; an empty `data` array is the
+/// zero-usage answer, not a missing document.
+fn range_series(biz: &Value) -> Option<&[Value]> {
+    if let Some(list) = biz.get("series").and_then(Value::as_array) {
+        return Some(list);
+    }
+    let items = biz.get("data")?.as_array()?;
+    match items.first() {
+        Some(item) => item
+            .get("series")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice),
+        None => Some(&[]),
+    }
+}
+
+/// Today's per-model totals from the console's range endpoint (PLAN §5.2).
+#[derive(Default)]
+pub struct TodayUsage {
+    pub by_model: Vec<ModelToday>,
+}
+
+/// One model's local-day totals. Both fields are summed over the whole window,
+/// so a day split into one bucket per hour (or one per API key) reads as one row.
+#[derive(Default)]
+pub struct ModelToday {
+    pub model: String,
+    pub tokens: i64,
+    pub cost: f64,
+}
+
+/// Parse `/usage/by_api_key/{amount,cost}?start=&end=&tz=` for one local day.
+///
+/// The month payload cannot answer "today": its `days[]` rows are UTC dates, so
+/// between 00:00 and 08:00 local (UTC+8) the local day's usage is still filed
+/// under yesterday, and the row named today is the pre-created empty one
+/// (measured 2026-12-03: the console said ¥2.84 / 295 calls / 68,711,520 tokens
+/// for "今天", all of it in the UTC row for 12-02). The console's own "today"
+/// tab asks this endpoint with the local midnight, +24 h and the offset in
+/// seconds, and this reproduces its numbers exactly.
+pub fn parse_today(amount_json: &str, cost_json: &str) -> Result<TodayUsage, serde_json::Error> {
+    use serde::de::Error as _;
+    let amount_root: Value = serde_json::from_str(amount_json)?;
+    let cost_root: Value = serde_json::from_str(cost_json)?;
+    if !has_amount_range_shape(&amount_root) || !has_cost_range_shape(&cost_root) {
+        return Err(serde_json::Error::custom("not a today payload"));
+    }
+    let mut models = TodayModels::default();
+
+    // amount: series[].buckets[].usage{"TYPE": number}. REQUEST is a call count,
+    // not tokens, exactly as in the month payload. A series with no buckets is
+    // still a model the console reported, so it keeps an all-zero row — the same
+    // tolerance the month payload grants an empty `usage[]`.
+    for series in biz(&amount_root).and_then(range_series).unwrap_or_default() {
+        let model = model_of(series);
+        models.entry(&model);
+        for bucket in buckets_of(series) {
+            let Some(usage) = bucket.get("usage").and_then(Value::as_object) else {
+                continue;
+            };
+            for (token_type, amount) in usage {
+                if token_type == "REQUEST" {
+                    continue;
+                }
+                let row = models.entry(&model);
+                row.tokens = row.tokens.saturating_add(tokens(num(Some(amount))));
+            }
         }
     }
-    out
+    // cost: series[].buckets[].cost, already yuan as a decimal string.
+    for series in biz(&cost_root).and_then(range_series).unwrap_or_default() {
+        let model = model_of(series);
+        models.entry(&model);
+        for bucket in buckets_of(series) {
+            let cost = num(bucket.get("cost"));
+            models.entry(&model).cost += cost;
+        }
+    }
+    // Same quantum rule as the month aggregates: snap per model, so the total
+    // equals the sum of the rows the pane draws.
+    for row in &mut models.list {
+        row.cost = snap_money(row.cost);
+    }
+    Ok(TodayUsage {
+        by_model: models.list,
+    })
+}
+
+/// Fold `parse_today`'s answer into a month payload. A model the month `total[]`
+/// never mentioned still gets a row: the range endpoint aggregates the same
+/// console, and dropping a model that was used today would be worse than drawing
+/// it with a zero month.
+pub fn apply_today(usage: &mut UsageInfo, today: &TodayUsage) {
+    for row in &today.by_model {
+        match usage.by_model.iter_mut().find(|m| m.model == row.model) {
+            Some(m) => {
+                m.today_tokens = row.tokens;
+                m.today_cost = row.cost;
+            }
+            None => usage.by_model.push(ModelUsage {
+                model: row.model.clone(),
+                display_name: base_display_name(&row.model),
+                today_tokens: row.tokens,
+                today_cost: row.cost,
+                ..Default::default()
+            }),
+        }
+    }
+    // The totals are the sum of the snapped rows, in money units, so the summary
+    // line cannot drift from the cards by a last-bit f64 error.
+    let mut tokens = 0i64;
+    let mut cost_units = 0i64;
+    for m in &usage.by_model {
+        tokens = tokens.saturating_add(m.today_tokens);
+        cost_units = cost_units.saturating_add(money_units(m.today_cost));
+    }
+    usage.today_tokens = tokens;
+    usage.today_cost = cost_units as f64 / 1e8;
+}
+
+/// `series[].buckets[]`; a missing or renamed list reads as no usage.
+fn buckets_of(series: &Value) -> &[Value] {
+    series
+        .get("buckets")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+}
+
+/// Per-model accumulator that keeps first-seen order, matching `Models`.
+#[derive(Default)]
+struct TodayModels {
+    list: Vec<ModelToday>,
+    index: HashMap<String, usize>,
+}
+
+impl TodayModels {
+    fn entry(&mut self, model: &str) -> &mut ModelToday {
+        let at = match self.index.get(model) {
+            Some(at) => *at,
+            None => {
+                let at = self.list.len();
+                self.list.push(ModelToday {
+                    model: model.to_string(),
+                    ..Default::default()
+                });
+                self.index.insert(model.to_string(), at);
+                at
+            }
+        };
+        &mut self.list[at]
+    }
 }
 
 fn model_of(item: &Value) -> String {
@@ -426,6 +570,7 @@ fn capitalize(part: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Local;
 
     // Ported from deepseek-planbar/tray-wpf/FixtureTests.cs. The fixtures are
     // inert JSON under src-tauri/tests/fixtures/ (cargo only compiles
@@ -434,6 +579,10 @@ mod tests {
     const AMOUNT_OK: &str = include_str!("../../tests/fixtures/amount_ok.json");
     const AMOUNT_SPARSE: &str = include_str!("../../tests/fixtures/amount_sparse.json");
     const COST_OK: &str = include_str!("../../tests/fixtures/cost_ok.json");
+    // The console's `/usage/by_api_key/{amount,cost}` shape, copied from the
+    // live responses of 2026-12-03 (values changed; the shape did not).
+    const AMOUNT_TODAY: &str = include_str!("../../tests/fixtures/amount_today.json");
+    const COST_TODAY: &str = include_str!("../../tests/fixtures/cost_today.json");
 
     /// A 200 that is not the console's usage envelope must fail, not parse to an
     /// all-zero month: the zero would overwrite the last-good cache and the fetch
@@ -514,27 +663,37 @@ mod tests {
         assert_eq!(pro.month_tokens, 1_330_000);
         assert_eq!(pro.month_requests, 1_200);
         assert!(close(pro.cache_hit_rate.expect("pro hit rate"), 80.0));
-        assert_eq!(pro.today_tokens, 17_000);
         assert_eq!(pro.month_cost, 2.50, "REQUEST is not money");
-        assert_eq!(pro.today_cost, 0.30);
         assert_eq!(pro.display_name, "V4 Pro");
 
         let flash = model(&u, "deepseek-v4-flash");
         assert_eq!(flash.month_tokens, 1_120_000);
         assert!(close(flash.cache_hit_rate.expect("flash hit rate"), 50.0));
-        assert_eq!(flash.today_tokens, 9_500);
         assert_eq!(flash.month_cost, 0.50);
         assert_eq!(flash.display_name, "V4 Flash");
 
         assert_eq!(u.month_tokens, 2_450_000);
         assert_eq!(u.month_requests, 4_200);
         assert_eq!(u.month_cost, 3.00);
-        assert_eq!(u.today_tokens, 26_500);
-        assert_eq!(u.today_cost, 0.30);
+        assert_eq!(u.today_tokens, 0);
+        assert_eq!(u.today_cost, 0.0);
         assert!(close(
             u.cache_hit_rate.expect("total hit rate"),
             200.0 / 3.0
         ));
+    }
+
+    /// The month payload still carries `days[]`, and its "@@TODAY@@" row is the
+    /// bait: those rows are UTC dates, so counting them is exactly the defect
+    /// this split exists for (PLAN §5.2). Today only comes from the range
+    /// endpoint, even when the month payload looks like it has the answer.
+    #[test]
+    fn the_month_payloads_days_rows_never_become_today() {
+        let u = parse_usage(&fixture(AMOUNT_OK), &fixture(COST_OK)).expect("usage parses");
+        assert_eq!(u.today_tokens, 0);
+        assert_eq!(u.today_cost, 0.0);
+        assert_eq!(model(&u, "deepseek-v4-pro").today_tokens, 0);
+        assert_eq!(model(&u, "deepseek-v4-flash").today_cost, 0.0);
     }
 
     #[test]
@@ -547,7 +706,132 @@ mod tests {
             42,
             "a typeless entry still counts"
         );
-        assert_eq!(u.today_tokens, 0, "no days[] means no today");
+    }
+
+    /// The range endpoint's answers are one row per API key *and* model, one
+    /// bucket per hour: a model used from two keys and across two hours is one
+    /// number per model, and REQUEST is not a token count.
+    #[test]
+    fn today_range_fixture_aggregates_per_model() {
+        let today = parse_today(AMOUNT_TODAY, COST_TODAY).expect("today parses");
+        let pro = today
+            .by_model
+            .iter()
+            .find(|m| m.model == "deepseek-v4-pro")
+            .expect("pro row");
+        assert_eq!(pro.tokens, 17_500, "two keys and two hours, minus REQUEST");
+        assert!(close(pro.cost, 0.35), "got {}", pro.cost);
+
+        let flash = today
+            .by_model
+            .iter()
+            .find(|m| m.model == "deepseek-v4-flash")
+            .expect("flash row");
+        assert_eq!(flash.tokens, 9_500);
+        assert!(close(flash.cost, 0.08), "got {}", flash.cost);
+
+        // A series with no buckets is a zero row, the same tolerance the month
+        // payload grants an empty usage[]; `visible_models` drops it later.
+        let chat = today
+            .by_model
+            .iter()
+            .find(|m| m.model == "deepseek-chat")
+            .expect("empty series still gets a row");
+        assert_eq!(chat.tokens, 0);
+        assert_eq!(chat.cost, 0.0);
+    }
+
+    #[test]
+    fn today_is_folded_into_the_month_payload() {
+        let mut usage = parse_usage(&fixture(AMOUNT_OK), &fixture(COST_OK)).expect("month parses");
+        let today = parse_today(AMOUNT_TODAY, COST_TODAY).expect("today parses");
+        apply_today(&mut usage, &today);
+
+        let pro = model(&usage, "deepseek-v4-pro");
+        assert_eq!(pro.today_tokens, 17_500);
+        assert!(close(pro.today_cost, 0.35));
+        assert_eq!(pro.month_tokens, 1_330_000, "the month half is untouched");
+        assert_eq!(
+            usage.today_tokens, 27_000,
+            "the summary is the sum of the rows"
+        );
+        assert!(close(usage.today_cost, 0.43), "got {}", usage.today_cost);
+        assert_eq!(
+            usage.by_model.len(),
+            3,
+            "the range endpoint's zero row is carried, not drawn"
+        );
+        assert!(
+            usage
+                .visible_models()
+                .iter()
+                .all(|m| m.model != "deepseek-chat"),
+            "an all-zero row never reaches the pane"
+        );
+    }
+
+    /// A model the month `total[]` never mentioned (a fresh model, or a month
+    /// rollover mid-poll) still gets a row: dropping it would hide today's usage.
+    #[test]
+    fn a_model_used_only_today_still_gets_a_row() {
+        let empty_month = r#"{"code":0,"data":{"biz_data":{}}}"#;
+        let mut usage = parse_usage(empty_month, empty_month).expect("empty month parses");
+        let today = parse_today(AMOUNT_TODAY, COST_TODAY).expect("today parses");
+        apply_today(&mut usage, &today);
+
+        let pro = model(&usage, "deepseek-v4-pro");
+        assert_eq!(pro.month_tokens, 0);
+        assert_eq!(pro.today_tokens, 17_500);
+        assert_eq!(pro.display_name, "V4 Pro", "the derived name is applied");
+        assert_eq!(usage.today_tokens, 27_000);
+        assert!(close(usage.today_cost, 0.43));
+    }
+
+    /// Both endpoints share the `data.biz_data` envelope, so a soft-200 month
+    /// document at the range URL would otherwise read as "¥0.00 today" under a
+    /// fresh timestamp — the exact readout this split exists to stop.
+    #[test]
+    fn a_month_document_is_not_a_today_document() {
+        assert!(parse_today(&fixture(AMOUNT_OK), &fixture(COST_OK)).is_err());
+        assert!(parse_today(AMOUNT_TODAY, &fixture(COST_OK)).is_err());
+        let envelope = r#"{"code":40003,"msg":"Authorization Failed","data":null}"#;
+        assert!(parse_today(envelope, envelope).is_err());
+
+        let amount: Value = serde_json::from_str(AMOUNT_TODAY).expect("fixture is JSON");
+        let month: Value = serde_json::from_str(AMOUNT_OK).expect("fixture is JSON");
+        assert!(has_amount_range_shape(&amount));
+        assert!(!has_cost_range_shape(&amount));
+        assert!(!has_amount_range_shape(&month));
+        assert!(!has_cost_range_shape(&month));
+    }
+
+    /// The two range endpoints answer with different documents on the same
+    /// envelope, so each URL has to demand its own: an amount document accepted
+    /// on the cost URL would be remembered as that base and print ¥0.00 today.
+    #[test]
+    fn one_range_document_is_not_the_other() {
+        assert!(parse_today(AMOUNT_TODAY, AMOUNT_TODAY).is_err());
+        assert!(parse_today(COST_TODAY, COST_TODAY).is_err());
+
+        let amount: Value = serde_json::from_str(AMOUNT_TODAY).expect("fixture is JSON");
+        let cost: Value = serde_json::from_str(COST_TODAY).expect("fixture is JSON");
+        assert!(has_amount_range_shape(&amount));
+        assert!(!has_cost_range_shape(&amount));
+        assert!(has_cost_range_shape(&cost));
+        assert!(!has_amount_range_shape(&cost));
+    }
+
+    /// The zero-usage answer is present-but-empty, not absent: today is empty,
+    /// and that is a success.
+    #[test]
+    fn a_zero_day_is_an_empty_today_not_an_error() {
+        let amount = r#"{"code":0,"data":{"biz_data":{"series":[]}}}"#;
+        let cost = r#"{"code":0,"data":{"biz_data":{"data":[{"series":[]}]}}}"#;
+        let today = parse_today(amount, cost).expect("zero day parses");
+        assert!(today.by_model.is_empty());
+        // An empty `data` array is the same answer, not a missing document.
+        let empty_data = r#"{"code":0,"data":{"biz_data":{"data":[]}}}"#;
+        assert!(parse_today(amount, empty_data).is_ok());
     }
 
     #[test]

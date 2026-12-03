@@ -9,6 +9,17 @@ the English notes first, then the Chinese mirror.
 
 ### Fixed
 
+- DeepSeek's `today` figure was read from the month endpoint's `days[]` rows,
+  which the platform buckets by **UTC** date. At UTC+8 that printed
+  `today ¥0.00` every night until 08:00 and the previous UTC day's usage
+  afterwards — the local day is split across two rows and neither one is
+  "today". Today now asks the console's own range endpoint
+  (`/usage/by_api_key/{amount,cost}?start&end&tz`) for the local midnight
+  window, exactly what the console's "today" tab sends; the month endpoint and
+  its arithmetic are unchanged. A day the range pair cannot answer now fails
+  the usage fetch (last-good numbers plus `Fetch failed`) instead of drawing
+  ¥0.00. Checked against the live console: the endpoint's ¥2.84 / 295 calls /
+  68,711,520 tokens were the page's own numbers, digit for digit.
 - Upgrading the Kimi Code CLI could leave the `Kimi Code CLI` row and its
   `Update` badge on the old version for up to six hours: the six-hour cache held
   the whole status, `local_version` included, so only a restart re-ran `kimi
@@ -17,6 +28,12 @@ the English notes first, then the Chinese mirror.
 
 ### 中文
 
+- **修复**：DeepSeek 的 `today` 原先取自月接口的 `days[]`，而平台按 **UTC 日期**分桶——
+  UTC+8 下每晚 00:00–08:00 都显示 `today ¥0.00`，08:00 之后显示的是前一个 UTC 天的用量
+  （本地一天被切成两行，没有一行是「今天」）。现在 today 走控制台自己「今天」页签的 range
+  接口（`/usage/by_api_key/{amount,cost}?start&end&tz`），按本地 00:00 开窗；月接口与它的
+  计算口径不变。range 取不到的那一天，现在整条用量报 `Fetch failed`（保留上次数字），不再画
+  一个 ¥0.00。已与控制台对账：接口算出的 ¥2.84 / 295 次 / 68,711,520 tokens 与页面显示逐位一致。
 - **修复**：升级 Kimi Code CLI 后，`Kimi Code CLI` 行与 `Update` badge 可能继续显示旧版本、
   最长六小时——6 h 缓存把整个状态（含 `local_version`）一起存了，只有重启才会重新执行
   `kimi --version`。现在只缓存网络侧的 latest，local 每次检查都重新探测。

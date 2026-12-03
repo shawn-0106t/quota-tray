@@ -4,6 +4,38 @@
 > 现状在 `STATUS.md`，契约在 `PLAN.md`。之所以搬走：快照越积越厚，11 月 15 日的
 > 调参会被当成今天的规则来读。
 
+## 2026-11-29 v1.0.5：两轮审查、设置窗 App 分区与固定底栏（已发布）
+
+> 这一节是发版前（17:35）的交接快照原文，发版完成后归档；用户可见条目见 `CHANGELOG.md` 的 `[1.0.5]`。
+
+- **发版链路**：`main` `842aeb0` → `b55da5d`（tag `v1.0.5`，2026-11-29 发布为 Latest）。工作分支 `fix/six-domain-review`（`b35cddd`，比 main 多 1 个提交：六域审查的全部修复 + 两个安全项 + 文档精简，46 文件 / +1646 −1153）squash 为 `7c370e1`；`b55da5d` 是发版提交；`7a5b3a3` 只改 release notes 的双语换行。版本载体在发版时从 1.0.4 升到 1.0.5。
+- **第一轮（六域审查，`b35cddd`）**：
+
+| 域 | 内容 |
+|---|---|
+| 自更新 | 未检查态不再渲染 `Up to date.`（载荷加 `checked`）；**失败**的检查清时间戳；`force` 加 30 s 地板 |
+| DeepSeek 数据 | usage 缺 `data.biz_data` 信封判 `parse-error`；两条 base 走查改成「任何失败都继续」，transient 优先于 refusal |
+| DeepSeek 凭证 | 迁移与 Clear 互斥且拒绝写回空文件；`seal` 不再降级明文；undecryptable 改逐字段；金额越界按缺失；`verifying` 先取 pending 再放锁；endpoints/models 缓存改 temp+rename |
+| recovery | `dead` 只在 `reload()` 成功后清，失败即升级重建；不可读 kind 归类为渲染失败；轮次中到达的 show 请求不再被吞 |
+| 运行时 | 间隔归一到 1/5/10/30（读+写）；`work_area_phys` 失败回退整屏；托盘菜单按光标所在显示器夹取；`--test-login` 用一次性单线程 runtime |
+| Kimi 数据 | 会话日志「增长式重写」用续读点指纹识别（索引 `v→3`）；10 位时间戳按秒；CLI 版本检查加 6 h 缓存；5 小时卡按 `window` 描述符选；缓存块显示扫描时间；`Bucket` 统一 camelCase |
+| 前端 | CLI 行改真 `<button>`；`Not configured` 改中性；Check 按钮只在点击检查期间禁用且旧回答不覆盖新回答；settings 两个 `listen` 并行；skills 失败清空列表且防并发 |
+| 安全 | 捕获通道：发送函数自校验 origin + per-window nonce（页面伪造不出）；命令按窗口拆（`quit_app` 只有面板能调），新增 `scripts/check_command_acl.py` 并在 CI 里跑 |
+| 发布链路 | notes 门禁要求章节有实体条目且 `[Unreleased]` 为空；打包先全部 `.part`，exe→zip→sums 顺序落位 |
+| 文档 | STATUS 历史搬进 `docs/STATUS-archive.md`（250→58 行）；删 `docs/SPEC_EN.md`（保留中文原版 `docs/SPEC.md`）；门禁清单收敛到 `scripts/gates.sh`；README 目录表指向 AGENTS；`demo/ui-demo.html` 支持 `?focus=<id>` |
+
+- **第二轮（审这批修复本身）**：5 个分区独立复审，1 Critical / 4 High / 7 Medium / 24 Low，修掉 1C + 4H + 7M + 16 条机械性 Low；随后 5 分区复审又报 3 High / 8 Medium / 15 Low，**3 个 High 全部是本轮修法自身引入的**（recovery 的 `show_healed` 没消费 `pending_show`、CLI tag 正则误杀 `@scope/name@x.y.z`、last-good 回填让「未配置 / token 过期」文案不可达），同轮修掉；只剩 login 的 `pending`/`verifying` 微时序 1 条 Low。
+
+| 级别 | 内容 |
+|---|---|
+| Critical | `kimi_usage` 索引读写版本不一致（写 `v:3`、读 `v:1`）→ 每两分钟全量重扫、另一分钟报全零；改成共用 `INDEX_V` + round-trip 测试 |
+| High | recovery `Class::Missing` 先复查存活（不再重建刚被 reload 救活的窗）；自更新 force 语义（地板只约束后台、force 等闸门、`app-update-status` 事件、前端世代号）；`release.yml` 补 contrast/ACL；半个 env 的 `source`/`env` 修正 |
+| Medium | usage base 先验形状再记；`/models` 回到每进程一次；钱包 snake_case fail-closed；设置窗 `allSettled`；用量金额跟随 `currency`；托盘创建失败重试；ACL 脚本补 login/remote/别名三项 |
+| Low（已修） | Theme 归一化、`parse_semver` 四段拒绝、CLI 预发布 tag、skills 失败不缓存空表、快照不覆盖新事件、扫描中 Refresh 补跑、空输入中性、最后一行 10px、CSP connect-src、日志清洗、zip 顺序文档、`gates.sh --locked` |
+
+- **验证**：`bash scripts/gates.sh` 全绿（两轮修复后重跑）：71 tests、`clippy -D warnings`、`tsc --noEmit`、`npm run build`、contrast 20/20、command-ACL、版本载体一致。运行时自检（debug exe，17:49-17:50）：`--test-usage` scan1/scan2 均为 `2834/1634`（C1 的实证，scan2 约 40ms）；`--test-app-update` = `current=1.0.4 latest=1.0.4`；`--test-deepseek` = balance + usage 正常；`--test-login` = 四窗 + `LoginWindow OK` + `capture channel OK` + `fetch capture OK`；`--test-ui` 四窗 OK。视觉产物（`demo/ui-demo.html`、`docs/screenshot-{light,dark}.png`）已重生成。
+- **明确不修**：recovery generation 先 bump 后 destroy（前提未证实）、协调器 panic（release profile 是 `panic = "abort"`，guard 不执行）。其余遗留清单随快照转入当时的 STATUS，由 2026-12-03 的快照继续跟踪。
+
 ## 2026-11-29 设置窗新增 App 分区（自更新检查，只查不换）
 
 - 用户问「能否加 tauri updater」。查证：官方 `tauri-plugin-updater` 在 Windows 上只执行 MSI / NSIS 安装包（`install_inner`：NSIS 跑 `/S /UPDATE`、MSI 走 msiexec，然后 `exit(0)`），而本仓库 `bundle.targets = []`、PLAN §8 P5 已决定不出安装包；把裸 exe 交给它只会从临时目录再起一个未更新的实例。看完「便携自更新」（下载 → 校验 → 改名替换 → 重启）的机制后，用户决定：**只做检查 + 打开 Release 页面**，替换由用户自己下载覆盖。

@@ -1,0 +1,87 @@
+{
+  "code": 0,
+  "msg": "",
+  "data": {
+    "biz_code": 0,
+    "biz_msg": "",
+    "biz_data": {
+      "start": 1796227200,
+      "end": 1796313600,
+      "bucket": 3600,
+      "models": ["deepseek-v4-pro", "deepseek-v4-flash"],
+      "series": [
+        {
+          "api_key": {
+            "key_type": "NORMAL",
+            "name": "primary",
+            "sensitive_id": "sk-test****************0001",
+            "tracking_id": "00000000-0000-0000-0000-000000000001",
+            "valid": true
+          },
+          "model": "deepseek-v4-pro",
+          "buckets": [
+            {
+              "time": 1796227200,
+              "usage": {
+                "PROMPT_CACHE_HIT_TOKEN": 9000,
+                "PROMPT_CACHE_MISS_TOKEN": 1000,
+                "RESPONSE_TOKEN": 2000,
+                "REQUEST": 40
+              }
+            },
+            {
+              "time": 1796230800,
+              "usage": {
+                "PROMPT_CACHE_HIT_TOKEN": 3000,
+                "PROMPT_CACHE_MISS_TOKEN": 500,
+                "RESPONSE_TOKEN": 1500,
+                "REQUEST": 10
+              }
+            }
+          ]
+        },
+        {
+          "api_key": {
+            "key_type": "NORMAL",
+            "name": "batch",
+            "sensitive_id": "sk-test****************0002",
+            "tracking_id": "00000000-0000-0000-0000-000000000002",
+            "valid": true
+          },
+          "model": "deepseek-v4-pro",
+          "buckets": [
+            {
+              "time": 1796227200,
+              "usage": {
+                "RESPONSE_TOKEN": 500,
+                "REQUEST": 5
+              }
+            }
+          ]
+        },
+        {
+          "api_key": {
+            "key_type": "NORMAL",
+            "name": "primary",
+            "sensitive_id": "sk-test****************0001",
+            "tracking_id": "00000000-0000-0000-0000-000000000001",
+            "valid": true
+          },
+          "model": "deepseek-v4-flash",
+          "buckets": [
+            {
+              "time": 1796227200,
+              "usage": {
+                "PROMPT_CACHE_HIT_TOKEN": 8000,
+                "RESPONSE_TOKEN": 1500,
+                "REQUEST": 60
+              }
+            }
+          ]
+        }
+      ],
+      "functions": [],
+      "function_series": []
+    }
+  }
+}

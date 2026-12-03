@@ -11,7 +11,7 @@ use crate::deepseek::credentials;
 use crate::deepseek::parse;
 use crate::deepseek::{BalanceInfo, Diag, UsageInfo};
 use crate::settings;
-use chrono::{DateTime, Datelike, Duration, Local};
+use chrono::{DateTime, Datelike, Duration, Local, Offset, TimeZone, Timelike};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -83,11 +83,58 @@ pub async fn fetch_balance(api_key: &str) -> Result<BalanceInfo, String> {
 
 pub async fn fetch_usage(user_token: &str, diag: &mut Diag) -> Result<UsageInfo, String> {
     let now = Local::now();
-    let month = now.month();
-    let year = now.year();
-    let amount = fetch_usage_body("amount", month, year, user_token, diag).await?;
-    let cost = fetch_usage_body("cost", month, year, user_token, diag).await?;
-    let usage = parse::parse_usage(&amount, &cost).map_err(|_| "parse-error".to_string())?;
+    let month_query = format!("month={}&year={}", now.month(), now.year());
+    let amount = fetch_usage_body(
+        "amount",
+        &month_query,
+        parse::has_usage_shape,
+        user_token,
+        diag,
+    )
+    .await?;
+    let cost = fetch_usage_body(
+        "cost",
+        &month_query,
+        parse::has_usage_shape,
+        user_token,
+        diag,
+    )
+    .await?;
+    let mut usage = parse::parse_usage(&amount, &cost).map_err(|_| "parse-error".to_string())?;
+
+    // Today is a second, differently bucketed question (PLAN §5.2): the month
+    // endpoint's `days[]` rows are UTC dates, so a local day is split across two
+    // of them and neither one is "today". The console's own "today" tab asks the
+    // range endpoint for the local midnight window plus the offset in seconds;
+    // that is the only shape that puts a local day in one place.
+    //
+    // The clock is read again here: the month pair above can take a while on a
+    // bad network, and a window computed before it names yesterday when a poll
+    // starts just before midnight.
+    let now = Local::now();
+    let (start, end, tz) = today_window(&now);
+    diag.log(format!("today window: start={start} end={end} tz={tz}"));
+    let today_query = format!("start={start}&end={end}&tz={tz}");
+    let day_amount = fetch_usage_body(
+        "by_api_key/amount",
+        &today_query,
+        parse::has_amount_range_shape,
+        user_token,
+        diag,
+    )
+    .await?;
+    let day_cost = fetch_usage_body(
+        "by_api_key/cost",
+        &today_query,
+        parse::has_cost_range_shape,
+        user_token,
+        diag,
+    )
+    .await?;
+    let today =
+        parse::parse_today(&day_amount, &day_cost).map_err(|_| "parse-error".to_string())?;
+    parse::apply_today(&mut usage, &today);
+
     if diag.enabled {
         for m in &usage.by_model {
             diag.log(format!(
@@ -107,10 +154,29 @@ pub async fn fetch_usage(user_token: &str, diag: &mut Diag) -> Result<UsageInfo,
     Ok(usage)
 }
 
+/// The console's own "today" window: local midnight, +24 h, and the local UTC
+/// offset in seconds (the `start` / `end` / `tz` the console sends). A failed
+/// call is a usage failure, not a zero: the pane must never print ¥0.00 for a
+/// day it could not read.
+fn today_window<Tz: TimeZone>(now: &DateTime<Tz>) -> (i64, i64, i64) {
+    let midnight = now.date_naive().and_hms_opt(0, 0, 0);
+    let start = midnight
+        .and_then(|at| now.timezone().from_local_datetime(&at).earliest())
+        .map(|at| at.timestamp())
+        // A zone whose clock jumps at exactly 00:00 has no "00:00" that day;
+        // falling back to the offset in force now is still that day.
+        .unwrap_or_else(|| now.timestamp() - i64::from(now.num_seconds_from_midnight()));
+    (
+        start,
+        start + 86_400,
+        i64::from(now.offset().fix().local_minus_utc()),
+    )
+}
+
 async fn fetch_usage_body(
     kind: &str,
-    month: u32,
-    year: i32,
+    query: &str,
+    accept: fn(&serde_json::Value) -> bool,
     user_token: &str,
     diag: &mut Diag,
 ) -> Result<String, String> {
@@ -126,7 +192,7 @@ async fn fetch_usage_body(
         let Some(client) = client() else {
             return Err("network-error".to_string());
         };
-        let url = format!("{base}/{kind}?month={month}&year={year}");
+        let url = format!("{base}/{kind}?{query}");
         diag.log(format!("usage/{kind} GET {url}"));
         let resp = match console_get(client, &url, user_token).send().await {
             Ok(r) => r,
@@ -181,10 +247,12 @@ async fn fetch_usage_body(
         // base answering a soft 200, or a proxy page that happens to be JSON.
         // `parse_usage` rejects it later, but by then the base has been
         // remembered and the healthy candidates are never tried. Check the
-        // shape here, before this base can be pinned.
-        if !parse::has_usage_shape(&body_json) {
+        // shape here, before this base can be pinned. Month and range have
+        // separate shapes: both share `data.biz_data`, so only the caller knows
+        // which document it asked for.
+        if !accept(&body_json) {
             diag.log(format!(
-                "usage/{kind} {url} -> 200 without data.biz_data, next candidate"
+                "usage/{kind} {url} -> 200 without the expected shape, next candidate"
             ));
             last_error = "parse-error".to_string();
             continue;
@@ -684,6 +752,46 @@ async fn fetch_models(api_key: &str, diag: &mut Diag) -> Option<BTreeMap<String,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::FixedOffset;
+
+    // PLAN §5.2: the console buckets `days[]` by UTC date, so "today" has to be
+    // asked for as a local window. Its own page sends exactly these three
+    // numbers, and the value below is the one captured from the live page on
+    // 2026-12-03 (a local day that the UTC rows split in two).
+    #[test]
+    fn the_today_window_is_local_midnight_plus_a_day() {
+        let east8 = FixedOffset::east_opt(8 * 3600).expect("+08:00 is a valid offset");
+        let now = east8
+            .with_ymd_and_hms(2026, 12, 3, 1, 5, 0)
+            .single()
+            .expect("a real instant");
+        let (start, end, tz) = today_window(&now);
+        assert_eq!(tz, 8 * 3600, "the offset travels in seconds");
+        assert_eq!(start, 1_796_227_200, "2026-12-03T00:00+08:00");
+        assert_eq!(end - start, 86_400);
+        let midnight = east8.timestamp_opt(start, 0).single().expect("an instant");
+        assert_eq!(
+            (midnight.hour(), midnight.minute(), midnight.second()),
+            (0, 0, 0),
+            "the window starts at local midnight, not at a UTC boundary"
+        );
+    }
+
+    #[test]
+    fn a_negative_offset_still_windows_the_local_day() {
+        // The app only ships in China, but a wrong `tz` would shift the whole
+        // day, so the arithmetic is pinned for a western offset too.
+        let west = FixedOffset::west_opt(5 * 3600).expect("-05:00 is a valid offset");
+        let now = west
+            .with_ymd_and_hms(2026, 12, 3, 23, 30, 0)
+            .single()
+            .expect("a real instant");
+        let (start, end, tz) = today_window(&now);
+        assert_eq!(tz, -5 * 3600);
+        assert_eq!(end - start, 86_400);
+        let midnight = west.timestamp_opt(start, 0).single().expect("an instant");
+        assert_eq!((midnight.hour(), midnight.day()), (0, 3));
+    }
 
     // PLAN §6.3: the template captured from the console must yield the base the
     // fetch walks, and nothing else — a request to another host is not a hint.
