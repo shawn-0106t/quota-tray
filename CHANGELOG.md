@@ -9,6 +9,26 @@ the English notes first, then the Chinese mirror.
 
 ### Fixed
 
+- The panel header could say a neutral `Not configured` while the tray reported
+  `(fetch failed)` for the same payload: a missing API key was examined before an
+  expired usage token, so the error the user could actually fix stayed hidden. A
+  real failure now outranks the configuration states.
+- The first DeepSeek / Kimi-usage snapshot could overwrite a newer event that
+  landed while its IPC round trip was in flight; both now follow the `*Live` rule
+  the quota and update snapshots already used.
+- `Clear` left `deepseek-cache.json` on disk, so a restart painted the removed
+  account's balance for the two seconds before the first fetch landed. The cache
+  is deleted together with the credentials.
+- The five-hour card could be drawn from `limits[0]` when the payload named its
+  windows but none of them was the five-hour one — that drew the weekly window
+  under the five-hour heading. A window descriptor decides now, and a redefined
+  set yields no five-hour card instead of a guess.
+- `999,950` tokens formatted as `1000K`; it reads `1M` now (both are the same
+  number, only one is a number people parse).
+- The command-ACL gate's regex stopped at the first `>` of a generic argument, so
+  `invoke<Array<X>>('cmd')` was invisible to it and the gate could stay green with
+  an ungranted command in the page. It parses nested generics now, fails on a
+  call it cannot reduce to a literal, and runs its own cases on every pass.
 - The Kimi usage scan no longer writes a heartbeat line to `webview.log` every
   minute, nor rewrites its ~100 KB index when nothing changed. Sixty lines an
   hour pushed the WebView2 diagnostics the log exists for out of its 256 KB
@@ -46,6 +66,19 @@ the English notes first, then the Chinese mirror.
 
 ### 中文
 
+- **修复**：同一份报文下，面板表头可能显示中性的 `Not configured`，而托盘显示 `(fetch failed)`
+  ——旧的判断先看「没有 API Key」，把已经过期的 usage token 盖掉了，而后者才是用户能修的那一个。
+  现在真故障优先于「未配置」。
+- **修复**：DeepSeek / Kimi 用量的第一份快照可能覆盖掉在往返期间到达的更新事件；两者现在都按
+  quota/update 已有的 `*Live` 规则处理。
+- **修复**：`Clear` 没有删除 `deepseek-cache.json`，重启后会先画出已清除账号的余额约两秒。
+  现在清凭证时一并删除缓存。
+- **修复**：报文带了窗口描述符但不是 5 小时窗口时，5 小时卡仍会退回 `limits[0]`——等于把周窗口
+  画成 5 小时。现在由描述符决定；一组重新定义过的窗口得到空卡，而不是猜测。
+- **修复**：`999,950` 个 token 会显示成 `1000K`，现在是 `1M`。
+- **修复**：命令 ACL gate 的正则在泛型参数的第一个 `>` 处截断，`invoke<Array<X>>('cmd')` 对它
+  完全不可见，可能带着未授权的命令保持「绿」。现在能解析嵌套泛型，读不出字面量就报错，并把
+  自测用例带进每次运行。
 - **修复**：Kimi 用量扫描不再每分钟往 `webview.log` 写一行心跳，也不再在什么都没变时重写约
   100 KB 的索引。每小时 60 行会把 256 KB 日志窗口里真正要看的 WebView2 诊断记录冲掉；现在
   账号安静时就不写日志。

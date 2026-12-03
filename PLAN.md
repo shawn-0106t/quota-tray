@@ -156,7 +156,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 - 凭证链：`~/.kimi-code/credentials/kimi-code.json` 的 `access_token`（`expires_at` 须 > now + 30s）→ 回退 `~/.kimi-code/config.toml` 中 `base_url` 含 `api.kimi.com/coding` 的 `[providers.*]` 的 `api_key`；`KIMI_CODE_HOME` 覆盖家目录。
 - **Extra Usage 单位**：`booster_wallet.balance.amountLeft`（2026-11-19 线上是 snake_case 顶层键，旧的 `boosterWallet` 仍兼容；钱包内部字段是 camelCase）是 **1e-8 元**，转分用 `(raw + 500000) / 1000000`；`priceInCents` 已是分；所有 JSON 数字按字符串建模（容忍数字型）。
 - 未开通的两副形状都要判 `Not activated`：`isEnabled=false`，或没有 `isEnabled` 而 `status` 不是 `STATUS_ACTIVE`——两种情况下 `amountLeft` 都是估算值，不是余额。
-- **5 小时窗口取 `limits[0]`**：报文没有窗口标识（`detail` 只有 used/limit/resetTime），只能按数组序取第一个；5h 重置与周重置相差整 7 天，可据此核对。若将来插入别的窗口，这里要改成按字段选择——`quota.rs` 的 `the_five_hour_window_is_the_first_limit_entry` 钉住了「只取第一个」。
+- **5 小时窗口：无窗口标识时取 `limits[0]`，有标识时按标识选**（2026-12-03 补 L4）：报文通常没有窗口标识（`detail` 只有 used/limit/resetTime），只能按数组序取第一个；5h 重置与周重置相差整 7 天，可据此核对。一旦有 `window` 描述符就按它选（300 min / 18000 s）；**如果描述符存在但没有一个是 5 小时**，说明窗口被重新定义了——返回空卡，而不是把 `limits[0]`（可能是周窗口）画成 5h。`quota.rs` 的三个测试分别钉住这三条。
 - **周窗口百分比有三个来源**（按权威度）：`usages.limit_7d.used_ratio`（小数）→ `usage.used/limit` → `usage.limit - usage.remaining`（线上只有整数，看不到 1% 以下的细节）。`usage.resetTime` 仍是重置时间的来源；只有 ratio 的报文也要出卡片（resetAt 为空）。
 - CLI 版本：`kimi --version` **每次检查都重新执行**（不缓存：升级 CLI 后点 Refresh 就要生效）；新版徽章来自官方 changelog（GitHub API 兜底），**只有 latest 进 6 h 缓存**，失败不缓存。
 - **缓存命中与解码速度来自本机会话日志**（2026-11-14 落地，`src-tauri/src/kimi_usage.rs`）：
@@ -197,7 +197,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 - 错误码 → 文案（配合 §5.3：数字保留、状态行说明）：
   - 余额：`no-api-key` → `Not configured` + 说明行 `API key not set`；`key-invalid` → `Key invalid`；`rate-limited` → `Rate limited`；其余（含 `http-N` / `network-error` / `parse-error`）→ `Fetch failed`。
   - 用量（整块换成一行提示）：`no-user-token` → `Usage token not configured`（不写「仅余额可用」——余额块自己会说，两个凭证都缺时那句还会自相矛盾）；`token-expired` → `Usage token expired — sign in again to sync`；`rate-limited` → `Usage was rate limited — retrying in 30s`；其余 → `Usage fetch failed — retrying in 30s`。本月没有用量（模型列表为空）→ `No usage data this month`，不着红。
-  - header 时间戳跟当前 tab：`no-api-key` / `no-token`（从未配置）→ `Not configured`，**中性色**（红只留给失败）；只有 `no-user-token` 时余额仍实时，表头保持 `Updated HH:MM`，usage 区块自带 `Usage token not configured`；其余错误（含 Kimi 的 `token-expired`）→ `Fetch failed`（红）；正常 → `Updated HH:MM`，非当天 → `Updated M/D HH:MM`（DeepSeek 会跨会话复用缓存，只写时刻会把昨天读成今天）。
+  - header 时间戳跟当前 tab：**真故障优先于「未配置」**（2026-12-03 补 L1）——余额与用量两个错误里只要有一个不是 `no-api-key` / `no-user-token`，就是 `Fetch failed`（红）。剩下的情况：`no-api-key`（没有 Key 什么都做不了）→ `Not configured`，**中性色**（红只留给失败）；只有 `no-user-token` 时余额仍实时，表头保持 `Updated HH:MM`，usage 区块自带 `Usage token not configured`；正常 → `Updated HH:MM`，非当天 → `Updated M/D HH:MM`（DeepSeek 会跨会话复用缓存，只写时刻会把昨天读成今天）。这条与后端 `is_failure()` 及托盘 `(fetch failed)` 的口径一致。
 
 ### 5.3 轮询与失败语义
 
