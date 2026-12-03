@@ -44,6 +44,7 @@
 ## 验证状态
 
 - **PR #34 的 `Build & test (windows-latest)` 绿**（`3acf78c`，run 47035096572，0 annotations）：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo build --locked`、`cargo test --locked`（**84 passed**）、`tsc --noEmit`、`vite build` 与三个 Python gate 全过。头两次跑分别暴露了 rustfmt 的 3 处 chain 换行和 `parse_today` 的一个真 bug（空 `buckets[]` 的 series 不建零行），都已修在分支上。
+- **独立审查**（explore subagent + `code-review` skill，只读，覆盖 `67e2d46...d054e8f` 的 diff 与周边调用链）：0 blocker / 2 major / 6 minor / 4 nit。已修进本分支：**M1** 形状守卫按文档拆分（`has_amount_range_shape` 认 `usage`、`has_cost_range_shape` 认 `cost`；此前单一谓词会放行「cost URL 回 amount 文档」并 pin 住那个 base，返回 `Ok` + `todayCost=0`）、**m3** 日窗口在发请求前重读时钟、**n1** 删掉恒真的断言、**m6** 把 fixture 等价性限定到月聚合。**M2**（日窗口失败拖垮月合计，冷启动连月数据一起丢）、**m5**（月边界 `This month ¥0.00` 配非零 `today`）、**m4**（`verify_user_token` 只探月路径，`verify=ok` 不再等于面板可用）按审查建议写进 PLAN §5.2 / AGENTS trap，作为已知取舍。
 - 本机**没有 Rust 工具链**（`cargo: not found`；`link.exe` 只有 Git 自带那个，没有 MSVC 链接器），本地 gates 只能跑非 Rust 那几项：`check_versions.py`、`check_contrast.py`（20/20）、`check_command_acl.py` 本地通过；`tsc`/`vite` 因为没装 `node_modules` 没跑，由 CI 覆盖。
 - CodeQL 的汇总项对 PR 报 `neutral`：「1 configuration not found（`/language:rust`）」。这是 default setup 在 PR 上找不到 main 的配置，不是失败，PR #32 当时也出现过同类 `queued` 残留。
 - 合并提交的五个文件与 PR 头 `54efff7` 逐字节相同（squash 未改动内容）——指已合并的 #32。
@@ -80,4 +81,5 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 1. **合并 #34**（CI 绿，`main` 是 PR-only、0 approvals 可自合），合并后 `main` 即含 today 修复；本机若方便，跑一次真实 exe 的 `--test-deepseek --verbose` 复核 `today window: start=… tz=28800` 与面板数字。
 2. **发 v1.0.6**：`[Unreleased]` 定版（today + H2 两条）→ 五载体升 1.0.6 → `python scripts/release/check_versions.py` → PR → tag `v1.0.6` → `release.yml` 出草稿 → 人工发布。本地没有 Rust，fmt/clippy/test 由 tag workflow 重跑。
 3. **继续 REVIEW-REPORT**：建议顺序 **M1 → M4 → M3 → M2**，M5 先 VERIFY；L 组可随附。
-4. **Slint 分支**：H2 与它无关（那边没有 `check_cached`），仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时要一起带上。
+4. **审查遗留（本分支未做）**：M2 的行为改法（`UsageInfo` 加 today 错误字段，让月合计单独存活）、m4（`verify_user_token` 顺带探一次 range）、m1（cost 的 `data[0].currency` 校验）、m2（`data: [{currency}]` 这种空区间变体）、n2/n3/n4（不可达分支的测试、DST ±1 h 与负偏移的注释）。
+5. **Slint 分支**：H2 与它无关（那边没有 `check_cached`），仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时要一起带上。

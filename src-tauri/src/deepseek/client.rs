@@ -107,13 +107,18 @@ pub async fn fetch_usage(user_token: &str, diag: &mut Diag) -> Result<UsageInfo,
     // of them and neither one is "today". The console's own "today" tab asks the
     // range endpoint for the local midnight window plus the offset in seconds;
     // that is the only shape that puts a local day in one place.
+    //
+    // The clock is read again here: the month pair above can take a while on a
+    // bad network, and a window computed before it names yesterday when a poll
+    // starts just before midnight.
+    let now = Local::now();
     let (start, end, tz) = today_window(&now);
     diag.log(format!("today window: start={start} end={end} tz={tz}"));
     let today_query = format!("start={start}&end={end}&tz={tz}");
     let day_amount = fetch_usage_body(
         "by_api_key/amount",
         &today_query,
-        parse::has_range_shape,
+        parse::has_amount_range_shape,
         user_token,
         diag,
     )
@@ -121,7 +126,7 @@ pub async fn fetch_usage(user_token: &str, diag: &mut Diag) -> Result<UsageInfo,
     let day_cost = fetch_usage_body(
         "by_api_key/cost",
         &today_query,
-        parse::has_range_shape,
+        parse::has_cost_range_shape,
         user_token,
         diag,
     )

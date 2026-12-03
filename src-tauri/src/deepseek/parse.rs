@@ -245,14 +245,31 @@ fn model_entries(biz: Option<&Value>, section: &str) -> Vec<(String, Vec<(String
     out
 }
 
-/// A 2xx from `/usage/by_api_key/{amount,cost}` is only "today" when it carries
-/// the range document's `series[]` — either at `biz_data.series` (amount) or at
-/// `biz_data.data[0].series` (cost). A *month* payload has the same
-/// `data.biz_data` envelope but neither key, and reading it here would print a
-/// confident `today ¥0.00` under a fresh timestamp; the fetch uses this before
-/// it remembers a base (PLAN §5.2, §6.4).
-pub(crate) fn has_range_shape(root: &Value) -> bool {
-    biz(root).and_then(range_series).is_some()
+/// A 2xx from `/usage/by_api_key/amount` is only "today" when it is the *amount*
+/// document: `series[]` (either at `biz_data.series` or `biz_data.data[0].series`)
+/// whose buckets speak `usage`. The two endpoints share the envelope, so the
+/// document has to be told apart by what a bucket carries — an amount document
+/// answered on the cost URL would otherwise pass, be remembered as the base, and
+/// print a confident `today ¥0.00` under a fresh timestamp, which is the defect
+/// this whole split exists for (PLAN §5.2, §6.4).
+pub(crate) fn has_amount_range_shape(root: &Value) -> bool {
+    range_shape(root, |bucket| bucket.get("usage").is_some_and(Value::is_object))
+}
+
+/// The cost document's counterpart: buckets carry `cost`.
+pub(crate) fn has_cost_range_shape(root: &Value) -> bool {
+    range_shape(root, |bucket| bucket.get("cost").is_some())
+}
+
+/// `build` says what one bucket of the expected document must carry. A document
+/// with no rows at all is legitimate — a zero-usage day answers `series: []` —
+/// and cannot be told apart from the other endpoint's answer; accepting it is
+/// harmless because there is nothing to read out of it.
+fn range_shape(root: &Value, build: impl Fn(&Value) -> bool) -> bool {
+    let Some(series) = biz(root).and_then(range_series) else {
+        return false;
+    };
+    series.is_empty() || series.iter().any(|s| buckets_of(s).iter().any(&build))
 }
 
 /// The range document's per-model series. `amount` puts it at `biz.series`,
@@ -300,7 +317,7 @@ pub fn parse_today(amount_json: &str, cost_json: &str) -> Result<TodayUsage, ser
     use serde::de::Error as _;
     let amount_root: Value = serde_json::from_str(amount_json)?;
     let cost_root: Value = serde_json::from_str(cost_json)?;
-    if !has_range_shape(&amount_root) || !has_range_shape(&cost_root) {
+    if !has_amount_range_shape(&amount_root) || !has_cost_range_shape(&cost_root) {
         return Err(serde_json::Error::custom("not a today payload"));
     }
     let mut models = TodayModels::default();
@@ -687,7 +704,6 @@ mod tests {
             42,
             "a typeless entry still counts"
         );
-        assert_eq!(u.today_tokens, 0);
     }
 
     /// The range endpoint's answers are one row per API key *and* model, one
@@ -781,8 +797,26 @@ mod tests {
 
         let amount: Value = serde_json::from_str(AMOUNT_TODAY).expect("fixture is JSON");
         let month: Value = serde_json::from_str(AMOUNT_OK).expect("fixture is JSON");
-        assert!(has_range_shape(&amount));
-        assert!(!has_range_shape(&month));
+        assert!(has_amount_range_shape(&amount));
+        assert!(!has_cost_range_shape(&amount));
+        assert!(!has_amount_range_shape(&month));
+        assert!(!has_cost_range_shape(&month));
+    }
+
+    /// The two range endpoints answer with different documents on the same
+    /// envelope, so each URL has to demand its own: an amount document accepted
+    /// on the cost URL would be remembered as that base and print ¥0.00 today.
+    #[test]
+    fn one_range_document_is_not_the_other() {
+        assert!(parse_today(AMOUNT_TODAY, AMOUNT_TODAY).is_err());
+        assert!(parse_today(COST_TODAY, COST_TODAY).is_err());
+
+        let amount: Value = serde_json::from_str(AMOUNT_TODAY).expect("fixture is JSON");
+        let cost: Value = serde_json::from_str(COST_TODAY).expect("fixture is JSON");
+        assert!(has_amount_range_shape(&amount));
+        assert!(!has_cost_range_shape(&amount));
+        assert!(has_cost_range_shape(&cost));
+        assert!(!has_amount_range_shape(&cost));
     }
 
     /// The zero-usage answer is present-but-empty, not absent: today is empty,
