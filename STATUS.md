@@ -1,27 +1,30 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-03 13:40**，`main` = `954d403`（#35 已合并），`fix/review-low` 上 **PR #36**（REVIEW-REPORT 的 L 组）已开、CI 绿，待审阅/合并。
+> 快照：**2026-12-03 14:05**，`main` = `037c1ed`（#36 已合并，REVIEW-REPORT 全部可执行项落地），无 open PR；**发版前的独立 review 已完成：0 blocker / 2 major / 5 minor / 3 nit，两个 major 待修**。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
-> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并 #36 → 发 v1.0.6（`[Unreleased]` 已积累 9 条）。**
+> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：修 review 的两个 major（+ 一条 timeout、三条措辞）→ 发 v1.0.6。**
 
 ## 现在的位置
 
-- `main` = `954d403`（2026-12-03 13:33，PR #35 squash 合并：REVIEW-REPORT 的 M 组 + L5）；最新已发布 release 仍是 **v1.0.5**（2026-11-29）。
-- 一个 open PR：**#36** `fix/review-low` — REVIEW-REPORT 的 L 组（L1/L2/L3/L4/L7/L8；L6 按报告不动）。`Build & test (windows-latest)` 在 `bc89ace` 绿（91 tests）。
-- 三个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
+- `main` = `037c1ed`（2026-12-03 13:47，PR #36 squash 合并：REVIEW-REPORT 的 L 组）；最新已发布 release 仍是 **v1.0.5**（2026-11-29）。
+- **无 open PR**。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
+- 六个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
 | PR | 提交 | 内容 |
 |---|---|---|
 | #30 | `6ec6a3b` | `REVIEW-REPORT.md` 入库（外部六域审查报告，143 行） |
 | #31 | `9ece08e` | cookie 0.18.1 → 0.18.3；清掉 `main` 上的 moderate Dependabot 告警 |
 | #32 | `67e2d46` | **H2**：CLI 版本检查只缓存网络答案，local 每次重探 |
+| #34 | `2695997` | DeepSeek today 改走控制台本地日 range 接口；审查后补逐文档形状守卫 |
+| #35 | `954d403` | REVIEW-REPORT M1–M5 + L5（凭证刷新等待闸门、日志/索引降噪、索引迁到 config_dir、base 用 `Url` 解析、release 只读构建 + 写权限发布） |
+| #36 | `037c1ed` | REVIEW-REPORT L1–L4、L7、L8（表头优先级、`*Live` 守卫、Clear 删缓存、5h 窗口规则、`1000K`、ACL 解析器） |
 
-- 版本载体仍 **1.0.5**；`CHANGELOG.md` 有 `[Unreleased]`（today 与 H2 两条，英中双语）。
-- `REVIEW-PACK.md` 是 gitignored 的生成物（`scripts/make_review_pack.py`），给外部 reviewer 用。
+- 版本载体仍 **1.0.5**；`CHANGELOG.md` 的 `[Unreleased]` 已积累 **11 条**（today + H2 + M/L 组，英中各 11 条），发版前定版。
+- `REVIEW-PACK.md` 是 gitignored 的生成物（`scripts/make_review_pack.py`），给外部 reviewer 用。本轮已按 `--diff-from v1.0.5` 生成（1014 KB / 20700 行），供另一个 agent 上传。
 
-## 这一轮做了什么（v1.0.5 → main / PR #34 / PR #35）
+## 这一轮做了什么（v1.0.5 → main / PR #34–#36）
 
-### REVIEW-REPORT 的 L 组（PR #36，待合并）
+### REVIEW-REPORT 的 L 组（PR #36，已合并）
 
 - **L3**：`Clear` 现在一并删除 `deepseek-cache.json`（以及残留的 `.tmp`）——此前重启会先画出已清除账号的余额约两秒。只在清凭证真的落盘时删。
 - **L4**：`parse_five_hour` 的回退从「找不到 300 分钟描述符」收紧为「整份报文没有任何描述符」；描述符存在但没有 5 小时那一个 ⇒ 空卡，不再把 `limits[0]`（可能是周窗口）画成 5h。三个测试分别钉住三条规则。
@@ -58,6 +61,30 @@
 ### 工具：review pack 带上「Review target」（`scripts/make_review_pack.py`）
 
 `--diff-from REV` 把 `REV..HEAD` 的 commit message、stat 与完整 diff 插在 Contents 之前；header 不再声称「gates are green」（生成机没有 Rust 工具链时那是假话）；`CHANGELOG.md` 进 pack 的 Release history。
+
+## 发版前的独立 review（2026-12-03，`v1.0.5..HEAD`）
+
+- 方式：explore subagent + `code-review` skill，只读；与 `REVIEW-PACK.md` 同一范围。作者已回读代码复核两个 major，均成立。
+- 结论：**0 blocker / 2 major / 5 minor / 3 nit**。
+
+**Major（待修）**
+
+1. **`save_index` 的迁移只做了一半**（`kimi_usage.rs:295` / `:328-330`）：tmp 仍建在 `shared_dir()`，`rename` 目标却是 `config_dir()/kimi-usage.json`。后果：共享目录永久残留 `kimi-usage.json.tmp-<pid>`（进程被硬杀后无人清理，且注释「另一个构建写同一个索引」已不成立）；`config_dir()` 与 `shared_dir()` 不同卷时（`APPDATA` 缺失回退到 exe 目录 / 便携副本在别的盘）`rename` 恒失败且被 `let _ =` 吞掉，索引永不落盘、每 tick 全量重扫、面板在正确值与零之间跳。修法：读写共用 `index_path()` 的父目录（`path.parent()`），并补能钉住 writer 目标的测试。
+2. **`Clear` 删掉的缓存会被在途抓取写回**（`lib.rs:376-380`、`polling.rs:144-146`、`deepseek/mod.rs:179`）：`clear_cache()` 在闸门外执行，而抓取在开始时已读定旧凭证；悬停预取那次成功返回后会 `save_cache` 重建文件，随后等待闸门的凭证刷新拿到 `no-api-key`（不算 failure，不写缓存）→ 旧账号数字留在盘上，重启被 `load_cache` 画出来。delta 把在途窗口从 2 个请求拉长到 4 个，命中率更高。修法：`save_cache` 写前要求「当前有凭证」（纯函数 + 测试），`clear_cache` 保留。
+
+**Minor**
+
+- **review-m1**：range 接口整体失效时月数据一起黑掉，且 `token-expired` 那条 30 s 重试无退避（每次约 5 请求）；至少写进 PLAN。
+- **review-m2**：`today` 仍可经 last-good + 缓存跨午夜「假」一次（余额成功、用量失败时 refill 带新时间戳；屏幕即时路径安全，只有「失败 + 重启」露出）。PLAN 的「today 宁可缺，不可假」应收窄为「解析层不造假」。
+- **review-m3**：上游若在原数组尾部追加新窗口描述符、而 `limits[0]` 仍是不带描述符的 5 小时项，L4 的规则会让 5h 卡消失（`quota.rs:239-248`）；PLAN 只写了收益。
+- **review-m4**：一个 `usage_base` 供月/日四份文档共用（`client.rs:261-264`），base 只服务其中一类时会每次轮询改写两次 `deepseek-endpoints.json` 并多付 2 个 404，与 AGENTS「shared 文件保持用户触发、别加后台写者」冲突。
+- **review-m5**：去掉 rust-cache 后 tag 构建是两次冷编译（debug + release），`release.yml:49` 的 `timeout-minutes: 60` 建议提到 90（未实测）。
+
+**Nit**
+
+- ACL 解析器 fail-closed：以后在 `src/*.ts` 写 `// invoke(cmd)` 的注释会让 gate 红（可接受，但要知道）；`invoke('it's')` 会把名字读成 `it\`；`const call = invoke; call('x')` 仍是静默漏，可把 `= invoke` 纳入那条拒绝正则。
+- DST 日窗口是固定 86 400 s、`tz` 取 `now` 的偏移（只保证中国，测试里已注明）。
+- `fetch_usage` 的编排层（query 拼装、`apply_today` 顺序）无测试；`today_query` 可抽成纯函数。
 
 ## 验证状态
 
@@ -105,7 +132,7 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 
 ## 下一步
 
-1. **合并 #36**（CI 绿），`main` 即含全部可执行的 REVIEW-REPORT 项（H2、M 组、L1–L5、L7、L8；L6 明确不改）。
+1. **修发版前 review 的两个 major**（`save_index` 的目录、`save_cache` 的凭证门），顺手做 review-m5 的 timeout 与 review-m2/m3/m4 的措辞，走 PR → CI。
 2. **发 v1.0.6**：`[Unreleased]` 定版（today + H2 两条）→ 五载体升 1.0.6 → `python scripts/release/check_versions.py` → PR → tag `v1.0.6` → `release.yml` 出草稿 → 人工发布。本地没有 Rust，fmt/clippy/test 由 tag workflow 重跑。
 3. **继续 REVIEW-REPORT**：建议顺序 **M1 → M4 → M3 → M2**，M5 先 VERIFY；L 组可随附。
 4. **#34 独立审查的遗留**（与上面 `REVIEW-REPORT` 的编号无关）：today 窗口失败拖垮月合计的行为改法（`UsageInfo` 加 today 错误字段，让月数据单独存活）、`verify_user_token` 顺带探一次 range、cost 的 `data[0].currency` 校验、`data: [{currency}]` 这种空区间变体，以及不可达分支的测试与 DST/负偏移注释。
