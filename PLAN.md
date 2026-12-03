@@ -165,7 +165,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
   - 解码速度 = `Σoutput ÷ ΣllmServerDecodeMs`（`event` 记录里的每次调用计时），首 token = 平均 `llmServerFirstTokenMs`。这是**服务端解码阶段的平均速度**，不是墙上时钟吞吐。
   - 窗口只有两个：**最近 7 天**（含今天）与**今天**，按 `time`（epoch ms）落到本地日历日。
   - 只读 `usage` 相关字段，绝不成段保留对话内容；`message.meta.usage` 是同一组数字的副本、`usageScope=session` 是会话合计，两者都不计，否则翻倍。
-  - 索引 `shared_dir()/kimi-usage.json`：每个文件记录已读字节长度与 mtime，以及按天的小计。追加只读新字节；文件变短或等长重写则清掉它的小计重扫；只保留 30 天。后台任务启动先走一次全量（走树约 0.1 s + 首次读约 1 s），之后**每分钟一次、隔分钟走一次目录树**（走树约 0.1 s，只 stat 约 30 ms），数字变了才发 `kimi-usage-updated`。
+  - 索引 `config_dir()/kimi-usage.json`：每个文件记录已读字节长度、mtime、末尾字节与按天的小计。**不共享**——两个 Quota Tray 构建对该文件的 schema 版本不同（Slint 分支写 `v: 1`、没有 tail、读取时不校验版本），共享只会让双方互相丢弃或误续游标（REVIEW-REPORT M5，2026-12-03 VERIFY）；数字仍由同一批日志算出，两边一致。追加只读新字节；文件变短或等长重写则清掉它的小计重扫；只保留 30 天。后台任务启动先走一次全量（走树约 0.1 s + 首次读约 1 s），之后**每分钟一次、隔分钟走一次目录树**（走树约 0.1 s，只 stat 约 30 ms），数字变了才发 `kimi-usage-updated`。
   - 与 DeepSeek 的口径差异必须写在界面上：DeepSeek 是账号级（平台控制台聚合），Kimi 是**本机 CLI**——面板标签写 `Cache 7d · local`。
 
 ### 5.2 DeepSeek
@@ -326,6 +326,6 @@ PYTHONUTF8=1 python demo/check_contrast.py # token 对的 WCAG 比值
 | DeepSeek 凭证 | `shared_dir()/deepseek-credentials.json`（值 `dpapi:` 加密，键名明文） |
 | DeepSeek 缓存（last-good） | `config_dir()/deepseek-cache.json`（时间戳含义是「本应用上次成功」，不共享） |
 | DeepSeek 展示名 / 端点 | `shared_dir()/deepseek-{models,endpoints}.json`（账号侧，两个构建共用） |
-| Kimi 本地用量索引 | `shared_dir()/kimi-usage.json`（每个会话文件的已读字节 + 按天小计，只留 30 天） |
+| Kimi 本地用量索引 | `config_dir()/kimi-usage.json`（每个会话文件的已读字节 + 按天小计，只留 30 天；**不共享**，见 §5.1） |
 | 日志 | `config_dir()/webview.log` |
 | Release 资产 | `QuotaTray.exe`（便携）、`QuotaTray-v<ver>.zip`（源码 + 便携 exe）、`SHA256SUMS.txt`（不含安装包，2026-11-14 决定） |

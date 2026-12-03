@@ -12,8 +12,11 @@
 // The scan is incremental: each file keeps its byte offset, so a poll only reads
 // what was appended since last time. A file that shrank was rewritten, and its
 // contribution is dropped before rescanning it. The index lives in
-// `shared_dir()/kimi-usage.json` (account-side: both Quota Tray builds scan the same
-// tree) so a restart does not repay the first full scan.
+// `config_dir()/kimi-usage.json` — this app's own scan memory, not an account
+// fact: the two Quota Tray builds version that file differently, and a shared
+// one made each build discard or mis-resume the other's cursor (REVIEW-REPORT
+// M5). Both apps derive the same numbers from the same session logs, so the
+// panes still agree.
 
 use crate::state::AppState;
 use chrono::{DateTime, Local, TimeZone};
@@ -258,7 +261,12 @@ fn day_key(ms: i64) -> Option<i32> {
 }
 
 fn index_path() -> PathBuf {
-    crate::settings::shared_dir().join(INDEX_FILE)
+    // Not `shared_dir()`: the Slint shell writes its own `v: 1` index there, with
+    // no `tail` field and no version check on load, so a shared file means every
+    // switch between the builds throws the other one's cursor away — or resumes
+    // from it without the rewritten-file guard (REVIEW-REPORT M5). A stale index
+    // is rebuilt from the session logs, so the cost of the split is one rescan.
+    crate::settings::config_dir().join(INDEX_FILE)
 }
 
 fn sessions_root() -> Option<PathBuf> {
@@ -499,8 +507,13 @@ fn scan_inner(walk: bool) -> KimiUsage {
             }
         }
     }
-    // Writing 100 KB every minute for nothing is waste; only persist movement.
-    if dirty || walk {
+    // Only persist movement: the walk used to force a rewrite every other tick
+    // (~100 KB of JSON, on a roaming profile in some environments) even when no
+    // session file had been appended to (REVIEW-REPORT L5). Anything that
+    // really changed sets `dirty` — new bytes, a file that shrank, a session
+    // that disappeared. Pruning old days rides on the next real write, which is
+    // harmless: the 7-day window never reads them.
+    if dirty {
         save_index(&index, today);
     }
 
@@ -590,11 +603,16 @@ pub async fn run(app: AppHandle) {
         if previous != Some(signature) {
             previous = Some(signature);
             let _ = app.emit("kimi-usage-updated", &scanned);
+            // One line per change, not one per minute: sixty lines an hour
+            // pushed the real WebView2 diagnostics out of the 256 KB
+            // `webview.log` within about a day, which is exactly what that file
+            // exists for (REVIEW-REPORT M2). A steady account now writes
+            // nothing here; `--test-usage` prints both scan timings on demand.
+            crate::recovery::log(&format!(
+                "kimi-usage: files={} requests(7d)={} scan={}ms",
+                scanned.files, scanned.week.requests, scanned.scan_ms
+            ));
         }
-        crate::recovery::log(&format!(
-            "kimi-usage: files={} requests(7d)={} scan={}ms",
-            scanned.files, scanned.week.requests, scanned.scan_ms
-        ));
         tokio::time::sleep(std::time::Duration::from_secs(60)).await;
     }
 }
@@ -682,6 +700,17 @@ mod tests {
         // 200 output over 3 s of decode.
         assert_eq!(window.decode_tps.map(|v| v.round()), Some(67.0));
         assert_eq!(window.first_token_ms, Some(200));
+    }
+
+    /// REVIEW-REPORT M5: the index is this app's own scan memory, not an account
+    /// fact. The Slint shell writes its own `v: 1` shape (no `tail`, no version
+    /// check) into the shared dir, so sharing the file made each build discard or
+    /// mis-resume the other's cursor. The version stays 3: bumping it throws every
+    /// user's incremental scan away once.
+    #[test]
+    fn the_usage_index_is_private_and_pinned_to_its_schema() {
+        assert_eq!(index_path(), crate::settings::config_dir().join(INDEX_FILE));
+        assert_eq!(INDEX_V, 3);
     }
 
     // Two different days must land in two buckets, and the index must round-trip.
