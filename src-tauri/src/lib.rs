@@ -372,6 +372,12 @@ fn clear_credentials(app: AppHandle) -> Result<(), String> {
         st.login.note_clear();
     }
     let landed = deepseek::credentials::clear();
+    if landed {
+        // The cached payload is the removed account's numbers. Leaving it there
+        // let a restart paint them for the ~2 s before the first fetch landed
+        // (REVIEW-REPORT L3).
+        deepseek::clear_cache();
+    }
     // A sign-in window that is still open holds the console's own session: its
     // hook would capture the token again on the next request and the Clear
     // would look like it did nothing. Close it after the wipe.
