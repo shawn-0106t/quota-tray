@@ -1,13 +1,14 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-03 01:00**，`main` = `67e2d46`，工作区有未提交的 STATUS 改动，无 open PR。
+> 快照：**2026-12-03 12:30**，`main` = `67e2d46`，`fix/deepseek-today-local-day` 上 **PR #34**（DeepSeek today 改走 range 接口）已开、CI 绿，待审阅/合并。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
-> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：按 `REVIEW-REPORT.md` 继续修（建议先 M1），或先发 v1.0.6。**
+> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并 #34，然后按 `REVIEW-REPORT.md` 继续（建议先 M1），或先发 v1.0.6。**
 
 ## 现在的位置
 
 - `main` = `67e2d46`（2026-12-03 00:44）；最新已发布 release 仍是 **v1.0.5**（2026-11-29）。
-- 三个 PR 已 squash 合并，远端 head 分支随合并自动删除：
+- 一个 open PR：**#34** `fix/deepseek-today-local-day` — DeepSeek 的 `today` 改从控制台的本地日 range 接口取数（见下文）。三个提交：主改动、`style` 的 rustfmt 修正、空 series 的零行修正；`Build & test (windows-latest)` 绿（84 tests）。
+- 三个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
 | PR | 提交 | 内容 |
 |---|---|---|
@@ -15,10 +16,19 @@
 | #31 | `9ece08e` | cookie 0.18.1 → 0.18.3；清掉 `main` 上的 moderate Dependabot 告警 |
 | #32 | `67e2d46` | **H2**：CLI 版本检查只缓存网络答案，local 每次重探 |
 
-- 版本载体仍 **1.0.5**；`CHANGELOG.md` 有 `[Unreleased]`（H2 条目，英中双语）。
+- 版本载体仍 **1.0.5**；`CHANGELOG.md` 有 `[Unreleased]`（today 与 H2 两条，英中双语）。
 - `REVIEW-PACK.md` 是 gitignored 的生成物（`scripts/make_review_pack.py`），给外部 reviewer 用。
 
-## 这一轮做了什么（v1.0.5 → main）
+## 这一轮做了什么（v1.0.5 → main / PR #34）
+
+### DeepSeek "today"：改走控制台自己的本地日 range 接口（PR #34，待合并）
+
+- **症状**：本地 00:00–08:00 面板 `today` 恒为 ¥0.00；08:00 之后显示的是 **UTC 当天**（本地 08:00 → 次日 08:00），本地 0–8 点的量永远不算进「今天」。
+- **根因**：`parse.rs` 用 `Local::now().format("%Y-%m-%d")` 匹配月接口的 `days[].date`，而 `/api/v0/usage/{amount,cost}?month=&year=` 按 **UTC 日期**分桶。2026-12-03 12:14（UTC 04:14）实测：控制台「今天」是 ¥2.84 / 295 次 / 68,711,520 tokens，而月接口 `days[]` 把这一整天的量记在 `2026-12-02` 行，`2026-12-03` 行只有 3,433,695（= 本地 08:00 之后那一段）。给月接口加 `tz=28800` 没有任何变化——它忽略该参数，所以只能换接口。
+- **修法**：today 改用控制台「今天」页签自己发的请求 `{base}/by_api_key/{amount,cost}?start=<本地 00:00 的 epoch>&end=<+86400>&tz=<本地偏移秒>`。`parse.rs::parse_today` 按 `series[].model` 求和（同一模型多把 API Key 合并成一行，`REQUEST` 不计 token，金额按 1e-8 量子归整），`apply_today` 折进月载荷；`days[]` 从此一律不读。`has_range_shape` 在记住 base 之前拒掉「range URL 返回月文档」这种软 200（两个接口共用 `data.biz_data` 信封）。日窗口请求失败即整条用量失败（保留 last-good + `Fetch failed` + 30 s 重试）：**today 宁可缺，不可假**。
+- **证据**：同一时刻用控制台会话直接打 range 接口，算出 ¥2.84 / 295 次 / 68,711,520 tokens，与页面显示逐位一致；range 接口的 `bucket` 会随窗口变（1 天 = 3600 s，7 天 = 86400 s），所以汇总不依赖桶大小。
+- **测试**：新增 2 个 fixture（`amount_today.json` / `cost_today.json`，照 live 响应裁剪）与 8 个测试；`the_month_payloads_days_rows_never_become_today` 是回归诱饵。`cargo test` 76 → **84**（`AGENTS.md` 里原写的 63 早已过时，同批更正）。
+- **契约**：`PLAN.md` §5.2（端点、`days[]` 不读、失败语义）、`AGENTS.md` 新 trap「today 永不取 `days[]`」、`CHANGELOG.md` `[Unreleased]` 双语条目。
 
 ### H2：6 小时缓存只留网络答案（`src-tauri/src/update.rs`）
 
@@ -33,10 +43,10 @@
 
 ## 验证状态
 
-- PR #32 的 `Build & test (windows-latest)` **绿**：CI 真实跑过 `cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked`（含 5 个新测试）、`tsc --noEmit`、`vite build` 与三个 Python gate。
-- 本机**没有 Rust 工具链**（2026-11-30 环境快照记录 `cargo: not found`），本地 gates 跑不了，一律以 CI 为准；`scripts/check_command_acl.py` 本地跑过并通过。
-- `main` 的 `67e2d46` 提交页显示 **5/6 checks**：差的那一个是 CodeQL 汇总项卡在 `queued`（2026-12-03 00:26 开始的 GitHub Actions 故障残留），不是必需检查。
-- 合并提交的五个文件与 PR 头 `54efff7` 逐字节相同（squash 未改动内容）。
+- **PR #34 的 `Build & test (windows-latest)` 绿**（`3acf78c`，run 47035096572，0 annotations）：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo build --locked`、`cargo test --locked`（**84 passed**）、`tsc --noEmit`、`vite build` 与三个 Python gate 全过。头两次跑分别暴露了 rustfmt 的 3 处 chain 换行和 `parse_today` 的一个真 bug（空 `buckets[]` 的 series 不建零行），都已修在分支上。
+- 本机**没有 Rust 工具链**（`cargo: not found`；`link.exe` 只有 Git 自带那个，没有 MSVC 链接器），本地 gates 只能跑非 Rust 那几项：`check_versions.py`、`check_contrast.py`（20/20）、`check_command_acl.py` 本地通过；`tsc`/`vite` 因为没装 `node_modules` 没跑，由 CI 覆盖。
+- CodeQL 的汇总项对 PR 报 `neutral`：「1 configuration not found（`/language:rust`）」。这是 default setup 在 PR 上找不到 main 的配置，不是失败，PR #32 当时也出现过同类 `queued` 残留。
+- 合并提交的五个文件与 PR 头 `54efff7` 逐字节相同（squash 未改动内容）——指已合并的 #32。
 
 ## REVIEW-REPORT 剩余项（`main` 上未做）
 
@@ -51,16 +61,7 @@
 
 L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「不修改」。
 
-## 新发现：DeepSeek「today」按 UTC 日期取行（未修，2026-12-03 现场诊断）
-
-- **症状**：本地 00:00–08:00 面板 `today` 恒为 ¥0.00；08:00 之后显示的是 **UTC 当天**（本地 08:00 → 次日 08:00），本地 0–8 点的量永远不算进「今天」。
-- **根因**：`src-tauri/src/deepseek/parse.rs:66` 用 `Local::now().format("%Y-%m-%d")` 匹配月接口的 `days[].date`，而 `/api/v0/usage/{amount,cost}?month=&year=` 按 **UTC 日期**分桶。本地 12-03 01:00（UTC 12-02）时，今天的 45,094,710 tokens / ¥2.29 记在 `2026-12-02` 行，`2026-12-03` 是预建的空行。
-- **证据（2026-12-03 01:00 前后实测，webbridge 在控制台页面复核）**：
-  - 控制台「今天」（页面注明 GMT+8）：¥2.01 / 226 次 / 41,526,414 tokens —— 今天确实有量
-  - 本地 12-02 全天 **0 tokens**；本地 12-03 已 **49,964,539**；UTC 12-02 窗口（= 本地 12-02 08:00 → 12-03 08:00）同值
-  - 月接口 `days[]`：12-01 ¥0.15 / 844,879；**12-02 ¥2.29 / 45,094,710**；12-03 ¥0 / 0
-  - `deepseek-cache.json` 的 `fetchedAt` = 00:53:31、`todayCost` = 0（数据新鲜，是取错了行）
-- **修法（待做）**：today 改用控制台自己的 range 接口 `{base}/by_api_key/{amount|cost}?start=<本地 00:00 的 epoch>&end=<+86400>&tz=<本地偏移秒>`；amount 是 `series[].buckets[].usage{TYPE:number}`，cost 是 `data[0].series[].buckets[]{time,cost}`；month 总数继续用月接口。父项目 WPF 版是同一份逻辑，同样受影响；REVIEW-REPORT 未覆盖此条。
+（上一版此处的「DeepSeek today 按 UTC 取行」已修，见上文 PR #34；REVIEW-REPORT 未覆盖该条，父项目 WPF 版是同一份逻辑，同样受影响。）
 
 ## 明确不修的（沿用，别再翻）
 
@@ -76,7 +77,7 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 
 ## 下一步
 
-1. **修「today 按 UTC 取行」**（见上一节）：today 走 range 接口，month 保持月接口；补 bucket series 的 fixture 测试。这比 M1 更常被用户看到。
-2. **发 v1.0.6（可选）**：`[Unreleased]` 定版 → 五载体升 1.0.6 → `python scripts/release/check_versions.py` → PR → tag `v1.0.6` → `release.yml` 出草稿 → 人工发布。本地没有 Rust，fmt/clippy/test 由 tag workflow 重跑。
+1. **合并 #34**（CI 绿，`main` 是 PR-only、0 approvals 可自合），合并后 `main` 即含 today 修复；本机若方便，跑一次真实 exe 的 `--test-deepseek --verbose` 复核 `today window: start=… tz=28800` 与面板数字。
+2. **发 v1.0.6**：`[Unreleased]` 定版（today + H2 两条）→ 五载体升 1.0.6 → `python scripts/release/check_versions.py` → PR → tag `v1.0.6` → `release.yml` 出草稿 → 人工发布。本地没有 Rust，fmt/clippy/test 由 tag workflow 重跑。
 3. **继续 REVIEW-REPORT**：建议顺序 **M1 → M4 → M3 → M2**，M5 先 VERIFY；L 组可随附。
-4. **Slint 分支**：H2 与它无关（那边没有 `check_cached`），仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动。
+4. **Slint 分支**：H2 与它无关（那边没有 `check_cached`），仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时要一起带上。
