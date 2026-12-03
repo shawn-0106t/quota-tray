@@ -234,6 +234,15 @@ pub fn save_cache(result: &DeepseekResult) {
     }
 }
 
+/// Delete the cached payload. `Clear` calls this with the credential wipe: the
+/// numbers on disk belong to the account that was just removed, and a restart
+/// paints them for the ~2 s before the first fetch lands (REVIEW-REPORT L3). A
+/// missing file is not an error.
+pub fn clear_cache() {
+    let _ = std::fs::remove_file(settings::config_dir().join(CACHE_FILE));
+    let _ = std::fs::remove_file(settings::config_dir().join(format!("{CACHE_FILE}.tmp")));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

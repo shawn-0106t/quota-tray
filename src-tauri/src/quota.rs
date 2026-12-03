@@ -212,8 +212,9 @@ fn quota_from_root(root: &Value) -> QuotaResult {
 /// array reorder would otherwise silently swap the 5-hour and weekly cards,
 /// which is the failure this fallback exists for. The descriptor form is
 /// `{"window": {"duration": 300, "timeUnit": "UNIT_MINUTE"}}` per the public
-/// proto; a payload we cannot read falls back to the first entry, i.e. today's
-/// behaviour.
+/// proto. Descriptors that name other windows only (none of them 5-hour) are a
+/// redefinition, not an unreadable payload: they yield no 5-hour card rather than
+/// a guess at `limits[0]` (REVIEW-REPORT L4).
 fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
     let limits = root.get("limits")?.as_array()?;
     let detail = |entry: &Value| {
@@ -222,15 +223,28 @@ fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
             .filter(|d| d.is_object())
             .map(parse_segment)
     };
-    // A descriptor hit without a usable `detail` falls back to the first entry,
-    // the same rule as a payload with no descriptor at all: returning None here
-    // would mark the fetch successful with an empty card, and last-good values
-    // would silently stand in for a fresh timestamp.
-    limits
-        .iter()
-        .find(|entry| is_five_hour_window(entry))
-        .and_then(detail)
-        .or_else(|| limits.first().and_then(detail))
+    // A descriptor hit without a usable `detail` falls back to the first entry:
+    // returning None here would mark the fetch successful with an empty card,
+    // and last-good values would silently stand in for a fresh timestamp.
+    if let Some(entry) = limits.iter().find(|entry| is_five_hour_window(entry)) {
+        return detail(entry).or_else(|| limits.first().and_then(detail));
+    }
+    // No 5-hour descriptor. That is fallback territory only when *no* entry
+    // carries a descriptor at all — the shape every payload seen so far has, and
+    // why `limits[0]` is the 5-hour card (PLAN §5.1). If descriptors exist and
+    // none of them is the 5-hour one, the array has been redefined, and guessing
+    // `limits[0]` can draw the weekly window under the 5-hour heading
+    // (REVIEW-REPORT L4). An empty card is the honest answer.
+    if limits.iter().any(has_window_descriptor) {
+        return None;
+    }
+    limits.first().and_then(detail)
+}
+
+/// Does the entry name its window? A `window: null` is not a descriptor, so a
+/// payload that carries one on some entries is still "unnamed" for the rest.
+fn has_window_descriptor(entry: &Value) -> bool {
+    entry.get("window").is_some_and(Value::is_object)
 }
 
 /// `duration` 300 in minutes (the proto also allows seconds, so accept 18000).
@@ -632,6 +646,44 @@ mod tests {
         });
         let seg = parse_five_hour(&root).expect("the 300-minute entry");
         assert!((seg.percent - 1.0).abs() < 1e-9, "got {}", seg.percent);
+    }
+
+    /// Descriptors that name only other windows are a redefinition, not an
+    /// unreadable payload: falling back to `limits[0]` here would draw the weekly
+    /// window under the 5-hour heading (REVIEW-REPORT L4).
+    #[test]
+    fn a_redefined_window_set_yields_no_five_hour_card() {
+        let root = json!({
+            "limits": [
+                {
+                    "window": { "duration": 10080, "timeUnit": "UNIT_MINUTE" },
+                    "detail": { "used": "60", "limit": "100" }
+                },
+                {
+                    "window": { "duration": 400, "timeUnit": "UNIT_MINUTE" },
+                    "detail": { "used": "1", "limit": "100" }
+                }
+            ]
+        });
+        assert!(parse_five_hour(&root).is_none());
+    }
+
+    /// A 300-minute entry without a readable `detail` still falls back to the
+    /// first entry: the payload named the window, so the card is right and only
+    /// its numbers are missing.
+    #[test]
+    fn a_named_window_without_detail_falls_back_to_the_first_entry() {
+        let root = json!({
+            "limits": [
+                { "detail": { "used": "5", "limit": "100" } },
+                {
+                    "window": { "duration": 300, "timeUnit": "UNIT_MINUTE" },
+                    "detail": "unreadable"
+                }
+            ]
+        });
+        let seg = parse_five_hour(&root).expect("first entry");
+        assert!((seg.percent - 5.0).abs() < 1e-9, "got {}", seg.percent);
     }
 
     #[test]

@@ -21,6 +21,10 @@ It does not see `@tauri-apps/api/{window,webview,app}` wrapper calls
 (`getCurrentWindow().isVisible()` is one), so a new wrapper call still needs the
 matching `core:*` grant checked by hand or by Tauri's own build-time validation.
 
+The `invoke(...)` reader is a small parser rather than a regex, so nested generic
+arguments (`invoke<Array<X>>('cmd')`) are seen, and a call it cannot reduce to a
+string literal fails the gate instead of disappearing from the scan.
+
 Run: PYTHONUTF8=1 python scripts/check_command_acl.py
 """
 import fnmatch
@@ -115,17 +119,128 @@ def capability_permissions(
     return grants
 
 
-def invoked(paths: list[pathlib.Path]) -> set[str]:
+INVOKE = re.compile(r"\binvoke\b")
+
+
+def invoked(paths: list[pathlib.Path], problems: list[str]) -> set[str]:
     names: set[str] = set()
     for path in paths:
         text = path.read_text(encoding="utf-8")
-        names.update(re.findall(r"invoke(?:<[^>]*>)?\('([a-z_]+)'", text))
+        found, unreadable = parse_invokes(text)
+        names.update(found)
+        problems.extend(f"{path.name}: {line}" for line in unreadable)
     return names
+
+
+def parse_invokes(text: str) -> tuple[set[str], list[str]]:
+    """Every `invoke('literal')` in `text`, nested generic arguments included.
+
+    The old `invoke(?:<[^>]*>)?\\('name'` regex stopped at the first `>` of a
+    generic argument — `invoke<Array<X>>('cmd')` never matched — so a call it
+    could not parse simply vanished from the scan and this gate stayed green
+    (REVIEW-REPORT L8). A call that cannot be reduced to a literal is a problem
+    now, not a silent miss.
+    """
+    names: set[str] = set()
+    problems: list[str] = []
+    for match in INVOKE.finditer(text):
+        start = _skip_space(text, match.end())
+        if text[start : start + 1] not in ("<", "("):
+            # The import binding (`import { invoke }`) or a plain identifier.
+            continue
+        name = _command_of_call(text, start)
+        if name is None:
+            problems.append(f"cannot read the invoke() call at character {match.start()}")
+            continue
+        names.add(name)
+    return names, problems
+
+
+def _skip_space(text: str, index: int) -> int:
+    while index < len(text) and text[index].isspace():
+        index += 1
+    return index
+
+
+def _command_of_call(text: str, start: int) -> str | None:
+    """The command of a call whose `(` is at `start`, given the `('name'` form."""
+    index = start
+    if text[index] == "<":
+        after = _skip_angle_group(text, index)
+        if after is None:
+            return None
+        index = _skip_space(text, after)
+    if text[index : index + 1] != "(":
+        return None
+    index = _skip_space(text, index + 1)
+    quote = text[index : index + 1]
+    if quote not in ("'", '"'):
+        return None
+    end = text.find(quote, index + 1)
+    if end < 0:
+        return None
+    return text[index + 1 : end] or None
+
+
+def _skip_angle_group(text: str, start: int) -> int | None:
+    """Index just past the `>` that closes the `<` at `start`, nesting included."""
+    depth = 0
+    index = start
+    while index < len(text):
+        char = text[index]
+        if char in "'\"":
+            # A string constant inside a type argument: its `>` must not count.
+            end = text.find(char, index + 1)
+            if end < 0:
+                return None
+            index = end + 1
+            continue
+        if char == "<":
+            depth += 1
+        elif char == ">":
+            # `=>` in a function type closes nothing.
+            if text[index - 1 : index] == "=":
+                index += 1
+                continue
+            depth -= 1
+            if depth == 0:
+                return index + 1
+        index += 1
+    return None
+
+
+def selftest() -> list[str]:
+    """The parser's own cases, run on every pass of this gate.
+
+    There is no Python test runner in this repository, and a parser that silently
+    misses calls is exactly the false green the script exists to prevent, so the
+    cases ride in the gate itself (REVIEW-REPORT L8).
+    """
+    cases: list[tuple[str, set[str], int]] = [
+        ("invoke('open_console')", {"open_console"}, 0),
+        ("invoke<AppStateDto>('get_state')", {"get_state"}, 0),
+        ("invoke<Array<X>>('nested')", {"nested"}, 0),
+        ("invoke<Map<string, Array<X>>>('deeper')", {"deeper"}, 0),
+        ("invoke<KimiUsage | null>('get_kimi_usage')", {"get_kimi_usage"}, 0),
+        ("invoke<<T>(x: T) => T>('identity')", {"identity"}, 0),
+        ("invoke('a'); invoke<B<C>>('b')", {"a", "b"}, 0),
+        ("import { invoke } from '@tauri-apps/api/core';", set(), 0),
+        ("invoke(command)", set(), 1),
+        ("invoke<Unclosed('x')", set(), 1),
+    ]
+    problems: list[str] = []
+    for source, expected, expected_problems in cases:
+        seen, unreadable = parse_invokes(source)
+        if seen != expected or len(unreadable) != expected_problems:
+            problems.append(
+                f"selftest: {source!r} -> {sorted(seen)}, {len(unreadable)} problem(s)"
+            )
+    return problems
 
 
 def main() -> int:
     sets = permission_commands()
-    problems: list[str] = []
+    problems: list[str] = selftest()
     elements = capability_elements(problems)
     grants = capability_permissions(elements, problems)
 
@@ -157,7 +272,7 @@ def main() -> int:
             problems.append(f"{window}: capability names unknown permission(s) {sorted(missing_sets)}")
             continue
         allowed = set().union(*(sets[name] for name in owned))
-        used = invoked([ROOT / page, SHARED])
+        used = invoked([ROOT / page, SHARED], problems)
         for command in sorted(used - allowed):
             problems.append(f"{window}: calls `{command}` but it is not granted")
         unused = sorted(allowed - used)

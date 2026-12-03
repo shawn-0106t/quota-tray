@@ -368,20 +368,24 @@ function renderStamp(force = false): void {
       }
     }
   } else if (deepseek) {
-    if (deepseek.balanceError === NO_API_KEY) {
-      // Nothing can work without a key, so this is configuration, not a fault
-      // — and red is reserved for failures.
+    // Configuration states are `no-api-key` and `no-user-token`; anything else is
+    // a real failure, and a real failure outranks "Not configured". With no API
+    // key *and* an expired usage token the old order painted the neutral text
+    // while the tray said `(fetch failed)` for the same payload (REVIEW-REPORT
+    // L1) — and the expired token is the thing the user can fix.
+    const configured = (error: string | null | undefined): boolean =>
+      error == null || error === NO_API_KEY || error === NO_USER_TOKEN;
+    if (!configured(deepseek.balanceError) || !configured(deepseek.usageError)) {
+      text = 'Fetch failed';
+      bad = true;
+    } else if (deepseek.balanceError === NO_API_KEY) {
+      // Without a key nothing can work, so this is configuration, not a fault —
+      // and red is reserved for failures.
       text = 'Not configured';
-    } else if (deepseek.balanceError) {
-      text = 'Fetch failed';
-      bad = true;
-    } else if (deepseek.usageError && deepseek.usageError !== NO_USER_TOKEN) {
-      // A missing usage token is configuration: the balance above is live, so
-      // the stamp keeps the honest `Updated HH:MM` and the usage block carries
-      // its own "Usage token not configured" hint.
-      text = 'Fetch failed';
-      bad = true;
     } else {
+      // `no-user-token` alone leaves the balance live, so the stamp keeps the
+      // honest `Updated HH:MM`; the usage block carries its own "Usage token not
+      // configured" hint.
       text = fmtUpdated(deepseek.fetchedAt);
     }
   }
@@ -708,13 +712,21 @@ window.addEventListener('DOMContentLoaded', async () => {
   // guard would keep every later hide a no-op until the next show.
   let quotaLive = false;
   let updateLive = false;
+  let deepseekLive = false;
+  let usageLive = false;
   const ready = Promise.all([
     listen<QuotaResult>('quota-updated', (e) => {
       quotaLive = true;
       renderQuota(e.payload);
     }),
-    listen<DeepseekResult>('deepseek-updated', (e) => renderDeepseek(e.payload)),
-    listen<KimiUsage>('kimi-usage-updated', (e) => renderKimiUsage(e.payload)),
+    listen<DeepseekResult>('deepseek-updated', (e) => {
+      deepseekLive = true;
+      renderDeepseek(e.payload);
+    }),
+    listen<KimiUsage>('kimi-usage-updated', (e) => {
+      usageLive = true;
+      renderKimiUsage(e.payload);
+    }),
     listen<UpdateStatus>('update-status', (e) => {
       updateLive = true;
       renderVersion(e.payload);
@@ -756,12 +768,18 @@ window.addEventListener('DOMContentLoaded', async () => {
   // The DeepSeek half of the initial state; `get_state` stays Kimi-sized
   // because the settings and skills windows do not need the usage list.
   invoke<DeepseekResult | null>('get_deepseek')
-    .then((r) => renderDeepseek(r))
+    .then((r) => {
+      // Same rule as `get_state` above: an event that landed while this round
+      // trip was in flight is newer than the snapshot (REVIEW-REPORT L2).
+      if (!deepseekLive) renderDeepseek(r);
+    })
     .catch(() => undefined);
   // Same for the local cache figures: the first scan may still be running, in
   // which case the block simply stays hidden until `kimi-usage-updated`.
   invoke<KimiUsage | null>('get_kimi_usage')
-    .then((u) => renderKimiUsage(u))
+    .then((u) => {
+      if (!usageLive) renderKimiUsage(u);
+    })
     .catch(() => undefined);
 
   document.querySelectorAll<HTMLInputElement>('input[name="provider"]').forEach((input) => {
