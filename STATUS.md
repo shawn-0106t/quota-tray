@@ -7,7 +7,7 @@
 ## 现在的位置
 
 - `main` = `67e2d46`（2026-12-03 00:44）；最新已发布 release 仍是 **v1.0.5**（2026-11-29）。
-- 一个 open PR：**#34** `fix/deepseek-today-local-day` — DeepSeek 的 `today` 改从控制台的本地日 range 接口取数（见下文）。三个提交：主改动、`style` 的 rustfmt 修正、空 series 的零行修正；`Build & test (windows-latest)` 绿（84 tests）。
+- 一个 open PR：**#34** `fix/deepseek-today-local-day` — DeepSeek 的 `today` 改从控制台的本地日 range 接口取数（见下文）。本分支 6 个提交：主改动、rustfmt ×2、空 series 的零行修正、审查后的形状谓词修补、STATUS；`Build & test (windows-latest)` 在 `e873c99` 绿（85 tests）。
 - 三个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
 | PR | 提交 | 内容 |
@@ -27,7 +27,7 @@
 - **根因**：`parse.rs` 用 `Local::now().format("%Y-%m-%d")` 匹配月接口的 `days[].date`，而 `/api/v0/usage/{amount,cost}?month=&year=` 按 **UTC 日期**分桶。2026-12-03 12:14（UTC 04:14）实测：控制台「今天」是 ¥2.84 / 295 次 / 68,711,520 tokens，而月接口 `days[]` 把这一整天的量记在 `2026-12-02` 行，`2026-12-03` 行只有 3,433,695（= 本地 08:00 之后那一段）。给月接口加 `tz=28800` 没有任何变化——它忽略该参数，所以只能换接口。
 - **修法**：today 改用控制台「今天」页签自己发的请求 `{base}/by_api_key/{amount,cost}?start=<本地 00:00 的 epoch>&end=<+86400>&tz=<本地偏移秒>`。`parse.rs::parse_today` 按 `series[].model` 求和（同一模型多把 API Key 合并成一行，`REQUEST` 不计 token，金额按 1e-8 量子归整），`apply_today` 折进月载荷；`days[]` 从此一律不读。`has_range_shape` 在记住 base 之前拒掉「range URL 返回月文档」这种软 200（两个接口共用 `data.biz_data` 信封）。日窗口请求失败即整条用量失败（保留 last-good + `Fetch failed` + 30 s 重试）：**today 宁可缺，不可假**。
 - **证据**：同一时刻用控制台会话直接打 range 接口，算出 ¥2.84 / 295 次 / 68,711,520 tokens，与页面显示逐位一致；range 接口的 `bucket` 会随窗口变（1 天 = 3600 s，7 天 = 86400 s），所以汇总不依赖桶大小。
-- **测试**：新增 2 个 fixture（`amount_today.json` / `cost_today.json`，照 live 响应裁剪）与 8 个测试；`the_month_payloads_days_rows_never_become_today` 是回归诱饵。`cargo test` 76 → **84**（`AGENTS.md` 里原写的 63 早已过时，同批更正）。
+- **测试**：新增 2 个 fixture（`amount_today.json` / `cost_today.json`，照 live 响应裁剪）与 9 个测试；`the_month_payloads_days_rows_never_become_today` 是回归诱饵。`cargo test` 76 → **85**（`AGENTS.md` 里原写的 63 早已过时，同批更正）。
 - **契约**：`PLAN.md` §5.2（端点、`days[]` 不读、失败语义）、`AGENTS.md` 新 trap「today 永不取 `days[]`」、`CHANGELOG.md` `[Unreleased]` 双语条目。
 
 ### H2：6 小时缓存只留网络答案（`src-tauri/src/update.rs`）
@@ -43,7 +43,7 @@
 
 ## 验证状态
 
-- **PR #34 的 `Build & test (windows-latest)` 绿**（`3acf78c`，run 47035096572，0 annotations）：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo build --locked`、`cargo test --locked`（**84 passed**）、`tsc --noEmit`、`vite build` 与三个 Python gate 全过。头两次跑分别暴露了 rustfmt 的 3 处 chain 换行和 `parse_today` 的一个真 bug（空 `buckets[]` 的 series 不建零行），都已修在分支上。
+- **PR #34 的 `Build & test (windows-latest)` 绿**（`e873c99`，run 47037731635，0 annotations）：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo build --locked`、`cargo test --locked`（**85 passed**）、`tsc --noEmit`、`vite build` 与三个 Python gate 全过。前三次跑分别暴露了 rustfmt 的 3 处 chain 换行、`parse_today` 的一个真 bug（空 `buckets[]` 的 series 不建零行）与形状谓词 closure 的排版，都已修在分支上。
 - **独立审查**（explore subagent + `code-review` skill，只读，覆盖 `67e2d46...d054e8f` 的 diff 与周边调用链）：0 blocker / 2 major / 6 minor / 4 nit。已修进本分支：**M1** 形状守卫按文档拆分（`has_amount_range_shape` 认 `usage`、`has_cost_range_shape` 认 `cost`；此前单一谓词会放行「cost URL 回 amount 文档」并 pin 住那个 base，返回 `Ok` + `todayCost=0`）、**m3** 日窗口在发请求前重读时钟、**n1** 删掉恒真的断言、**m6** 把 fixture 等价性限定到月聚合。**M2**（日窗口失败拖垮月合计，冷启动连月数据一起丢）、**m5**（月边界 `This month ¥0.00` 配非零 `today`）、**m4**（`verify_user_token` 只探月路径，`verify=ok` 不再等于面板可用）按审查建议写进 PLAN §5.2 / AGENTS trap，作为已知取舍。
 - 本机**没有 Rust 工具链**（`cargo: not found`；`link.exe` 只有 Git 自带那个，没有 MSVC 链接器），本地 gates 只能跑非 Rust 那几项：`check_versions.py`、`check_contrast.py`（20/20）、`check_command_acl.py` 本地通过；`tsc`/`vite` 因为没装 `node_modules` 没跑，由 CI 覆盖。
 - CodeQL 的汇总项对 PR 报 `neutral`：「1 configuration not found（`/language:rust`）」。这是 default setup 在 PR 上找不到 main 的配置，不是失败，PR #32 当时也出现过同类 `queued` 残留。
