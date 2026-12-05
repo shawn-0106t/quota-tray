@@ -65,7 +65,9 @@ type checking of its own), the design-contrast pairs, the command-ACL check, and
 separate jobs, so a failure is attributed to a step; `release.yml` repeats the
 code gates because a tag push does not trigger `ci.yml`. Two things are CI-only:
 gitleaks over the full history, and CodeQL default setup on PRs and `main`.
-| Landing a change | branch → pull request → the four gates above run on the PR → squash merge; `main` is PR-only and admins cannot bypass it since 2026-11-19 |
+- **Landing a change:** branch → pull request → the four gates above run on the
+  PR → squash merge; `main` is PR-only and admins cannot bypass it since
+  2026-11-19.
 
 GitHub's secret-scanning **push protection** is enabled: a push whose diff contains a
 detected credential is rejected before it lands. If it is a genuine false positive, allow
@@ -173,7 +175,8 @@ bash scripts/gates.sh
 `cargo fmt --check` / `clippy -D warnings` / `test`。CI 把这些拆成独立 job（失败能归到具体
 一步），`release.yml` 会重复代码门禁（打 tag 不触发 `ci.yml`）。只有两项是 CI 独占：全历史
 gitleaks 与 PR/`main` 上的 CodeQL。
-| 合入方式 | 建分支 → 开 PR → 上面四条门禁在 PR 上跑 → squash 合并；`main` 自 2026-11-19 起只接受 PR，管理员也不能绕过 |
+- **合入方式**：建分支 → 开 PR → 上面四条门禁在 PR 上跑 → squash 合并；`main` 自
+  2026-11-19 起只接受 PR，管理员也不能绕过。
 
 GitHub 的 secret scanning **push protection** 是开着的：diff 里带被识别出的凭证时，推送
 在落地前就被拒。确认是误报可以从推送对话框里放行；否则请轮换凭证并改写那次提交。

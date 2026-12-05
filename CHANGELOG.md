@@ -28,9 +28,21 @@ the English notes first, then the Chinese mirror.
 - The five-hour window descriptor read `duration` as an integer only, so a
   string-shaped `"300"` dropped the card; it now uses the same number-or-string
   reader as the rest of the payload.
-- A 200 body whose recognised key carries the wrong type or no usable content
-  (`{"limits":"oops"}`, `{"limits":[1]}`, `{"usage":{}}`) read as an empty
-  account and overwrote the last-good numbers; it is a failed fetch now.
+- A named five-hour entry whose `detail` cannot be read no longer borrows
+  `limits[0]`: the weekly window could be drawn under the five-hour heading.
+- A `Clear` that lands between the manual-paste generation check and its write
+  now wipes the value the save just wrote; the generation is re-read after the
+  write, and the command reports the clear as the winner.
+- `Clear` reports success from the readable state rather than from the shared
+  file's write alone: a missing shared file beside a cleared private copy is
+  cleared.
+- The Kimi usage index stores a digest of the last log bytes instead of the
+  bytes themselves (schema v4; the index is rebuilt once on upgrade), keeping
+  the "no message content" promise in `SECURITY.md`.
+- A 200 body whose recognised key carries the wrong type or no readable numbers
+  (`{"limits":"oops"}`, `{"limits":[1]}`, `{"limits":[{"detail":{}}]}`,
+  `{"usage":{}}`) read as an empty account and overwrote the last-good numbers;
+  it is a failed fetch now.
 - A DeepSeek failure that carries the usage half over from last-good no longer
   writes `deepseek-cache.json`: a cold start cleared the error fields and
   painted yesterday's `today` under a fresh stamp (PLAN §5.2: today may be
@@ -61,9 +73,17 @@ the English notes first, then the Chinese mirror.
   全零快照；现在保留上期数字，并只记一次日志。
 - **修复**：5 小时窗口描述符只按整数读 `duration`，字符串型 `"300"` 会让卡片消失；现在与
   报文其余数字一样走 number-or-string 读取。
-- **修复**：200 报文里被识别的键类型不对或没有可用内容（`{"limits":"oops"}`、
-  `{"limits":[1]}`、`{"usage":{}}`）会被当成空账号并覆盖 last-good 数字；现在按
-  `parse-error` 处理。
+- **修复**：被命名的 5 小时条目若 `detail` 读不出数字，不再借用 `limits[0]`——否则周窗口
+  会被画成 5 小时。
+- **修复**：手工粘贴保存若与 `Clear` 在检查与写入之间交错，写完后会再读一次代际并擦掉刚写入
+  的值，命令报 `cleared`。
+- **修复**：`Clear` 的成功与否改看「读取路径还有没有值」，而不是共享文件那次写入是否成功；
+  共享文件不存在、私有副本已清空也算已清除。
+- **修复**：Kimi 用量索引只存最后几个日志字节的摘要，不存原始字节（schema v4，升级后会重建
+  一次索引），兑现 `SECURITY.md` 的「不含消息内容」。
+- **修复**：200 报文里被识别的键类型不对或没有可读数字（`{"limits":"oops"}`、
+  `{"limits":[1]}`、`{"limits":[{"detail":{}}]}`、`{"usage":{}}`）会被当成空账号并覆盖
+  last-good 数字；现在按 `parse-error` 处理。
 - **修复**：DeepSeek 失败时若 usage 半边从 last-good 回填，不再写 `deepseek-cache.json`：
   冷启动会清掉错误字段，把昨天的 `today` 盖上新的时间戳（PLAN §5.2：today 宁可缺，
   不可假）；回填的余额没有按日口径，仍可缓存。

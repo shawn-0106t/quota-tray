@@ -1,6 +1,6 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-05**，`main` = `90a29dd`（PR #40 合并后），**v1.0.6 已发布**（2026-12-03，Latest；tag 指向 `5b70e1b`，草稿由 `release.yml` 生成、人工 Publish）。测试 **98** 个。本分支 `fix/full-review-findings` 修完两轮全量复审 + 一次复核，共 4 major + 20 minor，待 PR 合并。
+> 快照：**2026-12-05**，`main` = `90a29dd`（PR #40 合并后），**v1.0.6 已发布**（2026-12-03，Latest；tag 指向 `5b70e1b`，草稿由 `release.yml` 生成、人工 Publish）。测试 **100** 个。本分支 `fix/full-review-findings` 已处理三轮全量复审的 5 major + 27 minor；仅剩 PLAN §6.4 第 4 层待 owner 决定，见下。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
 > 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并本 PR；之后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.6`），REVIEW-REPORT 的 5 minor / 3 nit 与 #34 的遗留项仍在。**
 
@@ -26,7 +26,7 @@
 
 ### 全量复审修复（2026-12-05，`fix/full-review-findings`，待合并）
 
-- 对 `main @ 90a29dd` 做全仓库只读复审（code-reviewer：0 critical / 2 major / 10 minor），全部修复；随后对修复分支再做一次全量复审（又发现 2 major / 7 minor，同样已修）：
+- 对 `main @ 90a29dd` 做全仓库只读复审（code-reviewer：0 critical / 2 major / 10 minor），全部修复；随后对修复分支再做一次全量复审（又发现 2 major / 7 minor，同样已修），最后对 HEAD `46c34d6` 做第三轮独立全量（1 major / 7 minor，见下）：
   - **M1 调度代际**：`Schedule` 新增 `generation`；`restart()` 在 delay 锁内清 hint 并自增，`retime_if` 丢弃跨 restart 的 retime，保存设置后的 2 s 首刷不再被在途刷新覆盖（SPEC 16.5）。新增测试 `a_restart_invalidates_a_retime_from_before_it`。
   - **M2 余额错误被 last-good 掩盖**：`main.ts` 余额分支改 error-first——数字保留，状态行报 `balanceStatusText`，红色判定抽成 `balanceErrorIsFailure`。
   - **Clear 失败提示**：`settings.ts` 用独立 owner `clear-failed`，不再被 `deepseek-credentials-changed` 触发的刷新抹掉；成功的 Clear / 手工保存会替换或清除它。
@@ -37,7 +37,18 @@
   - **第二轮 Minor**：`clear-failed` 提示的丢弃改由事件载荷驱动（`saved` / `cleared` 才丢，未知值保留；成功登录或手工保存会清掉旧提示；凭据不可读时也保留）；DeepSeek 的 usage 半边从 last-good 回填时不写缓存（避免冷启动把昨天的 `today` 盖上新时间戳；余额不受影响）；200 报文识别键类型不对或内容不可用（`{"limits":[1]}`、`{"usage":{}}`）按 `parse-error`；ACL gate 对过度授权同样失败；review pack 补两个 range fixture 并去掉硬编码的 fixed 清单；AGENTS 测试数改 98。
   - **5 小时描述符字符串 duration**：`is_five_hour_window` 走 `get_i64`，新增测试 `a_string_shaped_window_duration_is_still_the_five_hour_window`。
   - 文档/脚本：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md` 修正联网参数说明；README host 清单补 `moonshotai.github.io`；review pack 契约加 `SECURITY.md` / `NOTICE`；release zip 非 git 兜底排除 `REVIEW-PACK.md`；`no-user-token` 红色记为 PLAN §3.5 / AGENTS 的既定例外。
-- `scripts/gates.sh` 全绿（98 tests）；`tsc`、`vite build`、contrast、ACL、fmt、clippy、`cargo test` 均过。
+- `scripts/gates.sh` 全绿（100 tests）；`tsc`、`vite build`、contrast、ACL、fmt、clippy、`cargo test` 均过。
+
+### 第三轮全量复审（2026-12-05，HEAD `46c34d6`，独立 reviewer）
+
+- 新一轮整树复审（1 major / 7 minor），修掉 1–7：
+  - **Major 内容守卫只查键**：`{"limits":[{"detail":{}}]}`、`{"usage":{"used":null}}` 仍会被当成空账号；现在 `detail` / `usage` 至少要有一个能读出的数字，`usages.limit_7d.used_ratio` 也要求可读，并补测试。
+  - 命名 5 小时条目 `detail` 读不出数字时不再借用 `limits[0]`（会把周窗口画成 5 小时），空卡是唯一答案；原测试改名并改断言。
+  - 手工粘贴保存写完后重读 `clears`，命中则擦掉刚写入的值并报 `cleared`（pre-check 与写入之间的窗口）。
+  - `Clear` 的返回值改看读取路径是否还有值，而不是共享文件那次写入是否成功。
+  - Kimi 用量索引 `tail` 改为 FNV-1a 摘要，`INDEX_V` 4（升级后重建一次索引），兑现 SECURITY 的「不含消息内容」。
+  - 文档：AGENTS 的 capabilities 路径、索引 tail / Clear 后置检查措辞；CONTRIBUTING 的孤儿表格行。
+- **未决**：PLAN §6.4 第 4 层（HTTP 200 但每模型聚合全 0 时的「响应格式可能已变化，点此重新同步」提示）仍未实现；待 owner 决定实现或改 PLAN 记录。
 
 ### REVIEW-REPORT 的 L 组（PR #36，已合并）
 
