@@ -73,17 +73,21 @@ pub async fn safe_refresh(app: &AppHandle) -> QuotaResult {
     // newer sample anyway, and a queue would starve the poll loop — the hover
     // prefetch fires every 10 s while one DeepSeek fetch can take ~90 s.
     let st = app.state::<AppState>();
-    let mut r = {
-        let Ok(_gate) = st.quota_gate.try_lock() else {
-            return st
-                .last_quota
-                .read()
-                .unwrap()
-                .clone()
-                .unwrap_or_else(QuotaResult::idle);
-        };
-        quota::fetch().await
+    let Ok(_gate) = st.quota_gate.try_lock() else {
+        return st
+            .last_quota
+            .read()
+            .unwrap()
+            .clone()
+            .unwrap_or_else(QuotaResult::idle);
     };
+    // Read the schedule generation before the fetch: a settings save during it
+    // bumps the generation, and this call must then leave the new cycle's 2s
+    // first tick alone (SPEC 16.5). The gate stays held through the state write,
+    // like the DeepSeek counterpart: releasing it before the write lets a newer
+    // fetch land first and this older sample overwrite it (PLAN §5.3).
+    let generation = st.schedule(Provider::Kimi).generation();
+    let mut r = quota::fetch().await;
     // Same rule as the DeepSeek counterpart: only a real failure keeps the
     // last-good numbers. `no-token` means "not configured", and refilling it
     // left the previous percentages on screen under a "Not configured" header.
@@ -98,13 +102,15 @@ pub async fn safe_refresh(app: &AppHandle) -> QuotaResult {
     tray::update_tooltip(app);
     // Every refresh (scheduled, manual, or hover) moves the next scheduled
     // tick: 30s after a failure, one period after a success (SPEC 16.5 step 3,
-    // mirrors _timer.Change in QuotaService.SafeRefresh)
+    // mirrors _timer.Change in QuotaService.SafeRefresh). A settings save during
+    // the fetch bumps the schedule generation, and the retime is then dropped:
+    // the restarted cycle's 2s first tick must survive (SPEC 16.5).
     let delay = if r.is_failure() {
         Duration::from_secs(30)
     } else {
         period(app)
     };
-    st.schedule(Provider::Kimi).retime(delay);
+    st.schedule(Provider::Kimi).retime_if(generation, delay);
     r
 }
 
@@ -125,6 +131,10 @@ pub async fn safe_refresh_deepseek_after_credentials(app: &AppHandle) -> Deepsee
 /// Same refresh, with the gate policy chosen by `reason`.
 async fn safe_refresh_deepseek_for(app: &AppHandle, reason: RefreshReason) -> DeepseekResult {
     let st = app.state::<AppState>();
+    // Captured before the gate wait: a settings save during the fetch (or while
+    // a credential refresh waits for the fetch in flight) restarts the cycle,
+    // and this call must not overwrite its 2s first tick (SPEC 16.5).
+    let generation = st.schedule(Provider::Deepseek).generation();
     let Some(_gate) = acquire_gate(&st.deepseek_gate, reason).await else {
         return st.last_deepseek.read().unwrap().clone().unwrap_or_default();
     };
@@ -152,7 +162,7 @@ async fn safe_refresh_deepseek_for(app: &AppHandle, reason: RefreshReason) -> De
     } else {
         period(app)
     };
-    st.schedule(Provider::Deepseek).retime(delay);
+    st.schedule(Provider::Deepseek).retime_if(generation, delay);
     r
 }
 

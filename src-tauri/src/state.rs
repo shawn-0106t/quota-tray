@@ -40,6 +40,11 @@ pub struct Schedule {
     /// _timer.Change(error ? 30s : period, period) (SPEC 16.5 step 3)
     pub retime: Arc<Notify>,
     pub retime_delay: Mutex<Option<Duration>>,
+    /// Bumped by every `restart()`. A refresh that began before the bump must
+    /// not retime the new cycle: its delay belongs to the schedule the settings
+    /// save replaced (SPEC 16.5: skip the in-flight refresh's retime after a
+    /// Reschedule, or its period overwrites the new cycle's 2s first tick).
+    generation: AtomicU64,
 }
 
 impl Schedule {
@@ -48,17 +53,39 @@ impl Schedule {
             reschedule: Arc::new(Notify::new()),
             retime: Arc::new(Notify::new()),
             retime_delay: Mutex::new(None),
+            generation: AtomicU64::new(0),
         }
     }
 
-    /// Restart the cycle with the 2s first-refresh delay.
+    /// Restart the cycle with the 2s first-refresh delay. The generation bump
+    /// and the stale-hint drop share the delay mutex with `retime_if`, so a
+    /// retime that read the old generation cannot land after the new cycle has
+    /// started.
     pub fn restart(&self) {
+        {
+            let mut slot = self.retime_delay.lock().unwrap();
+            *slot = None;
+            self.generation.fetch_add(1, Ordering::SeqCst);
+        }
         self.reschedule.notify_one();
     }
 
-    /// Move the next tick to now+delay, leaving the period unchanged.
-    pub fn retime(&self, delay: Duration) {
-        *self.retime_delay.lock().unwrap() = Some(delay);
+    /// Read before a fetch; `retime_if` with this value is ignored once a
+    /// restart has superseded it.
+    pub fn generation(&self) -> u64 {
+        self.generation.load(Ordering::SeqCst)
+    }
+
+    /// Move the next tick to now+delay, but only while `generation` is still
+    /// current. A settings save during the fetch must keep the 2s first tick
+    /// (SPEC 16.5).
+    pub fn retime_if(&self, generation: u64, delay: Duration) {
+        let mut slot = self.retime_delay.lock().unwrap();
+        if self.generation.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        *slot = Some(delay);
+        drop(slot);
         self.retime.notify_one();
     }
 
@@ -276,5 +303,30 @@ mod tests {
             1,
             "a clear does not replace the window"
         );
+    }
+
+    /// SPEC 16.5: a settings save during a refresh keeps the new cycle's 2s
+    /// first tick — the in-flight refresh's retime belongs to the schedule the
+    /// save replaced, and a stale hint that was already queued is drained.
+    #[test]
+    fn a_restart_invalidates_a_retime_from_before_it() {
+        let schedule = Schedule::new();
+        let before = schedule.generation();
+        schedule.restart();
+        schedule.retime_if(before, Duration::from_secs(1800));
+        assert_eq!(
+            schedule.take_delay(),
+            None,
+            "a retime from before the restart must be dropped"
+        );
+
+        // A hint queued before the restart is drained by it as well.
+        schedule.retime_if(schedule.generation(), Duration::from_secs(1800));
+        schedule.restart();
+        assert_eq!(schedule.take_delay(), None);
+
+        // A refresh that began after the restart still moves the tick.
+        schedule.retime_if(schedule.generation(), Duration::from_secs(30));
+        assert_eq!(schedule.take_delay(), Some(Duration::from_secs(30)));
     }
 }
