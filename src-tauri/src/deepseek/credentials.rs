@@ -560,6 +560,13 @@ mod tests {
         assert!(clear_landed(&shared, &private));
         fs::write(&private, r#"{"v":1,"apiKey":"sk-old","userToken":""}"#).expect("private");
         assert!(!clear_landed(&shared, &private), "a value survives");
+        // The private marker alone is enough: the shared write failed, the
+        // private one landed.
+        fs::remove_file(&shared).expect("remove shared");
+        fs::write(&private, r#"{"v":1,"apiKey":"","userToken":""}"#).expect("private marker");
+        assert!(clear_landed(&shared, &private));
+        fs::write(&private, r#"{"v":1,"apiKey":"sk-old","userToken":""}"#).expect("private values");
+        assert!(!clear_landed(&shared, &private), "private values still block");
         let _ = fs::remove_dir_all(&dir);
     }
 }

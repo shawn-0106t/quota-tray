@@ -1,13 +1,13 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-05**，`main` = `ee61f61`（PR #41 squash 合并），**v1.0.6 已发布**（2026-12-03，Latest）；**v1.0.7 发布准备中**（版本载体与 CHANGELOG 已定，release PR 待合并）。测试 **109** 个。七轮复审（五轮证伪 + 两轮中性）的 10 major + 50 minor 已处理；剩余 backlog 5 项：`usageBase` 单字段（review-m4）、skills reload、env-note priority、unreadable-root prune、dead `close_login`。
+> 快照：**2026-12-05**，`main` = `ee61f61`（PR #41 squash 合并），**v1.0.6 已发布**（2026-12-03，Latest）；**v1.0.7 发布准备中**（版本载体与 CHANGELOG 已定，release PR 待合并）。测试 **109** 个。七轮复审（五轮证伪 + 两轮中性）共 10 major + 50 minor（其中 3 项来自第二轮后的复核）已处理；剩余 backlog 5 项：`usageBase` 单字段（review-m4）、skills reload、env-note priority、unreadable-root prune、dead `close_login`。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
 > 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并 release PR → tag `v1.0.7` → 检查 draft 并 Publish；之后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.7`）。**
 
 ## 现在的位置
 
 - `main` = `ee61f61`（2026-12-05，PR #41 squash 合并：七轮复审的全部修复 + 格式漂移提示），`chore/release-1.0.7` 准备中；**最新已发布 release = v1.0.6**（2026-12-03），上一个版本是 v1.0.5（2026-11-29）。
-- **无 open PR**（#38、#39 均已合并）。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
+- **仅 PR #42（release 1.0.7）open**；#38、#39 已合并。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
 - 六个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
 | PR | 提交 | 内容 |
