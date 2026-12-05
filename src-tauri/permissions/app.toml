@@ -18,8 +18,9 @@
 #
 # Keep these in step with `invoke_handlers()` and with the pages: a command
 # missing from a set is denied at runtime as a silent promise rejection, not a
-# build error. `close_login` and `open_skills` are granted to nobody — no page
-# calls them (`menu_action` dispatches them from Rust).
+# build error. `open_skills` is granted to nobody — `menu_action` dispatches it
+# from Rust. `close_login` is granted to nobody and dispatches nowhere; only
+# `clear_credentials` closes the sign-in window, directly via `login::close`.
 #
 # `get_state` is read-only; `visibility` is why it is everywhere.
 

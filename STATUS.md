@@ -1,6 +1,6 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-05**，`main` = `90a29dd`（PR #40 合并后），**v1.0.6 已发布**（2026-12-03，Latest；tag 指向 `5b70e1b`，草稿由 `release.yml` 生成、人工 Publish）。测试 **106** 个。本分支 `fix/full-review-findings` 已处理五轮全量复审的 9 major + 39 minor；除 `usageBase` 单字段（review-m4，已知遗留）外全部修复，PLAN §6.4 第 4 层按「不被静默误导」落地。
+> 快照：**2026-12-05**，`main` = `90a29dd`（PR #40 合并后），**v1.0.6 已发布**（2026-12-03，Latest；tag 指向 `5b70e1b`，草稿由 `release.yml` 生成、人工 Publish）。测试 **108** 个。本分支 `fix/full-review-findings` 已处理六轮复审（五轮证伪 + 一轮中性）的 10 major + 45 minor；剩余 backlog：`usageBase` 单字段（review-m4）、skills reload、env-note priority、unreadable-root prune、dead `close_login`。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
 > 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并本 PR；之后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.6`），REVIEW-REPORT 的 5 minor / 3 nit 与 #34 的遗留项仍在。**
 
@@ -26,7 +26,7 @@
 
 ### 全量复审修复（2026-12-05，`fix/full-review-findings`，待合并）
 
-- 对 `main @ 90a29dd` 做全仓库只读复审（code-reviewer：0 critical / 2 major / 10 minor），全部修复；随后对修复分支再做一次全量复审（又发现 2 major / 7 minor，同样已修），对 HEAD `46c34d6` 做第三轮独立全量（1 major / 7 minor），对 HEAD `0c02dec` 做第四轮独立全量（2 major / 6 minor），最后对 HEAD `0200604` 做第五轮独立全量（2 major / 6 minor，见下）：
+- 对 `main @ 90a29dd` 做全仓库只读复审（code-reviewer：0 critical / 2 major / 10 minor），全部修复；随后对修复分支再做一次全量复审（又发现 2 major / 7 minor，同样已修），对 HEAD `46c34d6` 做第三轮独立全量（1 major / 7 minor），对 HEAD `0c02dec` 做第四轮独立全量（2 major / 6 minor），对 HEAD `0200604` 做第五轮独立全量（2 major / 6 minor），最后对 HEAD `175cd1d` 做一轮**中性**复审（不假设缺陷，1 major / 6 minor，见下）：
   - **M1 调度代际**：`Schedule` 新增 `generation`；`restart()` 在 delay 锁内清 hint 并自增，`retime_if` 丢弃跨 restart 的 retime，保存设置后的 2 s 首刷不再被在途刷新覆盖（SPEC 16.5）。新增测试 `a_restart_invalidates_a_retime_from_before_it`。
   - **M2 余额错误被 last-good 掩盖**：`main.ts` 余额分支改 error-first——数字保留，状态行报 `balanceStatusText`，红色判定抽成 `balanceErrorIsFailure`。
   - **Clear 失败提示**：`settings.ts` 用独立 owner `clear-failed`，不再被 `deepseek-credentials-changed` 触发的刷新抹掉；成功的 Clear / 手工保存会替换或清除它。
@@ -37,7 +37,7 @@
   - **第二轮 Minor**：`clear-failed` 提示的丢弃改由事件载荷驱动（`saved` / `cleared` 才丢，未知值保留；成功登录或手工保存会清掉旧提示；凭据不可读时也保留）；DeepSeek 的 usage 半边从 last-good 回填时不写缓存（避免冷启动把昨天的 `today` 盖上新时间戳；余额不受影响）；200 报文识别键类型不对或内容不可用（`{"limits":[1]}`、`{"usage":{}}`）按 `parse-error`；ACL gate 对过度授权同样失败；review pack 补两个 range fixture 并去掉硬编码的 fixed 清单；AGENTS 测试数改 98。
   - **5 小时描述符字符串 duration**：`is_five_hour_window` 走 `get_i64`，新增测试 `a_string_shaped_window_duration_is_still_the_five_hour_window`。
   - 文档/脚本：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md` 修正联网参数说明；README host 清单补 `moonshotai.github.io`；review pack 契约加 `SECURITY.md` / `NOTICE`；release zip 非 git 兜底排除 `REVIEW-PACK.md`；`no-user-token` 红色记为 PLAN §3.5 / AGENTS 的既定例外。
-- `scripts/gates.sh` 全绿（106 tests）；`tsc`、`vite build`、contrast、ACL、fmt、clippy、`cargo test` 均过。
+- `scripts/gates.sh` 全绿（108 tests）；`tsc`、`vite build`、contrast、ACL、fmt、clippy、`cargo test` 均过。
 
 ### 第三轮全量复审（2026-12-05，HEAD `46c34d6`，独立 reviewer）
 
@@ -66,6 +66,14 @@
   - Minor：内容守卫要求有限数字与可用钱包（`"NaN"`、`{"booster_wallet":{}}` 不再算内容）；漂移提示改为独立一行，不再盖掉实时 today 行；空 `wire.jsonl` 保留索引状态（不再隔 tick 重写）；PLAN/AGENTS 的闸门文案改为 `None`/busy；CONTRIBUTING 与 SPEC 的文档修正。
   - **已知遗留**：单个 `usageBase` 仍服务四个文档（review-m4，本次未动）。
 - `scripts/gates.sh` 全绿（106 tests）。
+
+### 中性复审（第六轮，2026-12-05，HEAD `175cd1d`，不假设缺陷）
+
+- 结果 1 major / 6 minor，结论「fix later，日常使用不受影响」。已修：
+  - **Major 逐卡守卫**：可读的 5 小时卡会让无数字的 `usage` 画成 0% 周卡；`parse_week` 现在没有 ratio 时要求「可读 limit + used/remaining」，同一判定用于 5 小时 `detail`。
+  - `window: {}` 不再算描述符，不再挡住 `limits[0]` 回退；重新生成 `demo/ui-demo.html`；修正 SPEC 的 `paths-ignore` 旧说法与 `close_login` 的 ACL 注释。
+- 记录为 backlog（未动）：skills 窗在 renderer reload 后停在 Loading；env 提示会覆盖失败 Clear 的说明；sessions 根目录不可读时会清空索引；`close_login` 是死命令。
+- `scripts/gates.sh` 全绿（108 tests）。
 
 ### REVIEW-REPORT 的 L 组（PR #36，已合并）
 

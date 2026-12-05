@@ -88,6 +88,15 @@ the English notes first, then the Chinese mirror.
 - Docs: the gate text says `None` (busy) instead of last-good, CONTRIBUTING
   lists `build --locked` and stops calling nine steps "four gates", and the
   SPEC fallback menu id is corrected.
+- A readable five-hour card no longer turns a numberless `usage` object into a
+  confident 0 % week: without the console's own ratio, the weekly card needs a
+  readable `limit` plus `used` or `remaining`, and the same predicate gates the
+  five-hour `detail`.
+- `window: {}` no longer counts as a descriptor: an empty window object cannot
+  hide a readable five-hour card from the `limits[0]` fallback.
+- The inherited SPEC no longer claims docs-only pushes skip CI, the ACL comment
+  stops claiming `close_login` is dispatched, and the generated all-windows
+  demo includes the new drift line.
 - The command-ACL gate now fails on an over-grant too — a command granted to a
   window whose page never calls it — not only on a missing grant.
 - Docs and scripts: `SECURITY.md` describes the per-window app-command ACL that
@@ -156,6 +165,13 @@ the English notes first, then the Chinese mirror.
   导致每隔一个 tick 重写索引。
 - **文档**：闸门文案改为 `None`（忙）而非 last-good；CONTRIBUTING 补上 `build --locked`
   并把「四条门禁」改为「门禁」；SPEC 的 fallback 菜单 id 修正。
+- **修复**：可读的 5 小时卡不再把无数字的 `usage` 对象画成自信的 0% 周卡——没有控制台
+  自己的 ratio 时，周卡需要可读的 `limit` 加 `used` 或 `remaining`；同一判定也用于
+  5 小时 `detail`。
+- **修复**：`window: {}` 不再算描述符；空的 window 对象不会再把可读的 5 小时卡挡在
+  `limits[0]` 回退之外。
+- **文档**：继承的 SPEC 不再声称纯文档 push 跳过 CI；ACL 注释不再声称 `close_login`
+  由 `menu_action` 派发；生成的 all-windows demo 补上了新的漂移提示行。
 - **修复**：命令 ACL gate 现在对「过度授权」同样失败——页面从不调用的命令被授予某个窗口
   也算缺口，不再只查漏授。
 - **文档与脚本**：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md`
