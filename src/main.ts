@@ -266,6 +266,17 @@ function renderModels(usage: DeepseekUsage, currency: string): void {
   const models = el('ds-models');
   const summary = el('ds-summary');
   const rows = usage.byModel;
+  // PLAN §6.4 layer 4: an all-zero month that the raw body contradicts is a
+  // shape drift, not a quiet month. Say so instead of drawing zeros; the
+  // numbers themselves are unchanged.
+  if (usage.usageSuspect) {
+    models.className = 'hint';
+    models.textContent =
+      'Usage may be incomplete — the response format may have changed. Check for updates in Settings.';
+    models.hidden = false;
+    summary.hidden = true;
+    return;
+  }
   if (rows.length === 0) {
     models.className = 'hint';
     models.textContent = 'No usage data this month';

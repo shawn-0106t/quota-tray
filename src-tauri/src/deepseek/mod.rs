@@ -58,6 +58,11 @@ pub struct UsageInfo {
     pub cache_hit_rate: Option<f64>,
     pub today_tokens: i64,
     pub today_cost: f64,
+    /// PLAN §6.4 layer 4: every aggregate is zero while the raw month body still
+    /// carries model values, so the response shape may have moved under the
+    /// parser. The pane says so instead of drawing a quiet month; the numbers
+    /// themselves are never changed by this flag.
+    pub usage_suspect: bool,
     /// Models worth rendering, already filtered and capped by `visible_models`
     /// at the end of `fetch_diag` — the pane draws this list as-is.
     pub by_model: Vec<ModelUsage>,

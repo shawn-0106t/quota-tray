@@ -156,8 +156,66 @@ pub fn parse_usage(amount_json: &str, cost_json: &str) -> Result<UsageInfo, serd
         // cannot answer this (see the doc comment).
         today_tokens: 0,
         today_cost: 0.0,
+        usage_suspect: false,
         by_model: models.list,
     })
+}
+
+/// PLAN §6.4 layer 4: an all-zero result is suspicious when the month bodies
+/// still carry model rows with positive numbers. The fetch has already parsed
+/// the same bodies; this walks them for evidence the parser could not map (a
+/// renamed `total` / `usage` / `amount`), so a shape change is not painted as a
+/// quiet month. It never changes the numbers.
+pub(crate) fn usage_looks_unparsed(amount_json: &str, cost_json: &str, usage: &UsageInfo) -> bool {
+    if usage.month_tokens != 0
+        || usage.month_cost != 0.0
+        || usage.today_tokens != 0
+        || usage.today_cost != 0.0
+    {
+        return false;
+    }
+    let carries_values = |text: &str| {
+        serde_json::from_str::<Value>(text)
+            .ok()
+            .and_then(|root| root.get("data")?.get("biz_data").cloned())
+            .is_some_and(|biz| model_row_has_value(&biz))
+    };
+    carries_values(amount_json) || carries_values(cost_json)
+}
+
+/// Walk `biz_data` for a model row with a positive non-REQUEST number. The
+/// row's own keys are not trusted: a renamed `usage` / `amount` must still be
+/// visible to this check, or the drift it detects would hide itself.
+fn model_row_has_value(v: &Value) -> bool {
+    match v {
+        Value::Array(list) => list.iter().any(model_row_has_value),
+        Value::Object(map) => {
+            if map.contains_key("model")
+                && map
+                    .iter()
+                    .any(|(key, val)| key != "model" && positive_non_request(val))
+            {
+                return true;
+            }
+            map.values().any(model_row_has_value)
+        }
+        _ => false,
+    }
+}
+
+fn positive_non_request(v: &Value) -> bool {
+    match v {
+        Value::Number(n) => n.as_f64().is_some_and(|x| x > 0.0),
+        Value::String(s) => s.trim().parse::<f64>().is_ok_and(|x| x > 0.0),
+        Value::Array(list) => list.iter().any(positive_non_request),
+        Value::Object(map) => {
+            if map.get("type").and_then(Value::as_str) == Some("REQUEST") {
+                return false;
+            }
+            map.values().any(positive_non_request)
+        }
+        _ => false,
+    }
 }
 
 /// Money quantum of the console payload: 8 decimal places of a yuan, matching
@@ -599,6 +657,55 @@ mod tests {
         // An empty array is the other shape the cost endpoint uses.
         let list = r#"{"code":0,"data":{"biz_data":[]}}"#;
         assert!(parse_usage(list, list).is_ok(), "empty array is valid");
+    }
+
+    /// PLAN §6.4 layer 4: all-zero aggregates are suspicious only when the raw
+    /// month body still carries model values. A quiet month's all-zero
+    /// placeholder rows, and a REQUEST-only body, are normal answers.
+    #[test]
+    fn an_all_zero_usage_is_flagged_only_when_the_body_carries_values() {
+        let parsed = parse_usage(AMOUNT_OK, COST_OK).expect("fixtures parse");
+        assert!(
+            !usage_looks_unparsed(AMOUNT_OK, COST_OK, &parsed),
+            "a parsed month must not be flagged"
+        );
+        let zero = UsageInfo::default();
+        assert!(
+            usage_looks_unparsed(AMOUNT_OK, COST_OK, &zero),
+            "zero totals beside real values are the drift signal"
+        );
+
+        let placeholders = r#"{"data":{"biz_data":{"total":[{"model":"m","usage":[
+            {"type":"PROMPT_CACHE_HIT_TOKEN","amount":"0"},
+            {"type":"RESPONSE_TOKEN","amount":"0"}]}]}}}"#;
+        assert!(
+            !usage_looks_unparsed(placeholders, placeholders, &zero),
+            "an all-zero placeholder month is a legitimate answer"
+        );
+
+        let requests_only = r#"{"data":{"biz_data":{"total":[{"model":"m","usage":[
+            {"type":"REQUEST","amount":"12"}]}]}}}"#;
+        assert!(
+            !usage_looks_unparsed(requests_only, requests_only, &zero),
+            "REQUEST counts requests, not usage"
+        );
+
+        // A renamed carrier still counts: the detector must not hide the drift
+        // it exists for.
+        let renamed = r#"{"data":{"biz_data":{"total":[{"model":"m","items":[
+            {"type":"RESPONSE_TOKEN","amount":"1000"}]}]}}}"#;
+        assert!(
+            usage_looks_unparsed(renamed, renamed, &zero),
+            "a renamed usage array must still expose the values"
+        );
+
+        // The 1st, 00:00-08:00 local is legitimately "month 0, today > 0":
+        // only all four aggregates at zero are suspicious.
+        let today_only = UsageInfo {
+            today_tokens: 1,
+            ..Default::default()
+        };
+        assert!(!usage_looks_unparsed(AMOUNT_OK, COST_OK, &today_only));
     }
 
     /// Fixtures mark "today" with @@TODAY@@ so the day-aggregation assertions

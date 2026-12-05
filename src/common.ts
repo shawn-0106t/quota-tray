@@ -62,6 +62,10 @@ export interface DeepseekUsage {
   cacheHitRate?: number | null;
   todayTokens: number;
   todayCost: number;
+  /** All aggregates are zero while the raw body still carries values: the
+      response shape may have moved (PLAN §6.4 layer 4). The pane says so; the
+      numbers are not changed. */
+  usageSuspect?: boolean;
   /** Already filtered and capped at four by the backend: draw as-is. */
   byModel: DeepseekModelUsage[];
 }
