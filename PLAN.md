@@ -197,17 +197,18 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 - 错误码 → 文案（配合 §5.3：数字保留、状态行说明）：
   - 余额：`no-api-key` → `Not configured` + 说明行 `API key not set`；`key-invalid` → `Key invalid`；`rate-limited` → `Rate limited`；其余（含 `http-N` / `network-error` / `parse-error`）→ `Fetch failed`。
   - 用量（整块换成一行提示）：`no-user-token` → `Usage token not configured`（不写「仅余额可用」——余额块自己会说，两个凭证都缺时那句还会自相矛盾）；`token-expired` → `Usage token expired — sign in again to sync`；`rate-limited` → `Usage was rate limited — retrying in 30s`；其余 → `Usage fetch failed — retrying in 30s`。本月没有用量（模型列表为空）→ `No usage data this month`，不着红。
-  - header 时间戳跟当前 tab：**真故障优先于「未配置」**（2026-12-03 补 L1）——余额与用量两个错误里只要有一个不是 `no-api-key` / `no-user-token`，就是 `Fetch failed`（红）。剩下的情况：`no-api-key`（没有 Key 什么都做不了）→ `Not configured`，**中性色**（红只留给失败）；只有 `no-user-token` 时余额仍实时，表头保持 `Updated HH:MM`，usage 区块自带 `Usage token not configured`；正常 → `Updated HH:MM`，非当天 → `Updated M/D HH:MM`（DeepSeek 会跨会话复用缓存，只写时刻会把昨天读成今天）。这条与后端 `is_failure()` 及托盘 `(fetch failed)` 的口径一致。
+  - header 时间戳跟当前 tab：**真故障优先于「未配置」**（2026-12-03 补 L1）——余额与用量两个错误里只要有一个不是 `no-api-key` / `no-user-token`，就是 `Fetch failed`（红）。剩下的情况：两个错误**同时**是配置态（`no-api-key` + `no-user-token`）→ `Not configured`，**中性色**（红只留给失败）；只要有一半是实时的（登录只存了 usage token、余额是 `no-api-key`，或只有 `no-user-token` 而余额实时），表头就保持 `Updated HH:MM`，各自区块带自己的配置提示；正常 → `Updated HH:MM`，非当天 → `Updated M/D HH:MM`（DeepSeek 会跨会话复用缓存，只写时刻会把昨天读成今天）。这条与后端 `is_failure()` 及托盘 `(fetch failed)` 的口径一致。
 
 ### 5.3 轮询与失败语义
 
 - 启动 2s 后首次拉取；正常间隔 1/5/10/30 分钟（默认 5）。
 - **抓取单飞**：每个 provider 同时只能有一次抓取在跑（轮询、悬停预取、手动 Refresh、凭证变更/登录
-  成功后的刷新共用同一个闸门）。抓取进行中到达的调用**不排队**，直接返回 last-good：进行中的那次
-  会带回更新的样本，而排队会饿死轮询——悬停每 10 秒一次，DeepSeek 一次抓取最坏约 90 秒，
+  成功后的刷新共用同一个闸门）。抓取进行中到达的周期调用（轮询、悬停预取、手动 Refresh）**不排队**，
+  报告「忙」（`None`）；轮询循环保持 2 s 短 tick，等闸门释放后重取。进行中的那次会带回更新的样本，
+  而排队会饿死轮询——悬停每 10 秒一次，DeepSeek 一次抓取最坏约 90 秒，
   30 秒快重试会被整队压在后面。
   **凭证变更是唯一例外**（2026-12-03 修，CC REVIEW-REPORT M1）：手工粘贴保存、登录窗验证成功、
-  Clear 这三条路径在闸门被占时**等待**，而不是返回 last-good——进行中的那次拿的是用户刚替换或
+  Clear 这三条路径在闸门被占时**等待**，而不是报告「忙」——进行中的那次拿的是用户刚替换或
   清掉的凭证，它的结果会顶一整个周期（登录后最长 30 min 仍显示 `Usage token not configured`，
   因为「未配置」不算 failure、不走 30 s 重试；Clear 后旧账号的数字带新时间戳回来）。等待有界：
   一次用户操作，被等的那次每个请求 15 s 超时；顺序也由闸门保证——最后写入面板的一定是换证之后

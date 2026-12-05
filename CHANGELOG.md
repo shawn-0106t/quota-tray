@@ -69,6 +69,25 @@ the English notes first, then the Chinese mirror.
 - Stale comments/docs: the gate description (`None`, not last-good), the
   polling doc and test message, and PLAN's index line now says digest
   (schema v4).
+- A usage-only DeepSeek account (the sign-in flow stores just the browser
+  token) kept `Not configured` in the panel header while its usage was live;
+  the stamp now says `Not configured` only when both halves are configuration
+  states, and keeps `Updated HH:MM` when either half is live.
+- A failed `Clear` that left values in the pre-split private copy lost its
+  explanation because the status read the empty shared copy first;
+  `credential_status` now reports `privateCopyHoldsValues`, so the note
+  survives.
+- The quota content guard requires finite numbers and a wallet that carries a
+  gate or a balance: `{"usage":{"used":"NaN"}}` and `{"booster_wallet":{}}` are
+  failed fetches now.
+- The format-drift hint is its own line now, so live `today` rows stay visible;
+  only an empty month list is replaced (PLAN §6.4 layer 4).
+- A live but empty `wire.jsonl` keeps its index state: the prune dropped
+  zero-length entries, so the index was rewritten every other tick while such a
+  file existed.
+- Docs: the gate text says `None` (busy) instead of last-good, CONTRIBUTING
+  lists `build --locked` and stops calling nine steps "four gates", and the
+  SPEC fallback menu id is corrected.
 - The command-ACL gate now fails on an over-grant too — a command granted to a
   window whose page never calls it — not only on a missing grant.
 - Docs and scripts: `SECURITY.md` describes the per-window app-command ACL that
@@ -125,6 +144,18 @@ the English notes first, then the Chinese mirror.
   「scanned」时间戳冻结。
 - **文档**：闸门注释改为 `None`（不再是 last-good）、polling 文档与测试消息、PLAN 的
   索引行改为摘要（schema v4）。
+- **修复**：只有登录 token 的 DeepSeek 账号（usage 实时、余额 `no-api-key`）表头仍报
+  `Not configured`；现在只有两半同时是配置态才报，任一半实时则保持 `Updated HH:MM`。
+- **修复**：`Clear` 失败但 pre-split 私有副本仍有值时，状态先读空的共享副本导致失败提示
+  被刷掉；`credential_status` 新增 `privateCopyHoldsValues`，设置窗据此保留提示。
+- **修复**：内容守卫要求有限数字与可用钱包——`{"usage":{"used":"NaN"}}`、
+  `{"booster_wallet":{}}` 现在按失败处理。
+- **修复**：格式漂移提示改为独立一行，实时的 `today` 行不再被盖掉；只替换空的月份列表
+  （PLAN §6.4 第 4 层）。
+- **修复**：存在但为空的 `wire.jsonl` 现在保留索引状态；此前 prune 会丢弃零长度条目，
+  导致每隔一个 tick 重写索引。
+- **文档**：闸门文案改为 `None`（忙）而非 last-good；CONTRIBUTING 补上 `build --locked`
+  并把「四条门禁」改为「门禁」；SPEC 的 fallback 菜单 id 修正。
 - **修复**：命令 ACL gate 现在对「过度授权」同样失败——页面从不调用的命令被授予某个窗口
   也算缺口，不再只查漏授。
 - **文档与脚本**：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md`
