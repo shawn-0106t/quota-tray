@@ -11,8 +11,10 @@ the English notes first, then the Chinese mirror.
 
 - A settings save could lose its 2 s first refresh to a refresh that was already
   in flight: the in-flight call re-timed the restarted cycle with the superseded
-  schedule's delay. Each provider's schedule now carries a generation, and a
-  retime from before the restart is dropped (SPEC 16.5).
+  schedule's delay. Each provider's schedule now carries a generation, a retime
+  from before the restart is dropped (SPEC 16.5), and the poll loop keeps its
+  short tick when a fetch was already in flight, so that fetch's 30 s failure
+  retry is not swallowed.
 - The DeepSeek balance block kept its last-good number but reported `Available`
   beside it while the current fetch had failed. The status line now names the
   error (`Rate limited`, `Key invalid`, …) and the number stays (PLAN §5.2).
@@ -20,36 +22,54 @@ the English notes first, then the Chinese mirror.
   triggers, so the unchanged credentials came with no visible reason.
 - The Kimi single-flight gate covered only the fetch, not the last-good write; it
   now spans the whole refresh like the DeepSeek one (PLAN §5.3).
-- A panicked or cancelled Kimi-usage scan was replaced by an all-zero snapshot;
-  the previous numbers are kept and the failure is logged once.
+- A cancelled Kimi-usage scan (or a panicked one in a debug build — the release
+  profile aborts) was replaced by an all-zero snapshot; the previous numbers are
+  kept and the failure is logged once.
 - The five-hour window descriptor read `duration` as an integer only, so a
   string-shaped `"300"` dropped the card; it now uses the same number-or-string
   reader as the rest of the payload.
+- A 200 body whose recognised key carries the wrong type (`{"limits":"oops"}`)
+  read as an empty account and overwrote the last-good numbers; it is a failed
+  fetch now.
+- A partial DeepSeek failure (one half refilled from last-good) no longer writes
+  `deepseek-cache.json`: a cold start cleared the error fields and painted
+  yesterday's `today` under a fresh stamp (PLAN §5.2: today may be missing,
+  never invented).
+- The command-ACL gate now fails on an over-grant too — a command granted to a
+  window whose page never calls it — not only on a missing grant.
 - Docs and scripts: `SECURITY.md` describes the per-window app-command ACL that
   actually ships, `CONTRIBUTING.md` no longer calls `--test-app-update` the only
   network flag, the README host list includes the Kimi Code changelog host, the
-  review pack carries `SECURITY.md` and `NOTICE`, and the release zip's non-git
-  fallback excludes `REVIEW-PACK.md`. The usage hint's red `no-user-token` is
-  recorded in PLAN §3.5 / AGENTS as the deliberate exception to "red = failure
-  only" (owner decision, REVIEW-REPORT H1).
+  review pack carries `SECURITY.md`, `NOTICE` and the two range fixtures, and
+  the release zip's non-git fallback excludes `REVIEW-PACK.md`. The usage
+  hint's red `no-user-token` is recorded in PLAN §3.5 / AGENTS as the deliberate
+  exception to "red = failure only" (owner decision, REVIEW-REPORT H1).
 
 ### 中文
 
 - **修复**：保存设置后的 2 s 首刷可能被一次在途刷新覆盖——那次刷新用已被替换的周期重排了
-  新循环。现在每个 provider 的 schedule 带代际号，restart 之前的 retime 会被丢弃（SPEC 16.5）。
+  新循环。现在每个 provider 的 schedule 带代际号，restart 之前的 retime 会被丢弃（SPEC 16.5）；
+  轮询循环发现已有抓取在途时保持短 tick，不会吞掉那次抓取失败后的 30 s 重试。
 - **修复**：DeepSeek 余额块保留 last-good 数字时，若本轮抓取失败，状态行仍显示 `Available`。
   现在状态行报当前错误（`Rate limited`、`Key invalid` 等），数字照常保留（PLAN §5.2）。
 - **修复**：`Clear` 写盘失败时，失败说明会被它自己的事件触发的状态刷新抹掉，用户看不到
   凭据为何还在。
 - **修复**：Kimi 的 single-flight 闸门只罩住 fetch，没罩住 last-good 写入；现在与 DeepSeek
   一样覆盖整个刷新（PLAN §5.3）。
-- **修复**：Kimi 用量扫描 panic 或被取消时会被替换成全零快照；现在保留上期数字，并只记一次日志。
+- **修复**：Kimi 用量扫描被取消（或 debug 构建里 panic；release 配置为 abort）时会被替换成
+  全零快照；现在保留上期数字，并只记一次日志。
 - **修复**：5 小时窗口描述符只按整数读 `duration`，字符串型 `"300"` 会让卡片消失；现在与
   报文其余数字一样走 number-or-string 读取。
+- **修复**：200 报文里被识别的键类型不对（如 `{"limits":"oops"}`）会被当成空账号并覆盖
+  last-good 数字；现在按 `parse-error` 处理。
+- **修复**：DeepSeek 只有一半失败时（另一半从 last-good 回填）不再写 `deepseek-cache.json`：
+  冷启动会清掉错误字段，把昨天的 `today` 盖上新的时间戳（PLAN §5.2：today 宁可缺，不可假）。
+- **修复**：命令 ACL gate 现在对「过度授权」同样失败——页面从不调用的命令被授予某个窗口
+  也算缺口，不再只查漏授。
 - **文档与脚本**：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md`
   不再称 `--test-app-update` 是唯一联网参数；README 的访问域名清单补上 Kimi Code changelog
-  host；review pack 带上 `SECURITY.md` 与 `NOTICE`；release zip 的非 git 兜底排除
-  `REVIEW-PACK.md`。用量行 `no-user-token` 的红色已在 PLAN §3.5 / AGENTS 记录为
+  host；review pack 带上 `SECURITY.md`、`NOTICE` 与两个 range fixture；release zip 的非 git
+  兜底排除 `REVIEW-PACK.md`。用量行 `no-user-token` 的红色已在 PLAN §3.5 / AGENTS 记录为
   "red = failure only" 的既定例外（owner 决定，REVIEW-REPORT H1）。
 
 ## [1.0.6] — 2026-12-03

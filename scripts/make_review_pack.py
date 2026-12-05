@@ -107,7 +107,9 @@ SECTIONS: list[tuple[str, list[str]]] = [
         [
             "src-tauri/tests/fixtures/amount_ok.json",
             "src-tauri/tests/fixtures/amount_sparse.json",
+            "src-tauri/tests/fixtures/amount_today.json",
             "src-tauri/tests/fixtures/cost_ok.json",
+            "src-tauri/tests/fixtures/cost_today.json",
             "src-tauri/tests/fixtures/balance_ok.json",
             "src-tauri/tests/fixtures/gh-release.json",
         ],
@@ -266,9 +268,9 @@ def main() -> int:
             body.append(f"{fence}{lang}\n{text.rstrip(chr(10))}\n{fence}\n")
 
     fixed = (
-        "the release-gate review's findings are committed on `main` and released "
-        "as v1.0.6, listed under `1.0.6` in `CHANGELOG.md`; `STATUS.md` records "
-        "the three review rounds and what each one changed"
+        "the fixes from earlier rounds are recorded in `CHANGELOG.md` (including "
+        "the `[Unreleased]` section) and `STATUS.md`; read those two before "
+        "reporting a fixed-sounding topic as new"
     )
     deferred = (
         "menu shadow room 24px vs the 26px the shadow needs; menu_height is not "
