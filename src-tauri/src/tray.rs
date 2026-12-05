@@ -100,13 +100,13 @@ fn on_hover(app: &AppHandle) {
     }
     let app2 = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh(&app2).await;
+        let _ = polling::safe_refresh(&app2).await;
     });
     // Hover prefetch covers both providers under the same 10s throttle
     // (PLAN §5.3), so the pane is warm by the time the user opens it.
     let app3 = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh_deepseek(&app3).await;
+        let _ = polling::safe_refresh_deepseek(&app3).await;
     });
 }
 

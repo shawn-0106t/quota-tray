@@ -182,17 +182,16 @@ fn quota_from_root(root: &Value) -> QuotaResult {
     // and "Not activated" on Extra while the header says `Updated HH:MM`, and
     // `safe_refresh` would overwrite the last-good numbers with it (PLAN §5.3).
     //
-    // Presence, not parse success: a brand-new account can legitimately answer
-    // with an empty `limits` array, and that is still a real answer.
-    let recognised = [
-        "limits",
-        "usage",
-        "usages",
-        "booster_wallet",
-        "boosterWallet",
-    ]
-    .iter()
-    .any(|key| root.get(*key).is_some());
+    // Presence *with the expected type*, not parse success: a brand-new account
+    // can legitimately answer with an empty `limits` array, and that is still a
+    // real answer. A wrong-typed key is not: a proxy or error page carrying
+    // `"limits": "oops"` would otherwise read as an empty success and overwrite
+    // the last-good numbers (PLAN §5.3).
+    let recognised = root.get("limits").is_some_and(Value::is_array)
+        || root.get("usage").is_some_and(Value::is_object)
+        || root.get("usages").is_some_and(Value::is_object)
+        || root.get("booster_wallet").is_some_and(Value::is_object)
+        || root.get("boosterWallet").is_some_and(Value::is_object);
     if !recognised {
         return QuotaResult::failed("parse-error");
     }
@@ -745,6 +744,11 @@ mod tests {
         let empty = quota_from_root(&json!({ "limits": [] }));
         assert!(empty.error.is_none());
         assert!(empty.five_hour.is_none());
+        // A recognised key with the wrong type is not an answer either: a
+        // proxy/error page answering `{"limits":"oops"}` must keep last-good.
+        let wrong_type = quota_from_root(&json!({ "limits": "oops" }));
+        assert_eq!(wrong_type.error.as_deref(), Some("parse-error"));
+        assert!(wrong_type.is_failure());
     }
 
     #[test]

@@ -148,12 +148,12 @@ function renderDeepseek(ds: CredentialStatus['deepseek']): void {
       'Values come from DEEPSEEK_API_KEY / DEEPSEEK_USER_TOKEN — Clear does not remove them.';
     note.dataset.owner = 'env';
     note.hidden = false;
-  } else if (note.dataset.owner === 'clear-failed' && configured) {
-    // The write failed, so the stored values are still there and `configured`
-    // stays true: this note must survive the `deepseek-credentials-changed`
-    // refresh that lands after the command returns (the event is emitted
-    // before the rejection). A later successful Clear or manual save
-    // replaces it.
+  } else if (note.dataset.owner === 'clear-failed') {
+    // The write failed, so the stored values are still there: this note must
+    // survive the `deepseek-credentials-changed` refresh that lands after the
+    // command returns (the event is emitted before the rejection). It stays
+    // even when the stored values are unreadable — the clear still did not
+    // land. A later successful mutation drops it (see the listener).
     note.hidden = false;
   } else if (note.dataset.owner === 'clear' && !configured) {
     note.hidden = false;
@@ -297,7 +297,7 @@ function showCredNote(text: string, bad: boolean): void {
   reportHeight();
 }
 
-/** A successful save makes an earlier failed Clear's note stale. */
+/** A successful credential change makes an earlier failed Clear's note stale. */
 function dropClearFailedNote(): void {
   const note = el('ds-note');
   if (note.dataset.owner === 'clear-failed') {
@@ -338,7 +338,6 @@ async function saveCredentials(): Promise<void> {
     button.disabled = false;
     button.textContent = 'Save credentials';
   }
-  if (values.length > problems.length) dropClearFailedNote();
   if (problems.length > 0) {
     showCredNote(problems.join(' · '), true);
   } else {
@@ -358,8 +357,11 @@ window.addEventListener('DOMContentLoaded', async () => {
       backfill().catch(() => undefined);
       refreshStatus().catch(() => undefined);
     }),
-    // Signing in or clearing changes the statuses while this window is open.
-    listen('deepseek-credentials-changed', () => {
+    // Signing in, clearing or saving changes the statuses while this window is
+    // open. A failed Clear keeps its own explanation (the command still
+    // rejects); any successful mutation makes an older one stale.
+    listen<string>('deepseek-credentials-changed', (e) => {
+      if (e.payload !== 'clear-failed') dropClearFailedNote();
       refreshStatus().catch(() => undefined);
     }),
     // The startup CLI check finishes a few seconds after launch; a sheet opened

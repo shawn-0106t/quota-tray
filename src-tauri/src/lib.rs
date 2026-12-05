@@ -224,13 +224,13 @@ fn refresh_now(app: AppHandle) {
     }
     let a1 = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh(&a1).await;
+        let _ = polling::safe_refresh(&a1).await;
     });
     // One Refresh command refreshes both providers (PLAN §5.3); they fail
     // independently, so a Kimi error never blocks the DeepSeek fetch.
     let a2 = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh_deepseek(&a2).await;
+        let _ = polling::safe_refresh_deepseek(&a2).await;
     });
     tauri::async_runtime::spawn(async move {
         check_and_emit(&app).await;
@@ -345,10 +345,10 @@ async fn save_credential(app: AppHandle, field: String, value: String) -> Result
     if !saved {
         return Err("save-failed".to_string());
     }
-    let _ = app.emit("deepseek-credentials-changed", ());
+    let _ = app.emit("deepseek-credentials-changed", "saved");
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh_deepseek_after_credentials(&handle).await;
+        let _ = polling::safe_refresh_deepseek_after_credentials(&handle).await;
     });
     Ok(())
 }
@@ -390,10 +390,15 @@ fn clear_credentials(app: AppHandle) -> Result<(), String> {
         // values are still there, and the sheet must not claim otherwise.
         recovery::log("credentials: clear could not be written");
     }
-    let _ = app.emit("deepseek-credentials-changed", ());
+    // The payload tells the sheet whether its own status refresh should drop a
+    // stale "clear failed" note: a failure keeps it, every success clears it.
+    let _ = app.emit(
+        "deepseek-credentials-changed",
+        if landed { "cleared" } else { "clear-failed" },
+    );
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh_deepseek_after_credentials(&handle).await;
+        let _ = polling::safe_refresh_deepseek_after_credentials(&handle).await;
     });
     if landed {
         Ok(())

@@ -297,9 +297,9 @@ async fn verify_and_save(app: &AppHandle, mut token: String, epoch: u64) {
                 recovery::log("login: candidate verified and saved");
                 // The settings section re-reads its status; the panel asks for
                 // new numbers so the user sees the effect of signing in.
-                let _ = app.emit("deepseek-credentials-changed", ());
+                let _ = app.emit("deepseek-credentials-changed", "saved");
                 st.login.verifying.store(false, Ordering::SeqCst);
-                polling::safe_refresh_deepseek_after_credentials(app).await;
+                let _ = polling::safe_refresh_deepseek_after_credentials(app).await;
                 tokio::time::sleep(Duration::from_millis(900)).await;
                 // The window may have been closed and reopened during the pause;
                 // closing its replacement would be this future overreaching.

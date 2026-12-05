@@ -598,10 +598,11 @@ pub async fn run(app: AppHandle) {
             tauri::async_runtime::spawn_blocking(scan_known).await
         };
         tick += 1;
-        // A panicked or cancelled scan must not read as "the account has no
-        // usage": keep the previous numbers and report the failure instead of
-        // emitting `KimiUsage::default()` (the pane would blank for a tick on
-        // every failure; `get_skills` returns Err for the same reason).
+        // A cancelled scan (or a panic in a debug/unwind build; the release
+        // profile aborts) must not read as "the account has no usage": keep the
+        // previous numbers and report the failure instead of emitting
+        // `KimiUsage::default()` (the pane would blank for a tick on every
+        // failure; `get_skills` returns Err for the same reason).
         let Ok(scanned) = scanned else {
             if !failing {
                 crate::recovery::log("kimi-usage: scan task failed; keeping the previous numbers");

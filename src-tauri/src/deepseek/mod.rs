@@ -129,8 +129,11 @@ impl DeepseekResult {
     }
 
     /// Keep the last-known-good half on failure (PLAN §5.3): the status line
-    /// reports the failure, the numbers stay put.
-    pub fn fill_missing_from(&mut self, last: &DeepseekResult) {
+    /// reports the failure, the numbers stay put. Returns how many halves were
+    /// refilled (0 for a fully fresh payload) so the caller can keep a mixed
+    /// half out of the cache: a refilled `today` under a fresh stamp would
+    /// paint yesterday's numbers on the next cold start.
+    pub fn fill_missing_from(&mut self, last: &DeepseekResult) -> usize {
         let mut refilled = 0;
         if self.balance.is_none() {
             self.balance = last.balance.clone();
@@ -147,6 +150,7 @@ impl DeepseekResult {
         if refilled == 2 {
             self.fetched_at = last.fetched_at;
         }
+        refilled
     }
 }
 
@@ -316,7 +320,8 @@ mod tests {
     fn a_total_failure_keeps_the_last_good_timestamp() {
         let earlier = Local::now() - chrono::Duration::hours(6);
         let mut failed = DeepseekResult::default(); // stamps `now`
-        failed.fill_missing_from(&good(earlier));
+        let refilled = failed.fill_missing_from(&good(earlier));
+        assert_eq!(refilled, 2, "both halves came from the last-good payload");
         assert!(
             failed.balance.is_some(),
             "the last-good half is carried over"
@@ -335,7 +340,11 @@ mod tests {
             balance: Some(BalanceInfo::default()),
             ..Default::default()
         };
-        partial.fill_missing_from(&good(earlier));
+        let refilled = partial.fill_missing_from(&good(earlier));
+        assert_eq!(
+            refilled, 1,
+            "the usage half was refilled, so the mixed payload must not be cached"
+        );
         assert_ne!(partial.fetched_at, earlier, "one half really is new");
     }
 
