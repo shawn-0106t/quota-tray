@@ -160,7 +160,7 @@ fn no_token_error(expired: bool) -> &'static str {
 /// numbers must be readable: a present-but-empty `detail` (`null`, `{}` or
 /// words) is not content, and would otherwise read as a 0 % card.
 fn limits_entry_is_usable(entry: &Value) -> bool {
-    let usable_detail = entry.get("detail").is_some_and(detail_has_number);
+    let usable_detail = entry.get("detail").is_some_and(has_percentage_inputs);
     let usable_window = entry
         .get("window")
         .is_some_and(|window| window.get("duration").and_then(get_i64).is_some());
@@ -194,10 +194,33 @@ fn has_readable_numbers(obj: &Value) -> bool {
     any
 }
 
-/// A `detail` object carries something a card can draw: at least one readable
-/// finite number. An object with nothing readable (`detail: {}`) is not content.
-fn detail_has_number(detail: &Value) -> bool {
-    has_readable_numbers(detail)
+/// Can this object produce a percentage? It needs a readable `limit` plus a
+/// readable `used` or `remaining`, and no present field may be non-finite. A
+/// `detail` object with nothing readable (`{}`) is not content, and neither is
+/// a lone `remaining` that no percentage can be computed from.
+fn has_percentage_inputs(obj: &Value) -> bool {
+    let Some(map) = obj.as_object() else {
+        return false;
+    };
+    let mut limit = false;
+    let mut part = false;
+    for key in ["used", "limit", "remaining"] {
+        let Some(value) = map.get(key) else {
+            continue;
+        };
+        match number(value) {
+            Some(x) if x.is_finite() => {
+                if key == "limit" {
+                    limit = true;
+                } else {
+                    part = true;
+                }
+            }
+            Some(_) => return false,
+            None => {}
+        }
+    }
+    limit && part
 }
 
 /// An empty `limits` array is a legitimate new account; an array of values no
@@ -284,7 +307,7 @@ fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
     let detail = |entry: &Value| {
         entry
             .get("detail")
-            .filter(|d| detail_has_number(d))
+            .filter(|d| has_percentage_inputs(d))
             .map(parse_segment)
     };
     // A descriptor hit without a usable `detail` returns no card: falling back
@@ -307,10 +330,13 @@ fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
     limits.first().and_then(detail)
 }
 
-/// Does the entry name its window? A `window: null` is not a descriptor, so a
-/// payload that carries one on some entries is still "unnamed" for the rest.
+/// Does the entry name its window? A `window: null` is not a descriptor, and
+/// neither is `window: {}`: the same readable-duration rule the content guard
+/// uses keeps an empty object from hiding the `limits[0]` fallback.
 fn has_window_descriptor(entry: &Value) -> bool {
-    entry.get("window").is_some_and(Value::is_object)
+    entry
+        .get("window")
+        .is_some_and(|window| window.get("duration").and_then(get_i64).is_some())
 }
 
 /// `duration` 300 in minutes (the proto also allows seconds, so accept 18000).
@@ -351,13 +377,18 @@ fn parse_week(root: &Value) -> Option<QuotaSegment> {
         .map(|r| r * 100.0)
         .filter(|percent| percent.is_finite());
     match (root.get("usage").filter(|u| u.is_object()), ratio) {
-        (Some(usage), ratio) => {
+        // The console's own ratio is authoritative; a numberless `usage` only
+        // contributes resetTime.
+        (Some(usage), Some(percent)) => {
             let mut seg = parse_segment(usage);
-            if let Some(percent) = ratio {
-                seg.percent = percent;
-            }
+            seg.percent = percent;
             Some(seg)
         }
+        // Without the ratio, the block must be able to produce a percentage:
+        // a readable `limit` plus `used` or `remaining`. An empty object used to
+        // draw a confident 0 % beside a fresh five-hour card.
+        (Some(usage), None) if has_percentage_inputs(usage) => Some(parse_segment(usage)),
+        (Some(_), None) => None,
         (None, Some(percent)) => Some(QuotaSegment {
             percent,
             reset_at: None,
@@ -822,8 +853,10 @@ mod tests {
     #[test]
     fn hostile_numbers_never_emit_a_non_finite_percent() {
         let root = json!({ "usage": { "used": "1e999", "limit": "1" } });
-        let week = parse_week(&root).expect("week");
-        assert!(week.percent.is_finite(), "got {}", week.percent);
+        assert!(
+            parse_week(&root).is_none(),
+            "a non-finite input yields no card, never a non-finite percent"
+        );
     }
 
     #[test]
@@ -869,6 +902,7 @@ mod tests {
             json!({ "limits": [{ "detail": null }] }),
             json!({ "limits": [{ "detail": "oops" }] }),
             json!({ "limits": [{ "detail": {} }] }),
+            json!({ "limits": [{ "detail": { "remaining": "5" } }] }),
             json!({ "limits": [{ "window": {} }] }),
             json!({ "usage": { "used": null } }),
             json!({ "usages": { "limit_7d": {} } }),
@@ -896,6 +930,49 @@ mod tests {
         let older = quota_from_root(&json!({ "usage": { "used": "50", "limit": "100" } }));
         assert!(older.error.is_none());
         assert!(older.week.is_some());
+    }
+
+    /// The card guard is per card, not per payload: a readable five-hour card
+    /// must not turn a numberless `usage` into a confident 0 % week.
+    #[test]
+    fn a_numberless_usage_draws_no_week_card() {
+        let root = json!({
+            "limits": [{ "detail": { "used": "5", "limit": "100" } }],
+            "usage": {}
+        });
+        let result = quota_from_root(&root);
+        assert!(result.error.is_none());
+        assert!(result.five_hour.is_some());
+        assert!(result.week.is_none(), "no 0 % week from an empty usage");
+
+        let nan = json!({
+            "limits": [{ "detail": { "used": "5", "limit": "100" } }],
+            "usage": { "used": "NaN" }
+        });
+        assert!(quota_from_root(&nan).week.is_none());
+
+        // The console's own ratio still wins, even when `usage` is numberless.
+        let ratio = json!({
+            "limits": [{ "detail": { "used": "5", "limit": "100" } }],
+            "usages": { "limit_7d": { "used_ratio": 0.5 } },
+            "usage": {}
+        });
+        let week = quota_from_root(&ratio).week.expect("the ratio is a card");
+        assert!((week.percent - 50.0).abs() < 1e-9, "got {}", week.percent);
+    }
+
+    /// `window: {}` is not a descriptor: it must not suppress the limits[0]
+    /// fallback and hide a readable five-hour card.
+    #[test]
+    fn an_empty_window_object_is_not_a_descriptor() {
+        let root = json!({
+            "limits": [
+                { "detail": { "used": "5", "limit": "100" } },
+                { "detail": { "used": "60", "limit": "100" }, "window": {} }
+            ]
+        });
+        let seg = parse_five_hour(&root).expect("limits[0] is still the five-hour card");
+        assert!((seg.percent - 5.0).abs() < 1e-9, "got {}", seg.percent);
     }
 
     #[test]
