@@ -590,14 +590,27 @@ fn window_of(bucket: &Bucket) -> CacheWindow {
 pub async fn run(app: AppHandle) {
     let mut previous: Option<(u64, u64, u64, u64)> = None;
     let mut tick: u64 = 0;
+    let mut failing = false;
     loop {
         let scanned = if tick % 2 == 0 {
             tauri::async_runtime::spawn_blocking(scan).await
         } else {
             tauri::async_runtime::spawn_blocking(scan_known).await
-        }
-        .unwrap_or_default();
+        };
         tick += 1;
+        // A panicked or cancelled scan must not read as "the account has no
+        // usage": keep the previous numbers and report the failure instead of
+        // emitting `KimiUsage::default()` (the pane would blank for a tick on
+        // every failure; `get_skills` returns Err for the same reason).
+        let Ok(scanned) = scanned else {
+            if !failing {
+                crate::recovery::log("kimi-usage: scan task failed; keeping the previous numbers");
+                failing = true;
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            continue;
+        };
+        failing = false;
         let signature = scanned.signature();
         {
             let st = app.state::<AppState>();
