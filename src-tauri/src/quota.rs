@@ -248,11 +248,13 @@ fn has_window_descriptor(entry: &Value) -> bool {
 }
 
 /// `duration` 300 in minutes (the proto also allows seconds, so accept 18000).
+/// Read through `get_i64`: PLAN §5.1 models payload numbers as strings with a
+/// numeric fallback, so a `"300"` must not drop the five-hour card.
 fn is_five_hour_window(entry: &Value) -> bool {
     let Some(window) = entry.get("window") else {
         return false;
     };
-    let duration = window.get("duration").and_then(|d| d.as_i64());
+    let duration = window.get("duration").and_then(get_i64);
     let unit = window.get("timeUnit").and_then(|u| u.as_str());
     matches!(
         (duration, unit),
@@ -645,6 +647,27 @@ mod tests {
             ]
         });
         let seg = parse_five_hour(&root).expect("the 300-minute entry");
+        assert!((seg.percent - 1.0).abs() < 1e-9, "got {}", seg.percent);
+    }
+
+    /// PLAN §5.1 / SPEC §16.3: payload numbers are strings with a numeric
+    /// fallback, so the window descriptor's `duration` must read `"300"` too —
+    /// `as_i64` alone dropped the five-hour card on such a payload.
+    #[test]
+    fn a_string_shaped_window_duration_is_still_the_five_hour_window() {
+        let root = json!({
+            "limits": [
+                {
+                    "window": { "duration": "10080", "timeUnit": "UNIT_MINUTE" },
+                    "detail": { "used": "60", "limit": "100" }
+                },
+                {
+                    "window": { "duration": "300", "timeUnit": "UNIT_MINUTE" },
+                    "detail": { "used": "1", "limit": "100" }
+                }
+            ]
+        });
+        let seg = parse_five_hour(&root).expect("the string-shaped 300-minute entry");
         assert!((seg.percent - 1.0).abs() < 1e-9, "got {}", seg.percent);
     }
 
