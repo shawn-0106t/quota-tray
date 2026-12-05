@@ -28,13 +28,14 @@ the English notes first, then the Chinese mirror.
 - The five-hour window descriptor read `duration` as an integer only, so a
   string-shaped `"300"` dropped the card; it now uses the same number-or-string
   reader as the rest of the payload.
-- A 200 body whose recognised key carries the wrong type (`{"limits":"oops"}`)
-  read as an empty account and overwrote the last-good numbers; it is a failed
-  fetch now.
-- A partial DeepSeek failure (one half refilled from last-good) no longer writes
-  `deepseek-cache.json`: a cold start cleared the error fields and painted
-  yesterday's `today` under a fresh stamp (PLAN §5.2: today may be missing,
-  never invented).
+- A 200 body whose recognised key carries the wrong type or no usable content
+  (`{"limits":"oops"}`, `{"limits":[1]}`, `{"usage":{}}`) read as an empty
+  account and overwrote the last-good numbers; it is a failed fetch now.
+- A DeepSeek failure that carries the usage half over from last-good no longer
+  writes `deepseek-cache.json`: a cold start cleared the error fields and
+  painted yesterday's `today` under a fresh stamp (PLAN §5.2: today may be
+  missing, never invented). A carried balance still caches — it has no per-day
+  claim.
 - The command-ACL gate now fails on an over-grant too — a command granted to a
   window whose page never calls it — not only on a missing grant.
 - Docs and scripts: `SECURITY.md` describes the per-window app-command ACL that
@@ -60,10 +61,12 @@ the English notes first, then the Chinese mirror.
   全零快照；现在保留上期数字，并只记一次日志。
 - **修复**：5 小时窗口描述符只按整数读 `duration`，字符串型 `"300"` 会让卡片消失；现在与
   报文其余数字一样走 number-or-string 读取。
-- **修复**：200 报文里被识别的键类型不对（如 `{"limits":"oops"}`）会被当成空账号并覆盖
-  last-good 数字；现在按 `parse-error` 处理。
-- **修复**：DeepSeek 只有一半失败时（另一半从 last-good 回填）不再写 `deepseek-cache.json`：
-  冷启动会清掉错误字段，把昨天的 `today` 盖上新的时间戳（PLAN §5.2：today 宁可缺，不可假）。
+- **修复**：200 报文里被识别的键类型不对或没有可用内容（`{"limits":"oops"}`、
+  `{"limits":[1]}`、`{"usage":{}}`）会被当成空账号并覆盖 last-good 数字；现在按
+  `parse-error` 处理。
+- **修复**：DeepSeek 失败时若 usage 半边从 last-good 回填，不再写 `deepseek-cache.json`：
+  冷启动会清掉错误字段，把昨天的 `today` 盖上新的时间戳（PLAN §5.2：today 宁可缺，
+  不可假）；回填的余额没有按日口径，仍可缓存。
 - **修复**：命令 ACL gate 现在对「过度授权」同样失败——页面从不调用的命令被授予某个窗口
   也算缺口，不再只查漏授。
 - **文档与脚本**：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md`

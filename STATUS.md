@@ -1,6 +1,6 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-05**，`main` = `90a29dd`（PR #40 合并后），**v1.0.6 已发布**（2026-12-03，Latest；tag 指向 `5b70e1b`，草稿由 `release.yml` 生成、人工 Publish）。测试 **97** 个。本分支 `fix/full-review-findings` 修完全量复审两轮共 4 major + 17 minor，待 PR 合并。
+> 快照：**2026-12-05**，`main` = `90a29dd`（PR #40 合并后），**v1.0.6 已发布**（2026-12-03，Latest；tag 指向 `5b70e1b`，草稿由 `release.yml` 生成、人工 Publish）。测试 **98** 个。本分支 `fix/full-review-findings` 修完两轮全量复审 + 一次复核，共 4 major + 20 minor，待 PR 合并。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
 > 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并本 PR；之后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.6`），REVIEW-REPORT 的 5 minor / 3 nit 与 #34 的遗留项仍在。**
 
@@ -34,10 +34,10 @@
   - **扫描任务失败保留上期**：`kimi_usage` 不再 `unwrap_or_default()`（`JoinError` 即取消；release 下 panic 走 abort），保留上一份数字并只记一次日志。
   - **第二轮 Major 1**：gate 被占用时轮询循环原会把 last-good 当成整轮成功、直接睡满周期，在途抓取失败后的 30 s 重试又因代际过期被丢弃；现在 `safe_refresh` 用 `None` 表示「已有抓取在途」，循环保持 2 s 短 tick，gate 释放后立即重取。
   - **第二轮 Major 2**：DeepSeek 的调度代际改在 `acquire_gate` **之后**（fetch 开始时）读取；凭证刷新在 gate 上等待期间保存设置，不再丢掉它自己的 retime。
-  - **第二轮 Minor**：`clear-failed` 提示的丢弃改由事件载荷（`saved` / `cleared` / `clear-failed`）驱动——成功登录或手工保存会清掉旧提示，凭据不可读时也保留；DeepSeek 只有一半失败时不再写缓存（避免冷启动把昨天的 `today` 盖上新时间戳）；200 报文识别键类型不对按 `parse-error`；ACL gate 对过度授权同样失败；review pack 补两个 range fixture 并去掉硬编码的 fixed 清单；AGENTS 测试数改 97。
+  - **第二轮 Minor**：`clear-failed` 提示的丢弃改由事件载荷驱动（`saved` / `cleared` 才丢，未知值保留；成功登录或手工保存会清掉旧提示；凭据不可读时也保留）；DeepSeek 的 usage 半边从 last-good 回填时不写缓存（避免冷启动把昨天的 `today` 盖上新时间戳；余额不受影响）；200 报文识别键类型不对或内容不可用（`{"limits":[1]}`、`{"usage":{}}`）按 `parse-error`；ACL gate 对过度授权同样失败；review pack 补两个 range fixture 并去掉硬编码的 fixed 清单；AGENTS 测试数改 98。
   - **5 小时描述符字符串 duration**：`is_five_hour_window` 走 `get_i64`，新增测试 `a_string_shaped_window_duration_is_still_the_five_hour_window`。
   - 文档/脚本：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md` 修正联网参数说明；README host 清单补 `moonshotai.github.io`；review pack 契约加 `SECURITY.md` / `NOTICE`；release zip 非 git 兜底排除 `REVIEW-PACK.md`；`no-user-token` 红色记为 PLAN §3.5 / AGENTS 的既定例外。
-- `scripts/gates.sh` 全绿（97 tests）；`tsc`、`vite build`、contrast、ACL、fmt、clippy、`cargo test` 均过。
+- `scripts/gates.sh` 全绿（98 tests）；`tsc`、`vite build`、contrast、ACL、fmt、clippy、`cargo test` 均过。
 
 ### REVIEW-REPORT 的 L 组（PR #36，已合并）
 
