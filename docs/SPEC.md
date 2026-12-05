@@ -504,8 +504,8 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 3. 两者皆无 → 返回 `QuotaResult{ Error = "no-token" }`
 
 ### 16.3 响应 JSON 解析
-- **5 小时段**：`root.limits`（数组，取第 0 个元素的 `detail` 对象）→ `ParseSegment`
-- **周段**：`root.usage`（对象）→ `ParseSegment`；百分比优先取 `root.usages.limit_7d.used_ratio`（小数，0.0013 = 0.13%，控制台自己的口径），没有则用 `usage` 的 `used`/`limit`，再没有则用 `limit - remaining`（2026-11-19 的线上报文只有整数 `limit`/`remaining`，没有 `used`）
+- **5 小时段**：`root.limits` 数组先按 `window` descriptor 选（300 分钟 / 18000 秒）；没有任何 descriptor 时才回退第 0 个元素的 `detail`；有 descriptor 但都不是 5 小时 ⇒ 空卡（REVIEW-REPORT L4）。`detail` 必须能读出 `limit` 加 `used` 或 `remaining`，`{}` / 畸形值不画卡。
+- **周段**：百分比优先取 `root.usages.limit_7d.used_ratio`（小数，0.0013 = 0.13%，控制台自己的口径）；没有它时，`root.usage` 必须能读出 `limit` 加 `used` 或 `remaining` 才画卡（`used` 缺失时按 `max(0, limit - remaining)`）；再没有可读输入 ⇒ 不画周卡，不再默认 0%。
 - `ParseSegment`：`percent = used/limit*100`（`used`、`limit` 兼容数字或数字字符串，缺失按 0；`used` 缺失时按 `max(0, limit - remaining)` 推导；`limit<=0` 时按 1 防除零）；**非有限百分比归零**——敌意字符串（如 `"1e999"`、`"NaN"`）可解出 inf/NaN，非 `IsFinite` 的百分比一律置 0；`resetTime`（字符串，`DateTimeOffset.TryParse`）→ `ResetAt`
 - **Extra Usage**：`root.booster_wallet`（对象；2026-11-19 起线上是 proto 的 snake_case 顶层键，旧的 `root.boosterWallet` 仍然兼容——钱包内部字段一律 camelCase，只有最外层这一个键不同）：
   - 非对象/缺失 → `State = NotActivated`（"Not activated"）

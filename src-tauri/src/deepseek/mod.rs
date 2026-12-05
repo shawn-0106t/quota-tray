@@ -167,9 +167,9 @@ impl DeepseekResult {
             refilled.usage = true;
         }
         // Nothing fresh arrived, so this result still describes the last good
-        // fetch and must not claim a new timestamp: `save_cache` writes it, and
-        // a restart would then print the old numbers as "Updated <now>"
-        // (PLAN §3.1's cross-session rule depends on this staying put).
+        // fetch and must not claim a new timestamp; the caller writes the cache
+        // only when the usage half is fresh (PLAN §3.1's cross-session rule
+        // depends on this staying put).
         if !fresh {
             self.fetched_at = last.fetched_at;
         }

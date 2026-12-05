@@ -97,6 +97,12 @@ the English notes first, then the Chinese mirror.
 - The inherited SPEC no longer claims docs-only pushes skip CI, the ACL comment
   stops claiming `close_login` is dispatched, and the generated all-windows
   demo includes the new drift line.
+- `Clear` now needs an on-disk marker: if both credential files were absent and
+  both writes failed, the command reported success and the one-time legacy
+  import could resurrect the credentials on the next load.
+- Docs: PLAN records the five-minute usage-event heartbeat, the per-half cache
+  rule and the App settings section; SPEC §16.3's quota parsing matches the
+  current guards.
 - The command-ACL gate now fails on an over-grant too — a command granted to a
   window whose page never calls it — not only on a missing grant.
 - Docs and scripts: `SECURITY.md` describes the per-window app-command ACL that
@@ -172,6 +178,10 @@ the English notes first, then the Chinese mirror.
   `limits[0]` 回退之外。
 - **文档**：继承的 SPEC 不再声称纯文档 push 跳过 CI；ACL 注释不再声称 `close_login`
   由 `menu_action` 派发；生成的 all-windows demo 补上了新的漂移提示行。
+- **修复**：`Clear` 现在要求磁盘上留有标记文件——如果两份凭证文件本来都不存在、两次写入
+  又都失败，命令会报失败，而不是让一次性 legacy import 在下次 load 时把凭证复活。
+- **文档**：PLAN 补上 5 分钟用量事件心跳、按半边的缓存规则与 App 设置分区；SPEC §16.3
+  的配额解析改为与当前守卫一致。
 - **修复**：命令 ACL gate 现在对「过度授权」同样失败——页面从不调用的命令被授予某个窗口
   也算缺口，不再只查漏授。
 - **文档与脚本**：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md`
