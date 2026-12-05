@@ -1,13 +1,13 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-05**，`main` = `90a29dd`（PR #40 合并后），**v1.0.6 已发布**（2026-12-03，Latest；tag 指向 `5b70e1b`，草稿由 `release.yml` 生成、人工 Publish）。测试 **109** 个。本分支 `fix/full-review-findings` 已处理七轮复审（五轮证伪 + 两轮中性）的 10 major + 50 minor；剩余 backlog 5 项：`usageBase` 单字段（review-m4）、skills reload、env-note priority、unreadable-root prune、dead `close_login`。
+> 快照：**2026-12-05**，`main` = `ee61f61`（PR #41 squash 合并），**v1.0.6 已发布**（2026-12-03，Latest）；**v1.0.7 发布准备中**（版本载体与 CHANGELOG 已定，release PR 待合并）。测试 **109** 个。七轮复审（五轮证伪 + 两轮中性）共 10 major + 50 minor（其中 3 项来自第二轮后的复核）已处理；剩余 backlog 5 项：`usageBase` 单字段（review-m4）、skills reload、env-note priority、unreadable-root prune、dead `close_login`。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
-> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并本 PR；之后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.6`），REVIEW-REPORT 的 5 minor / 3 nit 与 #34 的遗留项仍在。**
+> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并 release PR → tag `v1.0.7` → 检查 draft 并 Publish；之后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.7`）。**
 
 ## 现在的位置
 
-- `main` = `90a29dd`（2026-12-03，PR #40 合并：v1.0.6 的记录与 draft-asset trap 归档）；**最新已发布 release = v1.0.6**（2026-12-03），上一个版本是 v1.0.5（2026-11-29）。
-- **无 open PR**（#38、#39 均已合并）。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
+- `main` = `ee61f61`（2026-12-05，PR #41 squash 合并：七轮复审的全部修复 + 格式漂移提示），`chore/release-1.0.7` 准备中；**最新已发布 release = v1.0.6**（2026-12-03），上一个版本是 v1.0.5（2026-11-29）。
+- **仅 PR #42（release 1.0.7）open**；#38、#39 已合并。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
 - 六个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
 | PR | 提交 | 内容 |
@@ -19,7 +19,7 @@
 | #35 | `954d403` | REVIEW-REPORT M1–M5 + L5（凭证刷新等待闸门、日志/索引降噪、索引迁到 config_dir、base 用 `Url` 解析、release 只读构建 + 写权限发布） |
 | #36 | `037c1ed` | REVIEW-REPORT L1–L4、L7、L8（表头优先级、`*Live` 守卫、Clear 删缓存、5h 窗口规则、`1000K`、ACL 解析器） |
 
-- 版本载体 **1.0.6**；`CHANGELOG.md` 顶部是 `## [Unreleased]`（本轮的 7 条修复，英中对照），`## [1.0.6] — 2026-12-03` 已发布段在下面。
+- 版本载体 **1.0.7**；`CHANGELOG.md` 顶部是 `## [1.0.7] — 2026-12-05`（英中对照），`## [1.0.6] — 2026-12-03` 已发布段在下面。
 - `REVIEW-PACK.md` 是 gitignored 的生成物（`scripts/make_review_pack.py`），给外部 reviewer 用。上一轮按 `--diff-from v1.0.5` 生成（1014 KB / 20700 行）；下一次要用时重生成。
 
 ## 这一轮做了什么（v1.0.5 → main / PR #34–#36）
@@ -233,7 +233,8 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 
 ## 下一步
 
-1. **review 的 5 minor / 3 nit 仍未动**：`release.yml` 的 `timeout-minutes: 90`、PLAN 里 today 的措辞收窄（review-m2）、range 整体失效与 `token-expired` 无退避（review-m1）、窗口描述符尾部追加风险（review-m3）、四份文档共用 base（review-m4）。
-2. **#34 独立审查的遗留**（与上面 `REVIEW-REPORT` 的编号无关）：today 窗口失败拖垮月合计的行为改法（`UsageInfo` 加 today 错误字段，让月数据单独存活）、`verify_user_token` 顺带探一次 range、cost 的 `data[0].currency` 校验、`data: [{currency}]` 这种空区间变体，以及不可达分支的测试与 DST/负偏移注释。
-3. **Slint 分支**：H2 与它无关（那边没有 `check_cached`），仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时要一起带上。
-4. **下次改动**：把本文件的 main 指针更新到 v1.0.6 之后的实际值（本文档的这一版是在 `5b70e1b` 之后、docs PR 之前写的）。
+1. **v1.0.7 发布**：合并 `chore/release-1.0.7` → push tag `v1.0.7` → 检查 draft（`QuotaTray.exe`、source zip、`SHA256SUMS.txt`、notes）→ 手动 Publish。
+2. **review 的 5 minor / 3 nit**：`release.yml` 的 `timeout-minutes: 90`、PLAN 里 today 的措辞收窄（review-m2）、range 整体失效与 `token-expired` 无退避（review-m1）、窗口描述符尾部追加风险（review-m3）、四份文档共用 base（review-m4）。
+3. **#34 独立审查的遗留**（与上面 `REVIEW-REPORT` 的编号无关）：today 窗口失败拖垮月合计的行为改法（`UsageInfo` 加 today 错误字段，让月数据单独存活）、`verify_user_token` 顺带探一次 range、cost 的 `data[0].currency` 校验、`data: [{currency}]` 这种空区间变体，以及不可达分支的测试与 DST/负偏移注释。
+4. **Slint 分支**：H2 与它无关（那边没有 `check_cached`），仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时要一起带上。
+5. **main 指针**：已更新到 `ee61f61`；`v1.0.7` tag 后如有 squash 变更再核对一次。
