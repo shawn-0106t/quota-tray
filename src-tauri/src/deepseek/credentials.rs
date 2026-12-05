@@ -228,10 +228,16 @@ pub fn clear() -> bool {
     if old != shared_file() && (old.exists() || !wrote) {
         let _ = write_to(&old, &file);
     }
-    // Every copy the app or the other build can read must be empty, not just
-    // the one `read_raw` stops at: a successful shared write used to hide a
-    // pre-split private copy the other build still reads.
-    !copies_hold_values(&shared_file(), &private_file())
+    // The empty file is the marker the one-time legacy import checks. "No
+    // readable values" alone is not enough: if neither file exists and both
+    // writes failed, the import would run again and resurrect the credentials.
+    clear_landed(&shared_file(), &private_file())
+}
+
+/// Cleared means: a marker file exists (so the legacy import stays off) and
+/// neither readable copy still holds a value.
+fn clear_landed(shared: &Path, private: &Path) -> bool {
+    (shared.exists() || private.exists()) && !copies_hold_values(shared, private)
 }
 
 /// Does either readable copy still hold a value? `read_raw` stops at the shared
@@ -537,6 +543,23 @@ mod tests {
         );
         fs::write(&private, r#"{"v":1,"apiKey":"","userToken":""}"#).expect("private");
         assert!(!copies_hold_values(&shared, &private));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// "No readable values" is not enough: without a marker file the one-time
+    /// legacy import would run again and resurrect the credentials.
+    #[test]
+    fn a_clear_needs_the_marker_on_disk() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-marker-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("temp dir");
+        let shared = dir.join("shared.json");
+        let private = dir.join("private.json");
+        assert!(!clear_landed(&shared, &private), "no marker, no clear");
+        fs::write(&shared, r#"{"v":1,"apiKey":"","userToken":""}"#).expect("marker");
+        assert!(clear_landed(&shared, &private));
+        fs::write(&private, r#"{"v":1,"apiKey":"sk-old","userToken":""}"#).expect("private");
+        assert!(!clear_landed(&shared, &private), "a value survives");
         let _ = fs::remove_dir_all(&dir);
     }
 }
