@@ -183,6 +183,12 @@ const NO_API_KEY = 'no-api-key';
 const NO_USER_TOKEN = 'no-user-token';
 const NO_TOKEN = 'no-token';
 
+/** A balance code the user has to fix. "Not configured" is configuration, not
+    a failure (PLAN §5.3), so red stays off it in both balance branches. */
+function balanceErrorIsFailure(code: string | null | undefined): boolean {
+  return code != null && code !== NO_API_KEY && code !== NO_USER_TOKEN && code !== NO_TOKEN;
+}
+
 function balanceStatusText(code: string | null | undefined): string {
   switch (code) {
     case null:
@@ -294,8 +300,13 @@ function renderDeepseek(r: DeepseekResult | null): void {
     lastCurrency = b.currency;
     total.textContent = fmtMoney(b.total, b.currency);
     totalNum.classList.toggle('is-danger', isLowBalance(b.total, b.isAvailable));
-    status.textContent = b.isAvailable ? 'Available' : 'Insufficient balance';
-    status.classList.toggle('bad', !b.isAvailable);
+    // The number can be last-good while this refresh failed (PLAN §5.3); the
+    // status line must then name the error instead of reading "Available" off
+    // the stale `isAvailable` flag. Numbers stay, the status explains.
+    const err = r?.balanceError ?? null;
+    status.textContent =
+      err != null ? balanceStatusText(err) : b.isAvailable ? 'Available' : 'Insufficient balance';
+    status.classList.toggle('bad', err != null ? balanceErrorIsFailure(err) : !b.isAvailable);
     detail.textContent = `Granted ${fmtMoney(b.granted, b.currency)} · Topped up ${fmtMoney(b.toppedUp, b.currency)}`;
     detail.hidden = false;
   } else {
@@ -306,10 +317,7 @@ function renderDeepseek(r: DeepseekResult | null): void {
     // "Not configured" is configuration, not a failure: red is reserved for the
     // states the user has to fix (PLAN §5.3), and the header already paints this
     // one neutrally — the body must agree with it.
-    status.classList.toggle(
-      'bad',
-      code != null && code !== NO_API_KEY && code !== NO_USER_TOKEN && code !== NO_TOKEN,
-    );
+    status.classList.toggle('bad', balanceErrorIsFailure(code));
     detail.textContent = code === NO_API_KEY ? 'API key not set' : '';
     detail.hidden = detail.textContent === '';
   }
