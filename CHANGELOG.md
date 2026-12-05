@@ -48,6 +48,11 @@ the English notes first, then the Chinese mirror.
   painted yesterday's `today` under a fresh stamp (PLAN §5.2: today may be
   missing, never invented). A carried balance still caches — it has no per-day
   claim.
+- An all-zero DeepSeek month is checked against the raw body now: when the
+  month and today aggregates are zero but a model row still carries a positive
+  non-`REQUEST` value, the pane says the response format may have changed (and
+  points at Settings' update check) instead of drawing a quiet month;
+  `webview.log` gets one line per process (PLAN §6.4 layer 4).
 - The command-ACL gate now fails on an over-grant too — a command granted to a
   window whose page never calls it — not only on a missing grant.
 - Docs and scripts: `SECURITY.md` describes the per-window app-command ACL that
@@ -87,6 +92,9 @@ the English notes first, then the Chinese mirror.
 - **修复**：DeepSeek 失败时若 usage 半边从 last-good 回填，不再写 `deepseek-cache.json`：
   冷启动会清掉错误字段，把昨天的 `today` 盖上新的时间戳（PLAN §5.2：today 宁可缺，
   不可假）；回填的余额没有按日口径，仍可缓存。
+- **新增**：DeepSeek 全零月份现在会对照原始报文检查——month 与 today 聚合全为 0、
+  但模型行仍有非 `REQUEST` 正数时，面板提示「响应格式可能已变化」，并指向设置窗的版本
+  检查，而不是画成一个安静的月份；`webview.log` 每个进程只记一行（PLAN §6.4 第 4 层）。
 - **修复**：命令 ACL gate 现在对「过度授权」同样失败——页面从不调用的命令被授予某个窗口
   也算缺口，不再只查漏授。
 - **文档与脚本**：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md`

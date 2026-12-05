@@ -248,7 +248,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 2. **候选链**：常量之外准备候选（`/api/v0/usage` → `/api/v1/usage` …），遇 404/410 逐个试，成功后写入 `shared_dir()/deepseek-endpoints.json`，之后优先用记住的。
 3. **从登录窗学习**：hook 已经能看到 console 发出的每个请求；除 `Authorization` 外，把该请求的 `{url, 方法, 非敏感头}` 记成模板（token 仍只进 `deepseek-credentials.json`），路径/参数名/`x-*` 头都能自愈。
    2026-11-14 落地范围：**学习 `usage` 基础路径与 `x-app-version`**，写进 `shared_dir()/deepseek-endpoints.json`（`usageBase` / `appVersion` / `learnedAt`）；`usageBase` 取「去掉 `/amount`、`/cost` 之后的前缀」，只接受 `https://platform.deepseek.com/…/usage` 形式，`appVersion` 只接受 24 字符以内的 `[A-Za-z0-9._-]`——值来自远程页面，必须能挡住头注入。学到的基础路径与 `fetch_usage_body` 记住的端点是同一个字段，下次请求直接用它打头。页内只在签名（URL + 版本）变化时才上报，避免 console 自己轮询时反复触发。其余参数名/自定义头暂不学习，等真出现漂移再扩。
-4. **兜底提示**：HTTP 200 但每个模型聚合全为 0、而响应体明显有数据时，面板显示"响应格式可能已变化，点此重新同步"。
+4. **兜底提示**（2026-12-05 落地）：HTTP 200 但 month + today 聚合全为 0、而原始月报文的模型行里仍有非 `REQUEST` 的正数时，`fetch_usage` 在 `apply_today` 之后调用 `usage_looks_unparsed` 置 `UsageInfo.usage_suspect`；面板用中性提示替换空列表：`Usage may be incomplete — the response format may have changed. Check for updates in Settings.`，并只在每个进程写一次 `webview.log`。它是诚实信号，不是失败：数字不改、不触发 30 s 重试。重取不会修复格式漂移（同一解析器），所以动作指向设置窗的版本检查，而不是「重新同步」。
 
 边界：若上游改为服务端签名/设备指纹/验证码，静态重放无效，只能靠同进程 WebView2 的真实会话，或改抓页面数据。
 
