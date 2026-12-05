@@ -148,6 +148,13 @@ function renderDeepseek(ds: CredentialStatus['deepseek']): void {
       'Values come from DEEPSEEK_API_KEY / DEEPSEEK_USER_TOKEN — Clear does not remove them.';
     note.dataset.owner = 'env';
     note.hidden = false;
+  } else if (note.dataset.owner === 'clear-failed' && configured) {
+    // The write failed, so the stored values are still there and `configured`
+    // stays true: this note must survive the `deepseek-credentials-changed`
+    // refresh that lands after the command returns (the event is emitted
+    // before the rejection). A later successful Clear or manual save
+    // replaces it.
+    note.hidden = false;
   } else if (note.dataset.owner === 'clear' && !configured) {
     note.hidden = false;
   } else {
@@ -290,6 +297,17 @@ function showCredNote(text: string, bad: boolean): void {
   reportHeight();
 }
 
+/** A successful save makes an earlier failed Clear's note stale. */
+function dropClearFailedNote(): void {
+  const note = el('ds-note');
+  if (note.dataset.owner === 'clear-failed') {
+    note.textContent = '';
+    note.hidden = true;
+    delete note.dataset.owner;
+    reportHeight();
+  }
+}
+
 /** Manual fallback: verify each non-empty field, save only what passes. */
 async function saveCredentials(): Promise<void> {
   const fields = [
@@ -320,6 +338,7 @@ async function saveCredentials(): Promise<void> {
     button.disabled = false;
     button.textContent = 'Save credentials';
   }
+  if (values.length > problems.length) dropClearFailedNote();
   if (problems.length > 0) {
     showCredNote(problems.join(' · '), true);
   } else {
@@ -398,13 +417,15 @@ window.addEventListener('DOMContentLoaded', async () => {
       })
       .catch((error) => {
         // The write failed (read-only volume, a lock): the stored values are
-        // still there, so the "Cleared" note would be a lie.
+        // still there, so the "Cleared" note would be a lie. The owner is
+        // distinct from `clear` because this note must survive the status
+        // refresh the failure's own event triggers (see `renderDeepseek`).
         const note = el('ds-note');
         note.textContent =
           error === 'save-failed'
             ? 'Could not write the credential file — not cleared.'
             : 'Clear failed.';
-        note.dataset.owner = 'clear';
+        note.dataset.owner = 'clear-failed';
         note.hidden = false;
         reportHeight();
       });
