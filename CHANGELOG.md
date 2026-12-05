@@ -49,10 +49,26 @@ the English notes first, then the Chinese mirror.
   missing, never invented). A carried balance still caches — it has no per-day
   claim.
 - An all-zero DeepSeek month is checked against the raw body now: when the
-  month and today aggregates are zero but a model row still carries a positive
-  non-`REQUEST` value, the pane says the response format may have changed (and
-  points at Settings' update check) instead of drawing a quiet month;
-  `webview.log` gets one line per process (PLAN §6.4 layer 4).
+  month aggregates are zero but the raw `total` rows still carry a positive
+  non-`REQUEST` value (`days[]` is never evidence), the pane says the response
+  format may have changed (and points at Settings' update check) instead of
+  drawing a quiet month; `webview.log` gets one line per process (PLAN §6.4
+  layer 4).
+- A "today" range document answering the month URL is rejected before the base
+  is remembered: both endpoints share the `data.biz_data` envelope, and
+  accepting one parsed it as an all-zero month, cached the zero and pinned that
+  base (PLAN §5.2's per-document rule).
+- A half whose own error is `no-api-key` / `no-user-token` is no longer refilled
+  from last-good: a stale balance no longer sits under "Not configured".
+- A named five-hour entry with an empty `detail` object yields no card, and
+  `window: {}` no longer counts as usable content.
+- `Clear` verifies both readable copies; a pre-split private file the other
+  build still reads cannot be reported as cleared.
+- The Kimi usage event also fires every five minutes, so the pane's "scanned"
+  stamp cannot freeze on a healthy but idle scan.
+- Stale comments/docs: the gate description (`None`, not last-good), the
+  polling doc and test message, and PLAN's index line now says digest
+  (schema v4).
 - The command-ACL gate now fails on an over-grant too — a command granted to a
   window whose page never calls it — not only on a missing grant.
 - Docs and scripts: `SECURITY.md` describes the per-window app-command ACL that
@@ -92,9 +108,23 @@ the English notes first, then the Chinese mirror.
 - **修复**：DeepSeek 失败时若 usage 半边从 last-good 回填，不再写 `deepseek-cache.json`：
   冷启动会清掉错误字段，把昨天的 `today` 盖上新的时间戳（PLAN §5.2：today 宁可缺，
   不可假）；回填的余额没有按日口径，仍可缓存。
-- **新增**：DeepSeek 全零月份现在会对照原始报文检查——month 与 today 聚合全为 0、
-  但模型行仍有非 `REQUEST` 正数时，面板提示「响应格式可能已变化」，并指向设置窗的版本
-  检查，而不是画成一个安静的月份；`webview.log` 每个进程只记一行（PLAN §6.4 第 4 层）。
+- **新增**：DeepSeek 全零月份现在会对照原始报文检查——month 聚合全为 0（today 不参与
+  判定，`days[]` 也不算证据）、但原始 `total` 行仍有非 `REQUEST` 正数时，面板提示
+  「响应格式可能已变化」，并指向设置窗的版本检查，而不是画成一个安静的月份；
+  `webview.log` 每个进程只记一行（PLAN §6.4 第 4 层）。
+- **修复**：`today` 的 range 文档若答在 month URL 上，会在记住 base 之前被拒——两个端点
+  共用 `data.biz_data` 信封，接受它会把它解析成全零月份、写入缓存并钉住那个 base
+  （PLAN §5.2 的逐文档规则）。
+- **修复**：自己那半是 `no-api-key` / `no-user-token` 时，不再从 last-good 回填——旧余额
+  不会再挂在「Not configured」下面。
+- **修复**：命名 5 小时条目的 `detail` 是空对象时不再画出 0% 卡片；`window: {}` 也不再
+  算作可用内容。
+- **修复**：`Clear` 现在检查两份可读副本；另一构建仍在读的 pre-split 私有文件不会让
+  「已清除」成为假话。
+- **修复**：Kimi 用量事件每 5 分钟也发一次心跳，健康但空闲的扫描不会让面板的
+  「scanned」时间戳冻结。
+- **文档**：闸门注释改为 `None`（不再是 last-good）、polling 文档与测试消息、PLAN 的
+  索引行改为摘要（schema v4）。
 - **修复**：命令 ACL gate 现在对「过度授权」同样失败——页面从不调用的命令被授予某个窗口
   也算缺口，不再只查漏授。
 - **文档与脚本**：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md`

@@ -165,7 +165,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
   - 解码速度 = `Σoutput ÷ ΣllmServerDecodeMs`（`event` 记录里的每次调用计时），首 token = 平均 `llmServerFirstTokenMs`。这是**服务端解码阶段的平均速度**，不是墙上时钟吞吐。
   - 窗口只有两个：**最近 7 天**（含今天）与**今天**，按 `time`（epoch ms）落到本地日历日。
   - 只读 `usage` 相关字段，绝不成段保留对话内容；`message.meta.usage` 是同一组数字的副本、`usageScope=session` 是会话合计，两者都不计，否则翻倍。
-  - 索引 `config_dir()/kimi-usage.json`：每个文件记录已读字节长度、mtime、末尾字节与按天的小计。**不共享**——两个 Quota Tray 构建对该文件的 schema 版本不同（Slint 分支写 `v: 1`、没有 tail、读取时不校验版本），共享只会让双方互相丢弃或误续游标（REVIEW-REPORT M5，2026-12-03 VERIFY）；数字仍由同一批日志算出，两边一致。追加只读新字节；文件变短或等长重写则清掉它的小计重扫；只保留 30 天。原子写与其他所有自有 JSON 文件共用 `settings::write_atomic`——临时文件就在目标旁边（不是 `shared_dir()`）：跨卷 `rename` 会失败，失败被吞掉时索引永远不落盘，**奇数 tick 的 `scan_known` 从空索引开始（面板掉到 0，并发出一条全零事件），偶数 tick 的全量扫描再补回真值**——数字每两分钟在 0 与真值之间跳，走树也一次没省下。后台任务启动先走一次全量（走树约 0.1 s + 首次读约 1 s），之后**每分钟一次、隔分钟走一次目录树**（走树约 0.1 s，只 stat 约 30 ms），数字变了才发 `kimi-usage-updated`。
+  - 索引 `config_dir()/kimi-usage.json`：每个文件记录已读字节长度、mtime、末尾字节的 FNV-1a 摘要（schema v4，不存原始字节）与按天的小计。**不共享**——两个 Quota Tray 构建对该文件的 schema 版本不同（Slint 分支写 `v: 1`、没有 tail、读取时不校验版本），共享只会让双方互相丢弃或误续游标（REVIEW-REPORT M5，2026-12-03 VERIFY）；数字仍由同一批日志算出，两边一致。追加只读新字节；文件变短或等长重写则清掉它的小计重扫；只保留 30 天。原子写与其他所有自有 JSON 文件共用 `settings::write_atomic`——临时文件就在目标旁边（不是 `shared_dir()`）：跨卷 `rename` 会失败，失败被吞掉时索引永远不落盘，**奇数 tick 的 `scan_known` 从空索引开始（面板掉到 0，并发出一条全零事件），偶数 tick 的全量扫描再补回真值**——数字每两分钟在 0 与真值之间跳，走树也一次没省下。后台任务启动先走一次全量（走树约 0.1 s + 首次读约 1 s），之后**每分钟一次、隔分钟走一次目录树**（走树约 0.1 s，只 stat 约 30 ms），数字变了才发 `kimi-usage-updated`。
   - 与 DeepSeek 的口径差异必须写在界面上：DeepSeek 是账号级（平台控制台聚合），Kimi 是**本机 CLI**——面板标签写 `Cache 7d · local`。
 
 ### 5.2 DeepSeek
@@ -248,7 +248,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 2. **候选链**：常量之外准备候选（`/api/v0/usage` → `/api/v1/usage` …），遇 404/410 逐个试，成功后写入 `shared_dir()/deepseek-endpoints.json`，之后优先用记住的。
 3. **从登录窗学习**：hook 已经能看到 console 发出的每个请求；除 `Authorization` 外，把该请求的 `{url, 方法, 非敏感头}` 记成模板（token 仍只进 `deepseek-credentials.json`），路径/参数名/`x-*` 头都能自愈。
    2026-11-14 落地范围：**学习 `usage` 基础路径与 `x-app-version`**，写进 `shared_dir()/deepseek-endpoints.json`（`usageBase` / `appVersion` / `learnedAt`）；`usageBase` 取「去掉 `/amount`、`/cost` 之后的前缀」，只接受 `https://platform.deepseek.com/…/usage` 形式，`appVersion` 只接受 24 字符以内的 `[A-Za-z0-9._-]`——值来自远程页面，必须能挡住头注入。学到的基础路径与 `fetch_usage_body` 记住的端点是同一个字段，下次请求直接用它打头。页内只在签名（URL + 版本）变化时才上报，避免 console 自己轮询时反复触发。其余参数名/自定义头暂不学习，等真出现漂移再扩。
-4. **兜底提示**（2026-12-05 落地）：HTTP 200 但 month + today 聚合全为 0、而原始月报文的模型行里仍有非 `REQUEST` 的正数时，`fetch_usage` 在 `apply_today` 之后调用 `usage_looks_unparsed` 置 `UsageInfo.usage_suspect`；面板用中性提示替换空列表：`Usage may be incomplete — the response format may have changed. Check for updates in Settings.`，并只在每个进程写一次 `webview.log`。它是诚实信号，不是失败：数字不改、不触发 30 s 重试。重取不会修复格式漂移（同一解析器），所以动作指向设置窗的版本检查，而不是「重新同步」。
+4. **兜底提示**（2026-12-05 落地）：HTTP 200 但 **month** 聚合全为 0（today 不参与判定——正常的 today 不得掩盖坏掉的 month）、而原始月报文的 `total` 行里仍有非 `REQUEST` 的正数时（`days[]` 一律不读，不算证据），`fetch_usage` 在 `apply_today` 之后调用 `usage_looks_unparsed` 置 `UsageInfo.usage_suspect`；面板用中性提示替换空列表：`Usage may be incomplete — the response format may have changed. Check for updates in Settings.`，并只在每个进程写一次 `webview.log`。它是诚实信号，不是失败：数字不改、不触发 30 s 重试。重取不会修复格式漂移（同一解析器），所以动作指向设置窗的版本检查，而不是「重新同步」。
 
 边界：若上游改为服务端签名/设备指纹/验证码，静态重放无效，只能靠同进程 WebView2 的真实会话，或改抓页面数据。
 
