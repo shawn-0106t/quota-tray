@@ -223,9 +223,11 @@ pub fn clear() -> bool {
     if old != shared_file() && (old.exists() || !wrote) {
         let _ = write_to(&old, &file);
     }
-    // The shared file is what `load()` reads first: a failed write there means
-    // the credentials are still there, and the caller must not report "cleared".
-    wrote
+    // What matters is the read path, not which write reported success: with no
+    // shared file at all, a failed shared write is harmless as long as the
+    // private fallback (which `load()` reads next) is empty. A copy that still
+    // holds values is the case the caller must not report "cleared".
+    !read_raw().is_some_and(|f| !f.api_key.is_empty() || !f.user_token.is_empty())
 }
 
 /// Write both values, DPAPI-sealed, preserving fields the caller left alone

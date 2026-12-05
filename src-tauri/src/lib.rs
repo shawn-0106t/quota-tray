@@ -330,8 +330,9 @@ async fn save_credential(app: AppHandle, field: String, value: String) -> Result
     } else {
         deepseek::client::verify_user_token(&value).await?;
     }
-    // The check sits between verify and save on purpose: saving first and
-    // rejecting afterwards would still leave the credential on disk.
+    // The pre-check fails fast before a write. It is not atomic with the write,
+    // so the generation is re-read after it: a Clear that bumped and wiped in
+    // the gap must not leave the just-written value on disk.
     if app.state::<AppState>().login.clears() != clears {
         // Verified, but no longer wanted: say so instead of writing back a
         // credential the user just removed.
@@ -344,6 +345,13 @@ async fn save_credential(app: AppHandle, field: String, value: String) -> Result
     };
     if !saved {
         return Err("save-failed".to_string());
+    }
+    if app.state::<AppState>().login.clears() != clears {
+        // The Clear landed while the write was in flight: wipe what this call
+        // just wrote and report the clear as the winner. A Clear after this
+        // point takes the file lock itself and wipes the same values.
+        let _ = deepseek::credentials::clear();
+        return Err("cleared".to_string());
     }
     let _ = app.emit("deepseek-credentials-changed", "saved");
     let handle = app.clone();

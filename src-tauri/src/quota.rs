@@ -156,9 +156,17 @@ fn no_token_error(expired: bool) -> &'static str {
 }
 
 /// Does one `limits` entry carry anything a card can use? `detail` (every
-/// observed payload) or a `window` descriptor (the redefined shape).
+/// observed payload) or a `window` descriptor (the redefined shape). The
+/// numbers must be readable: a present-but-empty `detail` (`null`, `{}` or
+/// words) is not content, and would otherwise read as a 0 % card.
 fn limits_entry_is_usable(entry: &Value) -> bool {
-    entry.is_object() && (entry.get("detail").is_some() || entry.get("window").is_some())
+    let usable_detail = entry.get("detail").is_some_and(|detail| {
+        detail.is_object()
+            && ["used", "limit", "remaining"]
+                .iter()
+                .any(|key| detail.get(*key).and_then(number).is_some())
+    });
+    usable_detail || entry.get("window").is_some_and(Value::is_object)
 }
 
 /// An empty `limits` array is a legitimate new account; an array of values no
@@ -169,12 +177,13 @@ fn has_limits_content(limits: &Value) -> bool {
         .is_some_and(|entries| entries.is_empty() || entries.iter().any(limits_entry_is_usable))
 }
 
-/// The older week shape: `usage.used` / `usage.limit` / `usage.remaining`.
+/// The older week shape: `usage.used` / `usage.limit` / `usage.remaining`, with
+/// at least one readable number.
 fn has_usage_content(usage: &Value) -> bool {
     usage.is_object()
         && ["used", "limit", "remaining"]
             .iter()
-            .any(|key| usage.get(*key).is_some())
+            .any(|key| usage.get(*key).and_then(number).is_some())
 }
 
 /// The payload -> card model. A 200 whose keys nothing recognised is a *failed
@@ -198,9 +207,13 @@ fn quota_from_root(root: &Value) -> QuotaResult {
     // (PLAN §5.3).
     let recognised = root.get("limits").is_some_and(has_limits_content)
         || root.get("usage").is_some_and(has_usage_content)
-        || root
-            .get("usages")
-            .is_some_and(|usages| usages.get("limit_7d").is_some_and(Value::is_object))
+        || root.get("usages").is_some_and(|usages| {
+            usages
+                .get("limit_7d")
+                .and_then(|window| window.get("used_ratio"))
+                .and_then(number)
+                .is_some()
+        })
         || root.get("booster_wallet").is_some_and(Value::is_object)
         || root.get("boosterWallet").is_some_and(Value::is_object);
     if !recognised {
@@ -233,11 +246,13 @@ fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
             .filter(|d| d.is_object())
             .map(parse_segment)
     };
-    // A descriptor hit without a usable `detail` falls back to the first entry:
-    // returning None here would mark the fetch successful with an empty card,
-    // and last-good values would silently stand in for a fresh timestamp.
+    // A descriptor hit without a usable `detail` returns no card: falling back
+    // to `limits.first()` would draw the weekly window under the five-hour
+    // heading, the same mistake the no-descriptor branch refuses (REVIEW-REPORT
+    // L4). The payload is still a success, so the empty card is what the fresh
+    // timestamp describes.
     if let Some(entry) = limits.iter().find(|entry| is_five_hour_window(entry)) {
-        return detail(entry).or_else(|| limits.first().and_then(detail));
+        return detail(entry);
     }
     // No 5-hour descriptor. That is fallback territory only when *no* entry
     // carries a descriptor at all — the shape every payload seen so far has, and
@@ -660,6 +675,31 @@ mod tests {
         assert!((seg.percent - 1.0).abs() < 1e-9, "got {}", seg.percent);
     }
 
+    /// The L4 rule again: a named five-hour entry whose `detail` cannot be read
+    /// must yield an empty card, never `limits[0]` (the weekly window).
+    ///
+    /// (Covered above by `a_named_window_without_detail_draws_no_card`, which
+    /// uses an unnamed first entry; this one pins the all-named shape.)
+    #[test]
+    fn a_five_hour_descriptor_with_unusable_detail_borrows_nothing() {
+        let root = json!({
+            "limits": [
+                {
+                    "window": { "duration": 10080, "timeUnit": "UNIT_MINUTE" },
+                    "detail": { "used": "60", "limit": "100" }
+                },
+                {
+                    "window": { "duration": 300, "timeUnit": "UNIT_MINUTE" },
+                    "detail": "oops"
+                }
+            ]
+        });
+        assert!(
+            parse_five_hour(&root).is_none(),
+            "the weekly window must not be drawn under the five-hour heading"
+        );
+    }
+
     /// PLAN §5.1 / SPEC §16.3: payload numbers are strings with a numeric
     /// fallback, so the window descriptor's `duration` must read `"300"` too —
     /// `as_i64` alone dropped the five-hour card on such a payload.
@@ -701,11 +741,12 @@ mod tests {
         assert!(parse_five_hour(&root).is_none());
     }
 
-    /// A 300-minute entry without a readable `detail` still falls back to the
-    /// first entry: the payload named the window, so the card is right and only
-    /// its numbers are missing.
+    /// A 300-minute entry without a readable `detail` yields no card: the first
+    /// entry's numbers describe a different window, and borrowing them would
+    /// draw the weekly figure under the five-hour heading. The payload is still
+    /// a success, so the card is empty rather than last-good.
     #[test]
-    fn a_named_window_without_detail_falls_back_to_the_first_entry() {
+    fn a_named_window_without_detail_draws_no_card() {
         let root = json!({
             "limits": [
                 { "detail": { "used": "5", "limit": "100" } },
@@ -715,8 +756,7 @@ mod tests {
                 }
             ]
         });
-        let seg = parse_five_hour(&root).expect("first entry");
-        assert!((seg.percent - 5.0).abs() < 1e-9, "got {}", seg.percent);
+        assert!(parse_five_hour(&root).is_none());
     }
 
     #[test]
@@ -760,9 +800,18 @@ mod tests {
         let wrong_type = quota_from_root(&json!({ "limits": "oops" }));
         assert_eq!(wrong_type.error.as_deref(), Some("parse-error"));
         assert!(wrong_type.is_failure());
-        // Shape, not just the container: an array of non-objects, or an empty
-        // usage object, carries nothing a card can draw.
-        for body in [json!({ "limits": [1] }), json!({ "usage": {} })] {
+        // Shape, not just the container: an array of non-objects, an empty
+        // usage object, or a detail whose numbers cannot be read carries
+        // nothing a card can draw and must not overwrite last-good.
+        for body in [
+            json!({ "limits": [1] }),
+            json!({ "usage": {} }),
+            json!({ "limits": [{ "detail": null }] }),
+            json!({ "limits": [{ "detail": "oops" }] }),
+            json!({ "limits": [{ "detail": {} }] }),
+            json!({ "usage": { "used": null } }),
+            json!({ "usages": { "limit_7d": {} } }),
+        ] {
             let result = quota_from_root(&body);
             assert_eq!(
                 result.error.as_deref(),
