@@ -566,7 +566,10 @@ mod tests {
         fs::write(&private, r#"{"v":1,"apiKey":"","userToken":""}"#).expect("private marker");
         assert!(clear_landed(&shared, &private));
         fs::write(&private, r#"{"v":1,"apiKey":"sk-old","userToken":""}"#).expect("private values");
-        assert!(!clear_landed(&shared, &private), "private values still block");
+        assert!(
+            !clear_landed(&shared, &private),
+            "private values still block"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }
