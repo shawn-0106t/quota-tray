@@ -33,7 +33,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 
 # Never shipped even when present, matched case-folded like the rules below
 # (all are gitignored as well; belt and braces for the non-git walk).
-EXCLUDE_FILES = {"sha256sums.txt", "sha256sums.txt.part", "portable.dat"}
+EXCLUDE_FILES = {"sha256sums.txt", "sha256sums.txt.part", "portable.dat",
+                 "review-pack.md"}
 # Release-asset names; keeps a binary dropped at the repo root for
 # `sha256sum -c` out of the snapshot on either OS.
 EXCLUDE_PATTERNS = ("quotatray*.exe",)

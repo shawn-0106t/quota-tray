@@ -1,12 +1,12 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-03 23:55**，`main` = `5b70e1b`（PR #39 squash 合并），**v1.0.6 已发布**（2026-12-03，Latest；tag 指向 `5b70e1b`，草稿由 `release.yml` 生成、人工 Publish）。测试 **95** 个。原 REVIEW-REPORT 的 5 minor / 3 nit 未动。
+> 快照：**2026-12-05**，`main` = `90a29dd`（PR #40 合并后），**v1.0.6 已发布**（2026-12-03，Latest；tag 指向 `5b70e1b`，草稿由 `release.yml` 生成、人工 Publish）。测试 **97** 个。本分支 `fix/full-review-findings` 修完全量复审的 2 major + 10 minor，待 PR 合并。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
-> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：继续 REVIEW-REPORT 的 5 minor / 3 nit 与 #34 的遗留项；下个 PR 里把本文件的 main 指针带上。**
+> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并本 PR；之后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.6`），REVIEW-REPORT 的 5 minor / 3 nit 与 #34 的遗留项仍在。**
 
 ## 现在的位置
 
-- `main` = `5b70e1b`（2026-12-03，PR #39 squash 合并：v1.0.6 定版）；**最新已发布 release = v1.0.6**（2026-12-03），上一个版本是 v1.0.5（2026-11-29）。
+- `main` = `90a29dd`（2026-12-03，PR #40 合并：v1.0.6 的记录与 draft-asset trap 归档）；**最新已发布 release = v1.0.6**（2026-12-03），上一个版本是 v1.0.5（2026-11-29）。
 - **无 open PR**（#38、#39 均已合并）。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
 - 六个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
@@ -19,10 +19,22 @@
 | #35 | `954d403` | REVIEW-REPORT M1–M5 + L5（凭证刷新等待闸门、日志/索引降噪、索引迁到 config_dir、base 用 `Url` 解析、release 只读构建 + 写权限发布） |
 | #36 | `037c1ed` | REVIEW-REPORT L1–L4、L7、L8（表头优先级、`*Live` 守卫、Clear 删缓存、5h 窗口规则、`1000K`、ACL 解析器） |
 
-- 版本载体 **1.0.6**；`CHANGELOG.md` 顶部是 `## [1.0.6] — 2026-12-03`（英中各 13 条），下一次改动重新开 `[Unreleased]`。
+- 版本载体 **1.0.6**；`CHANGELOG.md` 顶部是 `## [Unreleased]`（本轮的 7 条修复，英中对照），`## [1.0.6] — 2026-12-03` 已发布段在下面。
 - `REVIEW-PACK.md` 是 gitignored 的生成物（`scripts/make_review_pack.py`），给外部 reviewer 用。上一轮按 `--diff-from v1.0.5` 生成（1014 KB / 20700 行）；下一次要用时重生成。
 
 ## 这一轮做了什么（v1.0.5 → main / PR #34–#36）
+
+### 全量复审修复（2026-12-05，`fix/full-review-findings`，待合并）
+
+- 对 `main @ 90a29dd` 做全仓库只读复审（code-reviewer：0 critical / 2 major / 10 minor），全部修复：
+  - **M1 调度代际**：`Schedule` 新增 `generation`；`restart()` 在 delay 锁内清 hint 并自增，`retime_if` 丢弃跨 restart 的 retime，保存设置后的 2 s 首刷不再被在途刷新覆盖（SPEC 16.5）。新增测试 `a_restart_invalidates_a_retime_from_before_it`。
+  - **M2 余额错误被 last-good 掩盖**：`main.ts` 余额分支改 error-first——数字保留，状态行报 `balanceStatusText`，红色判定抽成 `balanceErrorIsFailure`。
+  - **Clear 失败提示**：`settings.ts` 用独立 owner `clear-failed`，不再被 `deepseek-credentials-changed` 触发的刷新抹掉；成功的 Clear / 手工保存会替换或清除它。
+  - **Kimi gate 覆盖状态写入**：`_gate` 持有到函数末尾，与 DeepSeek 侧一致（PLAN §5.3）。
+  - **扫描失败保留上期**：`kimi_usage` 的 `JoinError` 不再 `unwrap_or_default()`，保留上一份数字并只记一次日志。
+  - **5 小时描述符字符串 duration**：`is_five_hour_window` 走 `get_i64`，新增测试 `a_string_shaped_window_duration_is_still_the_five_hour_window`。
+  - 文档/脚本：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md` 修正联网参数说明；README host 清单补 `moonshotai.github.io`；review pack 契约加 `SECURITY.md` / `NOTICE`；release zip 非 git 兜底排除 `REVIEW-PACK.md`；`no-user-token` 红色记为 PLAN §3.5 / AGENTS 的既定例外。
+- `scripts/gates.sh` 全绿（97 tests）；`tsc`、`vite build`、contrast、ACL、fmt、clippy、`cargo test` 均过。
 
 ### REVIEW-REPORT 的 L 组（PR #36，已合并）
 

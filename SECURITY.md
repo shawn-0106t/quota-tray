@@ -37,11 +37,15 @@ The threat model is small on purpose; these are the boundaries worth checking.
   the host injected — it lives in the hook's closure, not on `window`, so a frame that
   navigates to the scheme on its own cannot produce it. The token is verified with a
   real request before it replaces the stored one.
-- **The four app windows** (panel, settings, skills, tray menu) are local pages and share
-  the application-command surface: Tauri's ACL gates plugin commands, not the app's own,
-  and the capability list covers `core:default` only. The boundary that matters is the one
-  above — remote content never gets a command surface — so anything that would let
-  untrusted text reach those pages as markup would be a real finding.
+- **The four app windows** (panel, settings, skills, tray menu) are local pages and each
+  gets its own application-command surface: `src-tauri/permissions/app.toml` defines the
+  per-window command sets and `src-tauri/capabilities/*.json` grant each window only the
+  set its page calls. Tauri 2 enforces that ACL for the app's own commands as well, and
+  `scripts/check_command_acl.py` keeps the two sides in step, failing the build when a
+  page invokes a command its capability does not grant. The sign-in window has no
+  capability at all. The boundary that matters is the one above — remote content never
+  gets a command surface — so anything that would let untrusted text reach those pages as
+  markup would be a real finding.
 - **No telemetry, and no automatic install of anything.** The app makes two unrelated
   version checks, each a plain anonymous GET carrying nothing about the user or this
   machine: one compares the local Kimi CLI version with its own latest release, the other

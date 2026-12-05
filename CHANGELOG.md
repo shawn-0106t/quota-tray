@@ -5,6 +5,53 @@ All notable changes to Quota Tray are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each section carries
 the English notes first, then the Chinese mirror.
 
+## [Unreleased]
+
+### Fixed
+
+- A settings save could lose its 2 s first refresh to a refresh that was already
+  in flight: the in-flight call re-timed the restarted cycle with the superseded
+  schedule's delay. Each provider's schedule now carries a generation, and a
+  retime from before the restart is dropped (SPEC 16.5).
+- The DeepSeek balance block kept its last-good number but reported `Available`
+  beside it while the current fetch had failed. The status line now names the
+  error (`Rate limited`, `Key invalid`, …) and the number stays (PLAN §5.2).
+- A failed `Clear` lost its explanation to the status refresh its own event
+  triggers, so the unchanged credentials came with no visible reason.
+- The Kimi single-flight gate covered only the fetch, not the last-good write; it
+  now spans the whole refresh like the DeepSeek one (PLAN §5.3).
+- A panicked or cancelled Kimi-usage scan was replaced by an all-zero snapshot;
+  the previous numbers are kept and the failure is logged once.
+- The five-hour window descriptor read `duration` as an integer only, so a
+  string-shaped `"300"` dropped the card; it now uses the same number-or-string
+  reader as the rest of the payload.
+- Docs and scripts: `SECURITY.md` describes the per-window app-command ACL that
+  actually ships, `CONTRIBUTING.md` no longer calls `--test-app-update` the only
+  network flag, the README host list includes the Kimi Code changelog host, the
+  review pack carries `SECURITY.md` and `NOTICE`, and the release zip's non-git
+  fallback excludes `REVIEW-PACK.md`. The usage hint's red `no-user-token` is
+  recorded in PLAN §3.5 / AGENTS as the deliberate exception to "red = failure
+  only" (owner decision, REVIEW-REPORT H1).
+
+### 中文
+
+- **修复**：保存设置后的 2 s 首刷可能被一次在途刷新覆盖——那次刷新用已被替换的周期重排了
+  新循环。现在每个 provider 的 schedule 带代际号，restart 之前的 retime 会被丢弃（SPEC 16.5）。
+- **修复**：DeepSeek 余额块保留 last-good 数字时，若本轮抓取失败，状态行仍显示 `Available`。
+  现在状态行报当前错误（`Rate limited`、`Key invalid` 等），数字照常保留（PLAN §5.2）。
+- **修复**：`Clear` 写盘失败时，失败说明会被它自己的事件触发的状态刷新抹掉，用户看不到
+  凭据为何还在。
+- **修复**：Kimi 的 single-flight 闸门只罩住 fetch，没罩住 last-good 写入；现在与 DeepSeek
+  一样覆盖整个刷新（PLAN §5.3）。
+- **修复**：Kimi 用量扫描 panic 或被取消时会被替换成全零快照；现在保留上期数字，并只记一次日志。
+- **修复**：5 小时窗口描述符只按整数读 `duration`，字符串型 `"300"` 会让卡片消失；现在与
+  报文其余数字一样走 number-or-string 读取。
+- **文档与脚本**：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md`
+  不再称 `--test-app-update` 是唯一联网参数；README 的访问域名清单补上 Kimi Code changelog
+  host；review pack 带上 `SECURITY.md` 与 `NOTICE`；release zip 的非 git 兜底排除
+  `REVIEW-PACK.md`。用量行 `no-user-token` 的红色已在 PLAN §3.5 / AGENTS 记录为
+  "red = failure only" 的既定例外（owner 决定，REVIEW-REPORT H1）。
+
 ## [1.0.6] — 2026-12-03
 
 ### Fixed

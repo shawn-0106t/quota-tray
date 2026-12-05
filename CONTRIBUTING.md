@@ -44,9 +44,11 @@ Runtime self-checks are command-line flags and work next to a live instance:
 ```
 
 They read *your* local credentials. `--test-deepseek --verbose` prints a credential
-*source*, never a value — keep it that way. `--test-app-update` is the one flag that needs
-network: it asks GitHub for this repository's latest published release and never downloads
-anything; offline it prints `checkFailed=True`, which is expected.
+*source*, never a value — keep it that way. Most flags need network (`--test-fetch`,
+`--test-deepseek`, `--test-update`, `--test-app-update`, `--test-login`); only
+`--test-usage` and `--test-ui` run offline. The two update flags ask GitHub (and the Kimi
+Code changelog) for the latest version and never download anything; offline they report
+`checkFailed`, which is expected.
 
 ## Required checks
 
@@ -153,8 +155,10 @@ npx tauri build          # 产物在 src-tauri/target/release/quota-tray.exe
 ```
 
 它们读的是**你自己的**本地凭证。`--test-deepseek --verbose` 只打印凭证**来源**，从不打
-印值——这条别破。`--test-app-update` 是唯一需要联网的一项：它向 GitHub 问本仓库最新已发布的
-Release，从不下载任何东西；离线时打印 `checkFailed=True`，属预期。
+印值——这条别破。多数参数需要联网（`--test-fetch`、`--test-deepseek`、`--test-update`、
+`--test-app-update`、`--test-login`），只有 `--test-usage` 和 `--test-ui` 可离线运行。
+两个版本检查参数会问 GitHub（以及 Kimi Code changelog）最新版本，从不下载任何东西；
+离线时报 `checkFailed`，属预期。
 
 ## 必过检查
 

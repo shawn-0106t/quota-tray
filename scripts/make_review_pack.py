@@ -26,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SECTIONS: list[tuple[str, list[str]]] = [
     (
         "Contracts (read first)",
-        ["AGENTS.md", "PLAN.md", "docs/SPEC.md", "STATUS.md"],
+        ["AGENTS.md", "PLAN.md", "docs/SPEC.md", "STATUS.md", "SECURITY.md", "NOTICE"],
     ),
     ("Release history", ["CHANGELOG.md"]),
     (
@@ -189,9 +189,9 @@ Every file follows verbatim in its own fenced block; nothing is hand-edited.
   frontend, no framework). Branch `{branch}`, HEAD `{head}`, {dirty} tracked
   file(s) modified and {untracked} untracked file(s) in the working tree.
 - Generated: {generated}.
-- Read the four contract documents first (`AGENTS.md`, `PLAN.md`, `docs/SPEC.md`,
-  `STATUS.md`). Where code and PLAN disagree, PLAN wins; where code and a
-  documented trap in AGENTS disagree, the trap wins.
+- Read the contract documents first (`AGENTS.md`, `PLAN.md`, `docs/SPEC.md`,
+  `STATUS.md`, `SECURITY.md`, `NOTICE`). Where code and PLAN disagree, PLAN wins;
+  where code and a documented trap in AGENTS disagree, the trap wins.
 
 ## How to review
 
