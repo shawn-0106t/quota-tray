@@ -3,7 +3,7 @@
 // last-known-good data and retries fast after 30s. Both providers share that
 // contract but run their own loop, schedule and last-good slot (PLAN §5.3).
 
-use crate::deepseek::{self, DeepseekResult};
+use crate::deepseek::{self, DeepseekResult, Refilled};
 use crate::quota::{self, QuotaResult};
 use crate::state::{AppState, Provider};
 use crate::tray;
@@ -145,20 +145,19 @@ async fn safe_refresh_deepseek_for(
     // unconfigured provider (`no-api-key` / `no-user-token`) is not a failure:
     // refilling there kept stale numbers on screen after Clear and made the
     // PLAN §5.2 "Not configured" text unreachable.
-    let mut refilled = 0;
+    let mut refilled = Refilled::default();
     if r.is_failure() {
-        let last = st.last_deepseek.read().unwrap().clone();
-        if let Some(l) = &last {
-            refilled = r.fill_missing_from(l);
+        if let Some(l) = st.last_deepseek.read().unwrap().clone() {
+            refilled = r.fill_missing_from(&l);
         }
     }
     *st.last_deepseek.write().unwrap() = Some(r.clone());
     let _ = app.emit("deepseek-updated", &r);
-    // Only a fully fresh payload may move the cache. A half refilled from
-    // last-good would cache yesterday's `today` under this fetch's stamp, and a
-    // cold start clears the error fields before painting it (PLAN §5.2: today
-    // may be missing, never invented).
-    if refilled == 0 && (r.balance.is_some() || r.usage.is_some()) {
+    // A carried usage half would cache yesterday's `today` under this fetch's
+    // stamp, and a cold start clears the error fields before painting it
+    // (PLAN §5.2: today may be missing, never invented). A carried balance
+    // carries no per-day claim, so it may still be cached beside fresh usage.
+    if !refilled.usage && (r.balance.is_some() || r.usage.is_some()) {
         deepseek::save_cache(&r);
     }
     // The tooltip carries both providers (PLAN §5.3), so either refresh renews

@@ -136,24 +136,27 @@ function renderDeepseek(ds: CredentialStatus['deepseek']): void {
   const [tokenText, tokenBad] = describe(ds.userToken, ds.userTokenUnreadable);
   setValue(el('ds-user-token'), tokenText, tokenBad);
 
-  // The note has two possible authors. The env warning is derived state and is
+  // The note has three owners. The env warning is derived state and is
   // rewritten on every refresh; the Clear explanation is a one-off the backend
   // event would otherwise wipe ~1 ms after it is shown (the event is emitted
-  // before the command returns, so `refreshStatus` lands last). Keep it until
-  // something is configured again — that is when "cleared" stops being true.
+  // before the command returns, so `refreshStatus` lands last). The
+  // `clear-failed` explanation is kept while anything is still stored, readable
+  // or not, and is dropped by a successful credential-change event.
   const note = el('ds-note');
   const configured = ds.apiKey || ds.userToken;
+  const hasStored = configured || ds.apiKeyUnreadable || ds.userTokenUnreadable;
   if (ds.source === 'env' || ds.env) {
     note.textContent =
       'Values come from DEEPSEEK_API_KEY / DEEPSEEK_USER_TOKEN — Clear does not remove them.';
     note.dataset.owner = 'env';
     note.hidden = false;
-  } else if (note.dataset.owner === 'clear-failed') {
-    // The write failed, so the stored values are still there: this note must
-    // survive the `deepseek-credentials-changed` refresh that lands after the
-    // command returns (the event is emitted before the rejection). It stays
-    // even when the stored values are unreadable — the clear still did not
-    // land. A later successful mutation drops it (see the listener).
+  } else if (note.dataset.owner === 'clear-failed' && hasStored) {
+    // The write failed, so something is still stored: this note must survive
+    // the `deepseek-credentials-changed` refresh that lands after the command
+    // returns (the event is emitted before the rejection). It stays while the
+    // stored values are unreadable too — the clear still did not land. A
+    // successful mutation drops it (see the listener); if another build has
+    // removed both values meanwhile, "not cleared" is no longer true.
     note.hidden = false;
   } else if (note.dataset.owner === 'clear' && !configured) {
     note.hidden = false;
@@ -358,10 +361,10 @@ window.addEventListener('DOMContentLoaded', async () => {
       refreshStatus().catch(() => undefined);
     }),
     // Signing in, clearing or saving changes the statuses while this window is
-    // open. A failed Clear keeps its own explanation (the command still
-    // rejects); any successful mutation makes an older one stale.
+    // open. Drop a stale failed-Clear note only on a payload that names a real
+    // success; an unknown value keeps it (fail closed).
     listen<string>('deepseek-credentials-changed', (e) => {
-      if (e.payload !== 'clear-failed') dropClearFailedNote();
+      if (e.payload === 'saved' || e.payload === 'cleared') dropClearFailedNote();
       refreshStatus().catch(() => undefined);
     }),
     // The startup CLI check finishes a few seconds after launch; a sheet opened

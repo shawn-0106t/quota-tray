@@ -60,20 +60,6 @@ impl QuotaResult {
         }
     }
 
-    /// No fetch happened and there is nothing to report: a refresh arrived while
-    /// another one was already in flight. Deliberately not a failure — the
-    /// caller must not retime the schedule from it, because the in-flight fetch
-    /// will do that itself when it lands.
-    pub fn idle() -> Self {
-        QuotaResult {
-            five_hour: None,
-            week: None,
-            extra: None,
-            fetched_at: Local::now(),
-            error: None,
-        }
-    }
-
     /// Is this a *failure* (retry in 30 s, red status) rather than a state the
     /// user has to fix (`no-token`)? Conflating the two paints "(fetch failed)"
     /// on a provider that was simply never configured, and re-polls it every
@@ -169,6 +155,28 @@ fn no_token_error(expired: bool) -> &'static str {
     }
 }
 
+/// Does one `limits` entry carry anything a card can use? `detail` (every
+/// observed payload) or a `window` descriptor (the redefined shape).
+fn limits_entry_is_usable(entry: &Value) -> bool {
+    entry.is_object() && (entry.get("detail").is_some() || entry.get("window").is_some())
+}
+
+/// An empty `limits` array is a legitimate new account; an array of values no
+/// card can read is not an answer.
+fn has_limits_content(limits: &Value) -> bool {
+    limits
+        .as_array()
+        .is_some_and(|entries| entries.is_empty() || entries.iter().any(limits_entry_is_usable))
+}
+
+/// The older week shape: `usage.used` / `usage.limit` / `usage.remaining`.
+fn has_usage_content(usage: &Value) -> bool {
+    usage.is_object()
+        && ["used", "limit", "remaining"]
+            .iter()
+            .any(|key| usage.get(*key).is_some())
+}
+
 /// The payload -> card model. A 200 whose keys nothing recognised is a *failed
 /// fetch*, not an empty account: returning an empty success here would print
 /// `--` on both cards and "Not activated" on Extra while the header says
@@ -182,14 +190,17 @@ fn quota_from_root(root: &Value) -> QuotaResult {
     // and "Not activated" on Extra while the header says `Updated HH:MM`, and
     // `safe_refresh` would overwrite the last-good numbers with it (PLAN §5.3).
     //
-    // Presence *with the expected type*, not parse success: a brand-new account
+    // Presence *with usable content*, not parse success: a brand-new account
     // can legitimately answer with an empty `limits` array, and that is still a
-    // real answer. A wrong-typed key is not: a proxy or error page carrying
-    // `"limits": "oops"` would otherwise read as an empty success and overwrite
-    // the last-good numbers (PLAN §5.3).
-    let recognised = root.get("limits").is_some_and(Value::is_array)
-        || root.get("usage").is_some_and(Value::is_object)
-        || root.get("usages").is_some_and(Value::is_object)
+    // real answer. A wrong-typed key (`"limits": "oops"`) or an array/object
+    // that carries nothing a card can read is not: a proxy or error page would
+    // otherwise read as an empty success and overwrite the last-good numbers
+    // (PLAN §5.3).
+    let recognised = root.get("limits").is_some_and(has_limits_content)
+        || root.get("usage").is_some_and(has_usage_content)
+        || root
+            .get("usages")
+            .is_some_and(|usages| usages.get("limit_7d").is_some_and(Value::is_object))
         || root.get("booster_wallet").is_some_and(Value::is_object)
         || root.get("boosterWallet").is_some_and(Value::is_object);
     if !recognised {
@@ -749,6 +760,20 @@ mod tests {
         let wrong_type = quota_from_root(&json!({ "limits": "oops" }));
         assert_eq!(wrong_type.error.as_deref(), Some("parse-error"));
         assert!(wrong_type.is_failure());
+        // Shape, not just the container: an array of non-objects, or an empty
+        // usage object, carries nothing a card can draw.
+        for body in [json!({ "limits": [1] }), json!({ "usage": {} })] {
+            let result = quota_from_root(&body);
+            assert_eq!(
+                result.error.as_deref(),
+                Some("parse-error"),
+                "unusable content: {body}"
+            );
+        }
+        // The older week shape is still a real answer.
+        let older = quota_from_root(&json!({ "usage": { "used": "50", "limit": "100" } }));
+        assert!(older.error.is_none());
+        assert!(older.week.is_some());
     }
 
     #[test]
