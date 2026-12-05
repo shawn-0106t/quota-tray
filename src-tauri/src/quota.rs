@@ -167,13 +167,37 @@ fn limits_entry_is_usable(entry: &Value) -> bool {
     usable_detail || usable_window
 }
 
+/// JSON number-or-string -> finite f64. The content guard must not accept
+/// `"NaN"` / `"inf"`: they parse, but they are not a readable number.
+fn readable_number(v: &Value) -> Option<f64> {
+    number(v).filter(|x| x.is_finite())
+}
+
+/// At least one readable finite number, and no present field that parses to a
+/// non-finite value. `null` and non-numeric fields are ignored, matching
+/// `parse_segment`'s fallthroughs; `"NaN"` is garbage, not a number.
+fn has_readable_numbers(obj: &Value) -> bool {
+    let Some(map) = obj.as_object() else {
+        return false;
+    };
+    let mut any = false;
+    for key in ["used", "limit", "remaining"] {
+        let Some(value) = map.get(key) else {
+            continue;
+        };
+        match number(value) {
+            Some(x) if x.is_finite() => any = true,
+            Some(_) => return false,
+            None => {}
+        }
+    }
+    any
+}
+
 /// A `detail` object carries something a card can draw: at least one readable
-/// number. An object with nothing readable (`detail: {}`) is not content.
+/// finite number. An object with nothing readable (`detail: {}`) is not content.
 fn detail_has_number(detail: &Value) -> bool {
-    detail.is_object()
-        && ["used", "limit", "remaining"]
-            .iter()
-            .any(|key| detail.get(*key).and_then(number).is_some())
+    has_readable_numbers(detail)
 }
 
 /// An empty `limits` array is a legitimate new account; an array of values no
@@ -185,12 +209,22 @@ fn has_limits_content(limits: &Value) -> bool {
 }
 
 /// The older week shape: `usage.used` / `usage.limit` / `usage.remaining`, with
-/// at least one readable number.
+/// at least one readable finite number and no non-finite garbage.
 fn has_usage_content(usage: &Value) -> bool {
-    usage.is_object()
-        && ["used", "limit", "remaining"]
-            .iter()
-            .any(|key| usage.get(*key).and_then(number).is_some())
+    has_readable_numbers(usage)
+}
+
+/// The wallet object must carry a gate or a readable balance; `{}` is not
+/// content (the same rule as `{"usage":{}}`).
+fn wallet_is_usable(wallet: &Value) -> bool {
+    wallet.is_object()
+        && (wallet.get("isEnabled").is_some()
+            || wallet.get("status").is_some()
+            || wallet
+                .get("balance")
+                .and_then(|b| b.get("amountLeft"))
+                .and_then(get_i64)
+                .is_some())
 }
 
 /// The payload -> card model. A 200 whose keys nothing recognised is a *failed
@@ -218,11 +252,11 @@ fn quota_from_root(root: &Value) -> QuotaResult {
             usages
                 .get("limit_7d")
                 .and_then(|window| window.get("used_ratio"))
-                .and_then(number)
+                .and_then(readable_number)
                 .is_some()
         })
-        || root.get("booster_wallet").is_some_and(Value::is_object)
-        || root.get("boosterWallet").is_some_and(Value::is_object);
+        || root.get("booster_wallet").is_some_and(wallet_is_usable)
+        || root.get("boosterWallet").is_some_and(wallet_is_usable);
     if !recognised {
         return QuotaResult::failed("parse-error");
     }
@@ -838,6 +872,9 @@ mod tests {
             json!({ "limits": [{ "window": {} }] }),
             json!({ "usage": { "used": null } }),
             json!({ "usages": { "limit_7d": {} } }),
+            json!({ "usage": { "used": "NaN" } }),
+            json!({ "limits": [{ "detail": { "used": "NaN", "limit": "1" } }] }),
+            json!({ "booster_wallet": {} }),
         ] {
             let result = quota_from_root(&body);
             assert_eq!(
@@ -846,6 +883,15 @@ mod tests {
                 "unusable content: {body}"
             );
         }
+        // A wallet with a gate or a readable balance is content.
+        let wallet = quota_from_root(&json!({
+            "booster_wallet": {
+                "status": "STATUS_ACTIVE",
+                "balance": { "amountLeft": "100000000" }
+            }
+        }));
+        assert!(wallet.error.is_none());
+        assert!(wallet.extra.is_some());
         // The older week shape is still a real answer.
         let older = quota_from_root(&json!({ "usage": { "used": "50", "limit": "100" } }));
         assert!(older.error.is_none());

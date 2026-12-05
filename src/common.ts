@@ -142,6 +142,9 @@ export interface DeepseekCredentialStatus {
   /** Stored but DPAPI refused it: re-entry is the fix, per field. */
   apiKeyUnreadable: boolean;
   userTokenUnreadable: boolean;
+  /** The pre-split private copy still holds values the other build reads, even
+      when the shared copy is empty: a failed Clear left something behind. */
+  privateCopyHoldsValues: boolean;
 }
 
 export interface CredentialStatus {

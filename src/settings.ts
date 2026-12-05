@@ -144,7 +144,8 @@ function renderDeepseek(ds: CredentialStatus['deepseek']): void {
   // or not, and is dropped by a successful credential-change event.
   const note = el('ds-note');
   const configured = ds.apiKey || ds.userToken;
-  const hasStored = configured || ds.apiKeyUnreadable || ds.userTokenUnreadable;
+  const hasStored =
+    configured || ds.apiKeyUnreadable || ds.userTokenUnreadable || ds.privateCopyHoldsValues;
   if (ds.source === 'env' || ds.env) {
     note.textContent =
       'Values come from DEEPSEEK_API_KEY / DEEPSEEK_USER_TOKEN — Clear does not remove them.';

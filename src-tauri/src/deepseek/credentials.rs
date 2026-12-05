@@ -185,6 +185,10 @@ pub struct Status {
     pub env: bool,
     pub api_key_unreadable: bool,
     pub user_token_unreadable: bool,
+    /// The pre-split `config_dir()` copy still holds values the other build
+    /// reads even though the shared copy is empty. `load()` stops at the shared
+    /// file, so the sheet needs this to keep a failed Clear's explanation.
+    pub private_copy_holds_values: bool,
 }
 
 pub fn status() -> Status {
@@ -196,6 +200,7 @@ pub fn status() -> Status {
         env: creds.env,
         api_key_unreadable: creds.api_key_unreadable,
         user_token_unreadable: creds.user_token_unreadable,
+        private_copy_holds_values: file_holds_values(&private_file()),
     }
 }
 
@@ -232,9 +237,12 @@ pub fn clear() -> bool {
 /// Does either readable copy still hold a value? `read_raw` stops at the shared
 /// file, so it cannot answer this on its own.
 fn copies_hold_values(shared: &Path, private: &Path) -> bool {
-    [shared, private].iter().any(|path| {
-        read_file(path).is_some_and(|f| !f.api_key.is_empty() || !f.user_token.is_empty())
-    })
+    file_holds_values(shared) || file_holds_values(private)
+}
+
+/// Does one file (when it parses) still carry a credential?
+fn file_holds_values(path: &Path) -> bool {
+    read_file(path).is_some_and(|f| !f.api_key.is_empty() || !f.user_token.is_empty())
 }
 
 /// Write both values, DPAPI-sealed, preserving fields the caller left alone

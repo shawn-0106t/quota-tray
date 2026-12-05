@@ -179,6 +179,9 @@ pub struct DeepseekCredentialDto {
     /// that field instead of "Not configured".
     pub api_key_unreadable: bool,
     pub user_token_unreadable: bool,
+    /// The pre-split private copy still holds values the other build reads even
+    /// though the shared copy is empty; the sheet keeps a failed Clear's note.
+    pub private_copy_holds_values: bool,
 }
 
 #[derive(Serialize)]
@@ -297,6 +300,7 @@ fn credential_status(app: AppHandle) -> CredentialStatusDto {
             env: ds.env,
             api_key_unreadable: ds.api_key_unreadable,
             user_token_unreadable: ds.user_token_unreadable,
+            private_copy_holds_values: ds.private_copy_holds_values,
         },
         cli_version: update.local_version,
         latest_version: update.latest_version,

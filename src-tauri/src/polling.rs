@@ -67,8 +67,8 @@ fn period(app: &AppHandle) -> Duration {
 /// failure would lose its 30 s retry (AGENTS "Failure semantics").
 pub async fn safe_refresh(app: &AppHandle) -> Option<QuotaResult> {
     // Single flight, never a queue (PLAN §5.3). The callers are the poll loop,
-    // the tray's hover prefetch, the manual Refresh and the post-sign-in /
-    // post-credential refreshes; two of them used to run at once, and the slower
+    // the tray's hover prefetch and the manual Refresh (the credential paths use
+    // the DeepSeek variant); two of them used to run at once, and the slower
     // one won the write, so the pane could settle on an older sample than the one
     // already drawn and an earlier success could mask a newer failure.
     //

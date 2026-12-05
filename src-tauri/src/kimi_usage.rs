@@ -312,9 +312,10 @@ fn save_index_to(target: &Path, index: &Index, today: i32) {
             .filter(|(day, _)| **day >= today - KEEP_DAYS)
             .map(|(day, bucket)| (*day, *bucket))
             .collect();
-        if days.is_empty() && state.len == 0 {
-            continue;
-        }
+        // Keep zero-length entries: dropping them made a live empty
+        // `wire.jsonl` start from a fresh default every other tick, so the
+        // index was rewritten on every walk. `scan_inner` prunes files that no
+        // longer exist on the full pass.
         pruned.files.insert(
             path.clone(),
             FileState {
@@ -837,6 +838,39 @@ mod tests {
         assert_eq!(back.days.len(), 2);
         let total: u64 = back.days.values().map(|b| b.hit).sum();
         assert_eq!(total, 150);
+    }
+
+    /// A live but empty session file must keep its state: dropping it made the
+    /// next walk start from a fresh default (mtime 0), mark the file changed and
+    /// rewrite the index every other tick.
+    #[test]
+    fn a_zero_length_session_keeps_its_index_state() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-empty-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let target = dir.join(INDEX_FILE);
+        let mut index = Index {
+            v: INDEX_V,
+            files: BTreeMap::new(),
+        };
+        index.files.insert(
+            "empty.jsonl".to_string(),
+            FileState {
+                len: 0,
+                tail: String::new(),
+                mtime_ms: 123,
+                days: BTreeMap::new(),
+            },
+        );
+        let today = day_key(now_ms()).expect("today has a key");
+        save_index_to(&target, &index, today);
+        let text = fs::read_to_string(&target).expect("the index must land");
+        let back = parse_index(&text);
+        assert_eq!(
+            back.files.get("empty.jsonl").map(|s| s.mtime_ms),
+            Some(123),
+            "the empty file's state must survive the prune"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// The writer and the reader must agree on the schema version: a bump on one
