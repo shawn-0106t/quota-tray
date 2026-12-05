@@ -25,14 +25,16 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 const INDEX_FILE: &str = "kimi-usage.json";
 /// Schema version of `kimi-usage.json`. One constant for both the reader and the
 /// writer: bumping only the writer discards the index on every load, which turns
 /// the incremental scan into a full re-read every other minute and reports an
-/// all-zero window in between (STATUS C1).
-const INDEX_V: u32 = 3;
+/// all-zero window in between (STATUS C1). v4: the per-file tail is a digest,
+/// never a fragment of the session log.
+const INDEX_V: u32 = 4;
 /// Days kept per file. Long enough for the 7-day window plus a diagnosis, short
 /// enough that the index cannot grow without bound.
 const KEEP_DAYS: i32 = 30;
@@ -89,10 +91,11 @@ impl Bucket {
 struct FileState {
     /// Bytes consumed so far; the next scan resumes here
     len: u64,
-    /// Hex of the last `TAIL_BYTES` bytes before `len`. A file that grew is
-    /// usually an append, but an in-place rewrite that got *longer* would be read
-    /// from inside the new content: the old tail counted twice, the new prefix
-    /// never, and the corruption persisted in the index.
+    /// FNV-1a digest (hex) of the last `TAIL_BYTES` bytes before `len`. A file
+    /// that grew is usually an append, but an in-place rewrite that got *longer*
+    /// would be read from inside the new content: the old tail counted twice,
+    /// the new prefix never, and the corruption persisted in the index. A digest
+    /// answers that question without keeping a fragment of the log line.
     tail: String,
     /// Modification time in ms, for cheap "did anything change" checks
     mtime_ms: i64,
@@ -309,9 +312,10 @@ fn save_index_to(target: &Path, index: &Index, today: i32) {
             .filter(|(day, _)| **day >= today - KEEP_DAYS)
             .map(|(day, bucket)| (*day, *bucket))
             .collect();
-        if days.is_empty() && state.len == 0 {
-            continue;
-        }
+        // Keep zero-length entries: dropping them made a live empty
+        // `wire.jsonl` start from a fresh default every other tick, so the
+        // index was rewritten on every walk. `scan_inner` prunes files that no
+        // longer exist on the full pass.
         pruned.files.insert(
             path.clone(),
             FileState {
@@ -337,11 +341,19 @@ fn save_index_to(target: &Path, index: &Index, today: i32) {
 /// Bytes kept to prove the resume point still is where it was.
 const TAIL_BYTES: u64 = 32;
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+/// Stable FNV-1a digest, hex-encoded. The index must never retain a fragment of
+/// the session log: the tail is only an append/rewrite fingerprint, and a digest
+/// answers the same question without the message bytes (SECURITY.md).
+fn digest(bytes: &[u8]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{hash:016x}")
 }
 
-/// Hex of the `TAIL_BYTES` bytes ending at `end` (fewer at the start of a file).
+/// Digest of the `TAIL_BYTES` bytes ending at `end` (fewer at the start of a file).
 fn tail_at(path: &Path, end: u64) -> String {
     use std::io::Read as _;
     let start = end.saturating_sub(TAIL_BYTES);
@@ -355,7 +367,7 @@ fn tail_at(path: &Path, end: u64) -> String {
     if file.take(end - start).read_to_end(&mut buf).is_err() {
         return String::new();
     }
-    hex(&buf)
+    digest(&buf)
 }
 
 /// Read whatever was appended to `path` since `state.len`, folding complete
@@ -586,39 +598,68 @@ fn window_of(bucket: &Bucket) -> CacheWindow {
 
 /// Scan at startup, then keep up with the CLI: a tick only reads the bytes
 /// appended since the last one, so this can run often without touching the disk
-/// volume again. Emits `kimi-usage-updated` only when a counter moved.
+/// volume again. Emits `kimi-usage-updated` when a counter moved, and every
+/// `EMIT_EVERY` regardless so the pane's "scanned HH:MM" stamp cannot freeze on
+/// a healthy but idle scan.
 pub async fn run(app: AppHandle) {
     let mut previous: Option<(u64, u64, u64, u64)> = None;
     let mut tick: u64 = 0;
+    let mut failing = false;
+    let mut last_emit: Option<Instant> = None;
     loop {
         let scanned = if tick % 2 == 0 {
             tauri::async_runtime::spawn_blocking(scan).await
         } else {
             tauri::async_runtime::spawn_blocking(scan_known).await
-        }
-        .unwrap_or_default();
+        };
         tick += 1;
+        // A cancelled scan (or a panic in a debug/unwind build; the release
+        // profile aborts) must not read as "the account has no usage": keep the
+        // previous numbers and report the failure instead of emitting
+        // `KimiUsage::default()` (the pane would blank for a tick on every
+        // failure; `get_skills` returns Err for the same reason).
+        let Ok(scanned) = scanned else {
+            if !failing {
+                crate::recovery::log("kimi-usage: scan task failed; keeping the previous numbers");
+                failing = true;
+            }
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            continue;
+        };
+        failing = false;
         let signature = scanned.signature();
         {
             let st = app.state::<AppState>();
             *st.kimi_usage.write().unwrap() = Some(scanned.clone());
         }
-        if previous != Some(signature) {
+        let changed = previous != Some(signature);
+        // The event also refreshes the pane's "scanned HH:MM" stamp: a quiet
+        // account keeps scanning, and without a heartbeat the stamp would stop
+        // while the scan is healthy — the one thing it exists to disprove.
+        let heartbeat = last_emit.map_or(true, |t: Instant| t.elapsed() >= EMIT_EVERY);
+        if changed || heartbeat {
             previous = Some(signature);
+            last_emit = Some(Instant::now());
             let _ = app.emit("kimi-usage-updated", &scanned);
-            // One line per change, not one per minute: sixty lines an hour
-            // pushed the real WebView2 diagnostics out of the 256 KB
-            // `webview.log` within about a day, which is exactly what that file
-            // exists for (REVIEW-REPORT M2). A steady account now writes
-            // nothing here; `--test-usage` prints both scan timings on demand.
-            crate::recovery::log(&format!(
-                "kimi-usage: files={} requests(7d)={} scan={}ms",
-                scanned.files, scanned.week.requests, scanned.scan_ms
-            ));
+            if changed {
+                // One line per change, not one per beat: sixty lines an hour
+                // pushed the real WebView2 diagnostics out of the 256 KB
+                // `webview.log` within about a day, which is exactly what that
+                // file exists for (REVIEW-REPORT M2). A steady account now
+                // writes nothing here; `--test-usage` prints both scan timings
+                // on demand.
+                crate::recovery::log(&format!(
+                    "kimi-usage: files={} requests(7d)={} scan={}ms",
+                    scanned.files, scanned.week.requests, scanned.scan_ms
+                ));
+            }
         }
-        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        tokio::time::sleep(Duration::from_secs(60)).await;
     }
 }
+
+/// How often the pane's "scanned HH:MM" is refreshed even when nothing moved.
+const EMIT_EVERY: Duration = Duration::from_secs(300);
 
 #[cfg(test)]
 mod tests {
@@ -708,12 +749,33 @@ mod tests {
     /// REVIEW-REPORT M5: the index is this app's own scan memory, not an account
     /// fact. The Slint shell writes its own `v: 1` shape (no `tail`, no version
     /// check) into the shared dir, so sharing the file made each build discard or
-    /// mis-resume the other's cursor. The version stays 3: bumping it throws every
-    /// user's incremental scan away once.
+    /// mis-resume the other's cursor. v4 is the digest tail: the bump throws
+    /// every user's incremental scan away once, which is the price of not
+    /// retaining log content.
     #[test]
     fn the_usage_index_is_private_and_pinned_to_its_schema() {
         assert_eq!(index_path(), crate::settings::config_dir().join(INDEX_FILE));
-        assert_eq!(INDEX_V, 3);
+        assert_eq!(INDEX_V, 4);
+    }
+
+    /// The index's `tail` is an append/rewrite fingerprint, never a fragment of
+    /// the session log (SECURITY.md: the index records no message content).
+    #[test]
+    fn the_tail_fingerprint_is_a_digest_not_the_log_content() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-tail-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("wire.jsonl");
+        fs::write(&path, b"secret-message").expect("write the fixture");
+        let fingerprint = tail_at(&path, 14);
+        assert_eq!(fingerprint.len(), 16, "a u64 digest in hex");
+        assert!(fingerprint.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(
+            fingerprint, "7365637265742d6d657373616765",
+            "the digest must not be the raw bytes in hex"
+        );
+        assert_eq!(fingerprint, tail_at(&path, 14), "the digest is stable");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// The atomic write has to reach its target even when the directory does not
@@ -778,6 +840,39 @@ mod tests {
         assert_eq!(total, 150);
     }
 
+    /// A live but empty session file must keep its state: dropping it made the
+    /// next walk start from a fresh default (mtime 0), mark the file changed and
+    /// rewrite the index every other tick.
+    #[test]
+    fn a_zero_length_session_keeps_its_index_state() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-empty-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let target = dir.join(INDEX_FILE);
+        let mut index = Index {
+            v: INDEX_V,
+            files: BTreeMap::new(),
+        };
+        index.files.insert(
+            "empty.jsonl".to_string(),
+            FileState {
+                len: 0,
+                tail: String::new(),
+                mtime_ms: 123,
+                days: BTreeMap::new(),
+            },
+        );
+        let today = day_key(now_ms()).expect("today has a key");
+        save_index_to(&target, &index, today);
+        let text = fs::read_to_string(&target).expect("the index must land");
+        let back = parse_index(&text);
+        assert_eq!(
+            back.files.get("empty.jsonl").map(|s| s.mtime_ms),
+            Some(123),
+            "the empty file's state must survive the prune"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     /// The writer and the reader must agree on the schema version: a bump on one
     /// side alone discards the index on every load, so `scan_known` reports zeros
     /// and the "incremental" path re-reads everything (STATUS C1).
@@ -806,7 +901,7 @@ mod tests {
             &format!("\"v\":{}", INDEX_V - 1),
         );
         assert!(
-            old.contains("\"v\":2"),
+            old.contains("\"v\":3"),
             "the fixture must hold an old version"
         );
         assert!(

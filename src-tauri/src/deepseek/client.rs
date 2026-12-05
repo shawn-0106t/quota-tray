@@ -86,7 +86,7 @@ pub async fn fetch_usage(user_token: &str, diag: &mut Diag) -> Result<UsageInfo,
     let amount = fetch_usage_body(
         "amount",
         &month_query,
-        parse::has_usage_shape,
+        parse::has_month_usage_shape,
         user_token,
         diag,
     )
@@ -94,7 +94,7 @@ pub async fn fetch_usage(user_token: &str, diag: &mut Diag) -> Result<UsageInfo,
     let cost = fetch_usage_body(
         "cost",
         &month_query,
-        parse::has_usage_shape,
+        parse::has_month_usage_shape,
         user_token,
         diag,
     )
@@ -133,6 +133,17 @@ pub async fn fetch_usage(user_token: &str, diag: &mut Diag) -> Result<UsageInfo,
     let today =
         parse::parse_today(&day_amount, &day_cost).map_err(|_| "parse-error".to_string())?;
     parse::apply_today(&mut usage, &today);
+    // PLAN §6.4 layer 4: a 200 that parses to nothing while the month body still
+    // carries model values is a shape drift, not a quiet month. Flag it for the
+    // pane's honesty line; the numbers stay as parsed.
+    usage.usage_suspect = parse::usage_looks_unparsed(&amount, &cost, &usage);
+    if usage.usage_suspect {
+        diag.log(
+            "usage: totals are zero while the month body carries values; the response shape may have changed"
+                .to_string(),
+        );
+        log_shape_drift_once();
+    }
 
     if diag.enabled {
         for m in &usage.by_model {
@@ -764,6 +775,19 @@ async fn fetch_models(api_key: &str, diag: &mut Diag) -> Option<BTreeMap<String,
     }
     diag.log(format!("models GET -> {} id/name pairs", names.len()));
     Some(names)
+}
+
+/// One line per process: the condition persists until the vendor or the app
+/// changes, and a per-poll line would push the WebView2 diagnostics out of
+/// `webview.log` within a day (the kimi-usage heartbeat lesson).
+fn log_shape_drift_once() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static LOGGED: AtomicBool = AtomicBool::new(false);
+    if !LOGGED.swap(true, Ordering::Relaxed) {
+        crate::recovery::log(
+            "deepseek: usage totals are zero while the month payload carries values; the response shape may have changed",
+        );
+    }
 }
 
 #[cfg(test)]

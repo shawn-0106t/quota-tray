@@ -62,6 +62,10 @@ export interface DeepseekUsage {
   cacheHitRate?: number | null;
   todayTokens: number;
   todayCost: number;
+  /** All aggregates are zero while the raw body still carries values: the
+      response shape may have moved (PLAN §6.4 layer 4). The pane says so; the
+      numbers are not changed. */
+  usageSuspect?: boolean;
   /** Already filtered and capped at four by the backend: draw as-is. */
   byModel: DeepseekModelUsage[];
 }
@@ -138,6 +142,9 @@ export interface DeepseekCredentialStatus {
   /** Stored but DPAPI refused it: re-entry is the fix, per field. */
   apiKeyUnreadable: boolean;
   userTokenUnreadable: boolean;
+  /** The pre-split private copy still holds values the other build reads, even
+      when the shared copy is empty: a failed Clear left something behind. */
+  privateCopyHoldsValues: boolean;
 }
 
 export interface CredentialStatus {

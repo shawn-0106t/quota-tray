@@ -26,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SECTIONS: list[tuple[str, list[str]]] = [
     (
         "Contracts (read first)",
-        ["AGENTS.md", "PLAN.md", "docs/SPEC.md", "STATUS.md"],
+        ["AGENTS.md", "PLAN.md", "docs/SPEC.md", "STATUS.md", "SECURITY.md", "NOTICE"],
     ),
     ("Release history", ["CHANGELOG.md"]),
     (
@@ -107,7 +107,9 @@ SECTIONS: list[tuple[str, list[str]]] = [
         [
             "src-tauri/tests/fixtures/amount_ok.json",
             "src-tauri/tests/fixtures/amount_sparse.json",
+            "src-tauri/tests/fixtures/amount_today.json",
             "src-tauri/tests/fixtures/cost_ok.json",
+            "src-tauri/tests/fixtures/cost_today.json",
             "src-tauri/tests/fixtures/balance_ok.json",
             "src-tauri/tests/fixtures/gh-release.json",
         ],
@@ -189,9 +191,9 @@ Every file follows verbatim in its own fenced block; nothing is hand-edited.
   frontend, no framework). Branch `{branch}`, HEAD `{head}`, {dirty} tracked
   file(s) modified and {untracked} untracked file(s) in the working tree.
 - Generated: {generated}.
-- Read the four contract documents first (`AGENTS.md`, `PLAN.md`, `docs/SPEC.md`,
-  `STATUS.md`). Where code and PLAN disagree, PLAN wins; where code and a
-  documented trap in AGENTS disagree, the trap wins.
+- Read the contract documents first (`AGENTS.md`, `PLAN.md`, `docs/SPEC.md`,
+  `STATUS.md`, `SECURITY.md`, `NOTICE`). Where code and PLAN disagree, PLAN wins;
+  where code and a documented trap in AGENTS disagree, the trap wins.
 
 ## How to review
 
@@ -266,9 +268,9 @@ def main() -> int:
             body.append(f"{fence}{lang}\n{text.rstrip(chr(10))}\n{fence}\n")
 
     fixed = (
-        "the release-gate review's findings are committed on `main` and released "
-        "as v1.0.6, listed under `1.0.6` in `CHANGELOG.md`; `STATUS.md` records "
-        "the three review rounds and what each one changed"
+        "the fixes from earlier rounds are recorded in `CHANGELOG.md` (including "
+        "the `[Unreleased]` section) and `STATUS.md`; read those two before "
+        "reporting a fixed-sounding topic as new"
     )
     deferred = (
         "menu shadow room 24px vs the 26px the shadow needs; menu_height is not "

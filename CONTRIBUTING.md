@@ -44,9 +44,11 @@ Runtime self-checks are command-line flags and work next to a live instance:
 ```
 
 They read *your* local credentials. `--test-deepseek --verbose` prints a credential
-*source*, never a value — keep it that way. `--test-app-update` is the one flag that needs
-network: it asks GitHub for this repository's latest published release and never downloads
-anything; offline it prints `checkFailed=True`, which is expected.
+*source*, never a value — keep it that way. Most flags need network (`--test-fetch`,
+`--test-deepseek`, `--test-update`, `--test-app-update`, `--test-login`); only
+`--test-usage` and `--test-ui` run offline. The two update flags ask GitHub (and the Kimi
+Code changelog) for the latest version and never download anything; offline they report
+`checkFailed`, which is expected.
 
 ## Required checks
 
@@ -59,11 +61,14 @@ bash scripts/gates.sh
 
 It runs the version-carrier check, `tsc --noEmit`, `npm run build` (which does no
 type checking of its own), the design-contrast pairs, the command-ACL check, and
-`cargo fmt --check` / `clippy -D warnings` / `test`. CI runs the same steps as
+`cargo fmt --check` / `clippy -D warnings` / `build --locked` / `test --locked`.
+CI runs the same steps as
 separate jobs, so a failure is attributed to a step; `release.yml` repeats the
 code gates because a tag push does not trigger `ci.yml`. Two things are CI-only:
 gitleaks over the full history, and CodeQL default setup on PRs and `main`.
-| Landing a change | branch → pull request → the four gates above run on the PR → squash merge; `main` is PR-only and admins cannot bypass it since 2026-11-19 |
+- **Landing a change:** branch → pull request → the gates above run on the
+  PR → squash merge; `main` is PR-only and admins cannot bypass it since
+  2026-11-19.
 
 GitHub's secret-scanning **push protection** is enabled: a push whose diff contains a
 detected credential is rejected before it lands. If it is a genuine false positive, allow
@@ -153,8 +158,10 @@ npx tauri build          # 产物在 src-tauri/target/release/quota-tray.exe
 ```
 
 它们读的是**你自己的**本地凭证。`--test-deepseek --verbose` 只打印凭证**来源**，从不打
-印值——这条别破。`--test-app-update` 是唯一需要联网的一项：它向 GitHub 问本仓库最新已发布的
-Release，从不下载任何东西；离线时打印 `checkFailed=True`，属预期。
+印值——这条别破。多数参数需要联网（`--test-fetch`、`--test-deepseek`、`--test-update`、
+`--test-app-update`、`--test-login`），只有 `--test-usage` 和 `--test-ui` 可离线运行。
+两个版本检查参数会问 GitHub（以及 Kimi Code changelog）最新版本，从不下载任何东西；
+离线时报 `checkFailed`，属预期。
 
 ## 必过检查
 
@@ -166,10 +173,12 @@ bash scripts/gates.sh
 ```
 
 它依次跑：版本载体、`tsc --noEmit`、`npm run build`、设计对比度、命令 ACL 校验，以及
-`cargo fmt --check` / `clippy -D warnings` / `test`。CI 把这些拆成独立 job（失败能归到具体
+`cargo fmt --check` / `clippy -D warnings` / `build --locked` / `test --locked`。CI 把这些
+拆成独立 job（失败能归到具体
 一步），`release.yml` 会重复代码门禁（打 tag 不触发 `ci.yml`）。只有两项是 CI 独占：全历史
 gitleaks 与 PR/`main` 上的 CodeQL。
-| 合入方式 | 建分支 → 开 PR → 上面四条门禁在 PR 上跑 → squash 合并；`main` 自 2026-11-19 起只接受 PR，管理员也不能绕过 |
+- **合入方式**：建分支 → 开 PR → 上面的门禁在 PR 上跑 → squash 合并；`main` 自
+  2026-11-19 起只接受 PR，管理员也不能绕过。
 
 GitHub 的 secret scanning **push protection** 是开着的：diff 里带被识别出的凭证时，推送
 在落地前就被拒。确认是误报可以从推送对话框里放行；否则请轮换凭证并改写那次提交。

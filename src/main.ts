@@ -183,6 +183,12 @@ const NO_API_KEY = 'no-api-key';
 const NO_USER_TOKEN = 'no-user-token';
 const NO_TOKEN = 'no-token';
 
+/** A balance code the user has to fix. "Not configured" is configuration, not
+    a failure (PLAN §5.3), so red stays off it in both balance branches. */
+function balanceErrorIsFailure(code: string | null | undefined): boolean {
+  return code != null && code !== NO_API_KEY && code !== NO_USER_TOKEN && code !== NO_TOKEN;
+}
+
 function balanceStatusText(code: string | null | undefined): string {
   switch (code) {
     case null:
@@ -259,11 +265,20 @@ function modelRow(m: DeepseekModelUsage, maxTokens: number, currency: string): H
 function renderModels(usage: DeepseekUsage, currency: string): void {
   const models = el('ds-models');
   const summary = el('ds-summary');
+  const drift = el('ds-drift');
   const rows = usage.byModel;
+  // PLAN §6.4 layer 4: an all-zero month that the raw body contradicts is a
+  // shape drift, not a quiet month. The hint is its own line so live `today`
+  // rows stay on screen; only the empty list is replaced.
+  drift.hidden = !usage.usageSuspect;
+  drift.textContent = usage.usageSuspect
+    ? 'Usage may be incomplete — the response format may have changed. Check for updates in Settings.'
+    : '';
   if (rows.length === 0) {
     models.className = 'hint';
     models.textContent = 'No usage data this month';
-    models.hidden = false;
+    // The drift line says the same thing more precisely; do not stack both.
+    models.hidden = usage.usageSuspect === true;
     summary.hidden = true;
     return;
   }
@@ -294,8 +309,13 @@ function renderDeepseek(r: DeepseekResult | null): void {
     lastCurrency = b.currency;
     total.textContent = fmtMoney(b.total, b.currency);
     totalNum.classList.toggle('is-danger', isLowBalance(b.total, b.isAvailable));
-    status.textContent = b.isAvailable ? 'Available' : 'Insufficient balance';
-    status.classList.toggle('bad', !b.isAvailable);
+    // The number can be last-good while this refresh failed (PLAN §5.3); the
+    // status line must then name the error instead of reading "Available" off
+    // the stale `isAvailable` flag. Numbers stay, the status explains.
+    const err = r?.balanceError ?? null;
+    status.textContent =
+      err != null ? balanceStatusText(err) : b.isAvailable ? 'Available' : 'Insufficient balance';
+    status.classList.toggle('bad', err != null ? balanceErrorIsFailure(err) : !b.isAvailable);
     detail.textContent = `Granted ${fmtMoney(b.granted, b.currency)} · Topped up ${fmtMoney(b.toppedUp, b.currency)}`;
     detail.hidden = false;
   } else {
@@ -306,10 +326,7 @@ function renderDeepseek(r: DeepseekResult | null): void {
     // "Not configured" is configuration, not a failure: red is reserved for the
     // states the user has to fix (PLAN §5.3), and the header already paints this
     // one neutrally — the body must agree with it.
-    status.classList.toggle(
-      'bad',
-      code != null && code !== NO_API_KEY && code !== NO_USER_TOKEN && code !== NO_TOKEN,
-    );
+    status.classList.toggle('bad', balanceErrorIsFailure(code));
     detail.textContent = code === NO_API_KEY ? 'API key not set' : '';
     detail.hidden = detail.textContent === '';
   }
@@ -322,6 +339,7 @@ function renderDeepseek(r: DeepseekResult | null): void {
     models.className = 'hint bad';
     models.textContent = usageHintText(r.usageError);
     models.hidden = false;
+    el('ds-drift').hidden = true;
     summary.hidden = true;
   } else if (r?.usage) {
     // Usage costs are yuan on the wire, but a USD account has to see `$` here
@@ -333,6 +351,7 @@ function renderDeepseek(r: DeepseekResult | null): void {
     // Nothing fetched yet: no rows, no hint, no hairline.
     models.replaceChildren();
     models.hidden = true;
+    el('ds-drift').hidden = true;
     summary.hidden = true;
   }
 
@@ -378,14 +397,18 @@ function renderStamp(force = false): void {
     if (!configured(deepseek.balanceError) || !configured(deepseek.usageError)) {
       text = 'Fetch failed';
       bad = true;
-    } else if (deepseek.balanceError === NO_API_KEY) {
-      // Without a key nothing can work, so this is configuration, not a fault —
-      // and red is reserved for failures.
+    } else if (
+      deepseek.balanceError === NO_API_KEY &&
+      deepseek.usageError === NO_USER_TOKEN
+    ) {
+      // Both halves are configuration states: nothing can be live, so the
+      // neutral stamp is honest. A usage-only account is not this case — the
+      // sign-in flow stores just the token, and its usage half is live.
       text = 'Not configured';
     } else {
-      // `no-user-token` alone leaves the balance live, so the stamp keeps the
-      // honest `Updated HH:MM`; the usage block carries its own "Usage token not
-      // configured" hint.
+      // At least one half is live: `no-api-key` beside live usage (sign-in
+      // stores only the token), or `no-user-token` beside a live balance. The
+      // stamp dates the provider; each block carries its own configuration hint.
       text = fmtUpdated(deepseek.fetchedAt);
     }
   }

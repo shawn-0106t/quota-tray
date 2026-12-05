@@ -5,7 +5,8 @@ The ACL denies an un-granted command as a *silent promise rejection* in the
 webview: nothing fails to build, `--test-ui` still prints OK, and the user just
 sees a control that does nothing. This script is the static half of the guard —
 it reads the permission sets, every capability (in every shape Tauri accepts),
-and the `invoke('…')` calls in each page, and fails on any gap.
+and the `invoke('…')` calls in each page, and fails on any gap in either
+direction — a call without a grant, and a grant the page never calls.
 
 It also enforces the two security invariants that must never regress:
   * the sign-in window (`login`) carries no IPC surface at all;
@@ -275,15 +276,20 @@ def main() -> int:
         used = invoked([ROOT / page, SHARED], problems)
         for command in sorted(used - allowed):
             problems.append(f"{window}: calls `{command}` but it is not granted")
+        # Least privilege is an invariant here, not a style choice: a grant the
+        # page never uses is a command surface waiting for one careless edit.
+        # Fail both directions of the gap.
         unused = sorted(allowed - used)
         if unused:
-            print(f"note {window}: granted but unused here: {', '.join(unused)}")
+            problems.append(
+                f"{window}: grants command(s) it never calls: {', '.join(unused)}"
+            )
 
     for problem in problems:
         print(f"FAIL {problem}")
     if problems:
         return 1
-    print("OK: every invoke() in each page is granted to its window")
+    print("OK: every invoke() in each page is granted to its window, and no window is granted an unused command")
     return 0
 
 

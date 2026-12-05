@@ -58,6 +58,11 @@ pub struct UsageInfo {
     pub cache_hit_rate: Option<f64>,
     pub today_tokens: i64,
     pub today_cost: f64,
+    /// PLAN §6.4 layer 4: every aggregate is zero while the raw month body still
+    /// carries model values, so the response shape may have moved under the
+    /// parser. The pane says so instead of drawing a quiet month; the numbers
+    /// themselves are never changed by this flag.
+    pub usage_suspect: bool,
     /// Models worth rendering, already filtered and capped by `visible_models`
     /// at the end of `fetch_diag` — the pane draws this list as-is.
     pub by_model: Vec<ModelUsage>,
@@ -114,6 +119,13 @@ impl Default for DeepseekResult {
     }
 }
 
+/// Which halves were actually carried over from the last-good payload.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Refilled {
+    pub balance: bool,
+    pub usage: bool,
+}
+
 impl DeepseekResult {
     pub fn has_error(&self) -> bool {
         self.balance_error.is_some() || self.usage_error.is_some()
@@ -129,24 +141,39 @@ impl DeepseekResult {
     }
 
     /// Keep the last-known-good half on failure (PLAN §5.3): the status line
-    /// reports the failure, the numbers stay put.
-    pub fn fill_missing_from(&mut self, last: &DeepseekResult) {
-        let mut refilled = 0;
-        if self.balance.is_none() {
+    /// reports the failure, the numbers stay put. Returns which halves were
+    /// actually carried (a half absent on both sides is not a refill) so the
+    /// caller can keep a carried usage half out of the cache: its `today`
+    /// under a fresh stamp would paint yesterday's numbers on the next cold
+    /// start.
+    ///
+    /// A half whose own error is "not configured" (`no-api-key` /
+    /// `no-user-token`) is never refilled: drawing last-good numbers under
+    /// "Not configured" is exactly the state PLAN §5.3 says must stay `--`.
+    pub fn fill_missing_from(&mut self, last: &DeepseekResult) -> Refilled {
+        // Read before the refill: a half absent on both sides says nothing
+        // about the fetch, so "nothing fresh" still means this payload
+        // describes the last-good fetch.
+        let fresh = self.balance.is_some() || self.usage.is_some();
+        let balance_blocked = self.balance_error.as_deref() == Some("no-api-key");
+        let usage_blocked = self.usage_error.as_deref() == Some("no-user-token");
+        let mut refilled = Refilled::default();
+        if self.balance.is_none() && !balance_blocked && last.balance.is_some() {
             self.balance = last.balance.clone();
-            refilled += 1;
+            refilled.balance = true;
         }
-        if self.usage.is_none() {
+        if self.usage.is_none() && !usage_blocked && last.usage.is_some() {
             self.usage = last.usage.clone();
-            refilled += 1;
+            refilled.usage = true;
         }
         // Nothing fresh arrived, so this result still describes the last good
-        // fetch and must not claim a new timestamp: `save_cache` writes it, and
-        // a restart would then print the old numbers as "Updated <now>"
-        // (PLAN §3.1's cross-session rule depends on this staying put).
-        if refilled == 2 {
+        // fetch and must not claim a new timestamp; the caller writes the cache
+        // only when the usage half is fresh (PLAN §3.1's cross-session rule
+        // depends on this staying put).
+        if !fresh {
             self.fetched_at = last.fetched_at;
         }
+        refilled
     }
 }
 
@@ -294,7 +321,7 @@ mod tests {
     fn good(at: DateTime<Local>) -> DeepseekResult {
         DeepseekResult {
             balance: Some(BalanceInfo::default()),
-            usage: None,
+            usage: Some(UsageInfo::default()),
             balance_error: None,
             usage_error: None,
             fetched_at: at,
@@ -316,7 +343,11 @@ mod tests {
     fn a_total_failure_keeps_the_last_good_timestamp() {
         let earlier = Local::now() - chrono::Duration::hours(6);
         let mut failed = DeepseekResult::default(); // stamps `now`
-        failed.fill_missing_from(&good(earlier));
+        let refilled = failed.fill_missing_from(&good(earlier));
+        assert!(
+            refilled.balance && refilled.usage,
+            "both halves came from the last-good payload"
+        );
         assert!(
             failed.balance.is_some(),
             "the last-good half is carried over"
@@ -335,8 +366,48 @@ mod tests {
             balance: Some(BalanceInfo::default()),
             ..Default::default()
         };
-        partial.fill_missing_from(&good(earlier));
+        let refilled = partial.fill_missing_from(&good(earlier));
+        assert!(
+            refilled.usage && !refilled.balance,
+            "the usage half was carried, so the mixed payload must not be cached"
+        );
         assert_ne!(partial.fetched_at, earlier, "one half really is new");
+    }
+
+    /// The cache rule is per half: a fresh usage half with a carried balance
+    /// carries no stale `today`, so the payload may still be cached.
+    #[test]
+    fn a_fresh_usage_half_carries_no_stale_today() {
+        let earlier = Local::now() - chrono::Duration::hours(6);
+        let mut partial = DeepseekResult {
+            usage: Some(UsageInfo::default()),
+            ..Default::default()
+        };
+        let refilled = partial.fill_missing_from(&good(earlier));
+        assert!(
+            refilled.balance && !refilled.usage,
+            "only the balance was carried; the usage half is this fetch's own"
+        );
+        assert_ne!(partial.fetched_at, earlier);
+    }
+
+    /// A half that is merely unconfigured must stay empty when the other half
+    /// fails: refilling it drew last-good numbers under "Not configured".
+    #[test]
+    fn an_unconfigured_half_is_not_refilled() {
+        let earlier = Local::now() - chrono::Duration::hours(6);
+        let mut r = DeepseekResult {
+            balance_error: Some("no-api-key".to_string()),
+            usage_error: Some("network-error".to_string()),
+            ..Default::default()
+        };
+        let refilled = r.fill_missing_from(&good(earlier));
+        assert!(
+            r.balance.is_none(),
+            "no-api-key must not show a stale balance"
+        );
+        assert!(refilled.usage && !refilled.balance);
+        assert!(r.usage.is_some());
     }
 
     /// REVIEW major 2: `Clear` deletes the cache, but a fetch that started

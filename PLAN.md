@@ -115,7 +115,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 
 - **图标是品牌标示**：托盘 / exe 图标用同一个紫，但那是身份色，不是面板里的状态信号——不要因为图标是紫的，就给面板再加一处紫。
 - **强调色 = 用量 + 选中态**。只有两个角色：用量（进度条、chip）与「这一格被选中」（分段控件活动格的 ring）。色相是实现选择，不是规则本身：2026-11-14 起是静紫 `#8c74b1` / `#9d88bc`（原来是 Kimi 蓝）。除此之外强调色不得出现——不做"高用量变色"，不给开关、勾选、按钮上色。
-- **红 = 故障**（余额不足、token 过期、Key 失效、更新失败、解析失败、命中率 <60%）。
+- **红 = 故障**（余额不足、token 过期、Key 失效、更新失败、解析失败、命中率 <60%）。唯一的记录在案例外是 DeepSeek 用量行的 `no-user-token`：它仍按红色渲染，owner 2026-12-03 明确保留（REVIEW-REPORT H1）；其余「未配置」状态保持中性，这条例外不得外推。
   这里的「更新失败」指**抓取**失败（`Fetch failed`）。自更新**检查**失败不是故障：GitHub 连不上时应用功能完好，用户也没有可修的东西，所以设置窗那一行用次级墨色、只提示重试（§5.4）。
 - **墨 = 一切正常**。`Available` 不着色，用量百分比不着色。
 
@@ -133,7 +133,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 | 窗口 | 尺寸 | 定位 | 说明 |
 |---|---|---|---|
 | `main` | 424 × 自适应（典型 330–545 + 56 留白） | 工作区右下角 12px | 无边框、透明、置顶、不占任务栏、启动时隐藏 |
-| `settings` | 404 × 自适应（内容上报，上限工作区 90%；当前 756，展开手工粘贴约 921——`demo/heights.py` 实测） | 屏幕居中 | 分区：通用 / Kimi 只读信息 / DeepSeek 凭证 |
+| `settings` | 404 × 自适应（内容上报，上限工作区 90%；当前 756，展开手工粘贴约 921——`demo/heights.py` 实测） | 屏幕居中 | 分区：通用 / Kimi 只读信息 / DeepSeek 凭证 / App |
 | `skills` | 404 × 520 | 屏幕居中 | Kimi 专属、只读、零后台开销 |
 | `menu` | 188 × N | 托盘光标处 | Open / Refresh / Settings / Skills / Exit |
 | `login`（DeepSeek） | 900 × 680（最小 640 × 480） | 居中 | 临时窗：关闭即销毁，不进 recovery 集合。内容就是 console 本身，所以保留**原生标题栏**（关窗按钮与状态行都在那里）。**必须置顶**（与其它窗口同一档），否则会开在设置窗下面；打开时顺手把设置窗收起、关窗后再放回来——两个置顶窗叠在一起时，点哪个关窗都像没反应 |
@@ -142,7 +142,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 
 设置窗同样内容自适应（`settings_height`），首次打开（或高度变化时）按工作区居中，同高度重复打开只钉尺寸、不动位置——用户拖动过标题栏的位置不会被重置；以后加分区（P4 的 DeepSeek 凭证）不需要再写死高度。窗口高度上限是工作区 90%。卡片结构与 Kimi Skills 窗一致（2026-11-19）：`#root` 是 flex 列，标题栏 `flex: none` 留在滚动区之外，只有 `.pane` 是滚动容器（`#root { max-height: calc(100vh - 56px) }`、`#root > .pane { overflow-y: auto }`，滚动条 4px、内缩在卡片内侧、从标题下方才开始）——展开「Paste a credential instead」后内容约 921，在 1280×752 逻辑工作区下窗口被夹到 677，此时标题不动、pane 自己滚动，不会再把标题和底部按钮一起卷走。**2026-11-29 起收起态本身也已超限**：加了 `App` 分区后内容 756（`demo/heights.py` 实测），窗口 812 > 677，卡片被夹到 621——收起态本来只剩约 19 px 余量（窗口 658 对上限 677），装不下一个约 145 px 的分区，所以这是内容自适应的必然结果，不是布局 bug。**处置（同日在 `demo/settings-save-demo.html` 的四个版式里选定 C）**：`Save settings` 移出滚动区，卡片变成 header / `.pane` / `.footer` 三段，`.footer` 是 `.pane` 的**兄弟**而不是子节点，所以只有中间滚、主操作永远在屏上；底栏内距 12/14 px，上沿那条分隔线用 `box-shadow: 0 -1px 0 var(--hair)` 画而不是 `border`，免得把高度再加 1px。上报的是**内容高**：标题栏 + `pane.scrollHeight` + `footer.offsetHeight` + 卡片上下 1px 边框（`scrollHeight` 无论是否正在滚动都是 pane 的自然内容高，报被夹过的 `offsetHeight` 会让窗口跟着一起缩小），再加 57——多出的 1px 是「窗口高度按物理像素取整」的余量：125% 缩放下视口可能比内容短 0.4px，纯 CSS 上限会在本来放得下的卡片上常驻一条滚动条。设置窗居中，这 1px 只是透明留白；面板底边锚定不能这么做，所以那边走 JS 的 `.clamped` 判定。
 
-设置窗三个分区（2026-11-14 落地）：**通用**（主题 / 刷新间隔 / 开机自启 + 底部 `Save settings`）、**Kimi 只读**（CLI 版本、凭证来源与 OAuth 到期时间）、**DeepSeek 凭证**（两个凭证各自「已配置 / 未配置 / 无法解密」，`Sign in…` 与 `Clear`，以及 `<details>` 折叠的手工粘贴兜底）。只读分区**只显示状态，永不显示凭证值**（后端没有任何字段能送出去）；红色只给真正坏掉的状态（Kimi token 过期、密文解不开），「未配置」用次级墨色——失败本身由面板 header 报。
+设置窗四个分区（前三个 2026-11-14 落地，**App** 于 v1.0.5 加入）：**通用**（主题 / 刷新间隔 / 开机自启 + 底部 `Save settings`）、**Kimi 只读**（CLI 版本、凭证来源与 OAuth 到期时间）、**DeepSeek 凭证**（两个凭证各自「已配置 / 未配置 / 无法解密」，`Sign in…` 与 `Clear`，以及 `<details>` 折叠的手工粘贴兜底）、**App**（本构建版本、`Check for updates`、`Open release page`；只检查不自动安装，见 §5.4）。只读分区**只显示状态，永不显示凭证值**（后端没有任何字段能送出去）；红色只给真正坏掉的状态（Kimi token 过期、密文解不开），「未配置」用次级墨色——失败本身由面板 header 报。
 
 **DeepSeek 登录窗**（`src-tauri/src/login.rs`）：窗口加载 `https://platform.deepseek.com/`，注入一段 hook 监听 console 自己发出的 `Authorization: Bearer …`（并兜底读 `localStorage.userToken`），把候选 token 通过一次**被宿主取消的私有 scheme 导航**（`quotatray://capture?…`）送出来——远程页面拿不到任何 Tauri IPC 命令面，所以不需要 `remote` capability / ACL 条目。候选 token 必须先做一次真实 `amount` 请求验证（登录过程会吐多个中间 token），通过才 DPAPI 落盘、发 `deepseek-credentials-changed` 并立刻刷新；失败则把原因写进窗口标题、窗保持打开可继续登录（失败语义见 §7）。状态只走窗口标题——内容页是第三方的，不往里注入 UI。
 
@@ -165,7 +165,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
   - 解码速度 = `Σoutput ÷ ΣllmServerDecodeMs`（`event` 记录里的每次调用计时），首 token = 平均 `llmServerFirstTokenMs`。这是**服务端解码阶段的平均速度**，不是墙上时钟吞吐。
   - 窗口只有两个：**最近 7 天**（含今天）与**今天**，按 `time`（epoch ms）落到本地日历日。
   - 只读 `usage` 相关字段，绝不成段保留对话内容；`message.meta.usage` 是同一组数字的副本、`usageScope=session` 是会话合计，两者都不计，否则翻倍。
-  - 索引 `config_dir()/kimi-usage.json`：每个文件记录已读字节长度、mtime、末尾字节与按天的小计。**不共享**——两个 Quota Tray 构建对该文件的 schema 版本不同（Slint 分支写 `v: 1`、没有 tail、读取时不校验版本），共享只会让双方互相丢弃或误续游标（REVIEW-REPORT M5，2026-12-03 VERIFY）；数字仍由同一批日志算出，两边一致。追加只读新字节；文件变短或等长重写则清掉它的小计重扫；只保留 30 天。原子写与其他所有自有 JSON 文件共用 `settings::write_atomic`——临时文件就在目标旁边（不是 `shared_dir()`）：跨卷 `rename` 会失败，失败被吞掉时索引永远不落盘，**奇数 tick 的 `scan_known` 从空索引开始（面板掉到 0，并发出一条全零事件），偶数 tick 的全量扫描再补回真值**——数字每两分钟在 0 与真值之间跳，走树也一次没省下。后台任务启动先走一次全量（走树约 0.1 s + 首次读约 1 s），之后**每分钟一次、隔分钟走一次目录树**（走树约 0.1 s，只 stat 约 30 ms），数字变了才发 `kimi-usage-updated`。
+  - 索引 `config_dir()/kimi-usage.json`：每个文件记录已读字节长度、mtime、末尾字节的 FNV-1a 摘要（schema v4，不存原始字节）与按天的小计。**不共享**——两个 Quota Tray 构建对该文件的 schema 版本不同（Slint 分支写 `v: 1`、没有 tail、读取时不校验版本），共享只会让双方互相丢弃或误续游标（REVIEW-REPORT M5，2026-12-03 VERIFY）；数字仍由同一批日志算出，两边一致。追加只读新字节；文件变短或等长重写则清掉它的小计重扫；只保留 30 天。原子写与其他所有自有 JSON 文件共用 `settings::write_atomic`——临时文件就在目标旁边（不是 `shared_dir()`）：跨卷 `rename` 会失败，失败被吞掉时索引永远不落盘，**奇数 tick 的 `scan_known` 从空索引开始（面板掉到 0，并发出一条全零事件），偶数 tick 的全量扫描再补回真值**——数字每两分钟在 0 与真值之间跳，走树也一次没省下。后台任务启动先走一次全量（走树约 0.1 s + 首次读约 1 s），之后**每分钟一次、隔分钟走一次目录树**（走树约 0.1 s，只 stat 约 30 ms），数字变了、或距上次发送满 5 分钟（心跳，用于刷新面板的扫描时间戳）时发 `kimi-usage-updated`。
   - 与 DeepSeek 的口径差异必须写在界面上：DeepSeek 是账号级（平台控制台聚合），Kimi 是**本机 CLI**——面板标签写 `Cache 7d · local`。
 
 ### 5.2 DeepSeek
@@ -184,7 +184,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
   **2xx 不等于通过**（2026-11-15 实测）：平台对无效 token 回 `HTTP 200` + `{"code":40003,"msg":"Authorization Failed (invalid token)","data":null}`，所以浏览器 token 的验证必须读 body 里非零的 `code`（`data: null` 本身不算拒绝——零用量账号可能长这样）；一个候选 base 被判拒时**继续试下一个**，记住的 base 可能是坏的，直接返回会永久锁死有效 token 的登录。临时性失败（`network-error` / `rate-limited` / `server-error`）对**同一个**候选重试一次——页面的钩子按 `lastToken` 去重，被丢掉的候选不会重发；`token-expired` 不重试。已经见过拒绝时，后续 base 的**非临时**失败也报 `token-expired`，临时失败仍交给重试。关闭登录窗或 `Clear` 都会 bump `epoch`：在途的验证不得保存、改标题或关闭之后才出现的窗口。
   一次只验一个：验证期间到达的新候选顶掉队列里的旧候选，并在本次验证失败后重试——页面按自己的 `lastToken` 去重，被丢掉的候选不会被重发，等于白登一次。`--test-login` 的 probe URL 带 `quotatray=probe` 标记，宿主据此拒绝学习端点。
   有意的取舍：密钥绑当前 Windows 账号，便携盘插到别的账号下解不开（重填即可）；迁移期新旧两版不再共用凭证（旧版读不了密文，新版也不再回写旧文件）。
-- 缓存：`config_dir()/deepseek-cache.json`（原子写 temp + rename，失败保留上次成功值）。**写前要求落盘这一刻仍有凭证**：`Clear` 删文件是在单飞闸门外执行的，而在途抓取握着刚被删除的那份凭证，返回时会把旧账号的数字写回去（还带新时间戳），重启就重新画出来——所以缓存写入问的是「现在有没有凭证」，不是「抓取时有没有」。半配置（只有其中一项）仍算有凭证。**读侧同样要问**：`load_cache` 在没有凭证时直接返回空，这样即使 `Clear` 的删除失败（文件被杀软短暂占用），那份旧账号的数字也不会在每次启动时被重新画出来、并且再也没人覆盖它；`clear_cache` 还会按前缀清掉这个文件的 per-pid 临时文件。**门的粒度是「有没有账号」，不是「是不是同一个账号」**：换号（粘贴/登录）时在途的那份会留在缓存里；换号路径等待的那次刷新通常几秒内覆盖它，但**那次刷新失败时** `fill_missing_from` 会按 §5.3 保留 last-good，于是前一个账号的数字留在盘上，直到某次抓取成功；中间崩溃的话，下次启动直接画出来。DPAPI 解不开的凭证按「没有凭证」处理（便携盘换 Windows 账号 ⇒ 冷启动从空开始）。
+- 缓存：`config_dir()/deepseek-cache.json`（原子写 temp + rename，失败保留上次成功值）。**写前要求落盘这一刻仍有凭证**：`Clear` 删文件是在单飞闸门外执行的，而在途抓取握着刚被删除的那份凭证，返回时会把旧账号的数字写回去（还带新时间戳），重启就重新画出来——所以缓存写入问的是「现在有没有凭证」，不是「抓取时有没有」。半配置（只有其中一项）仍算有凭证。**读侧同样要问**：`load_cache` 在没有凭证时直接返回空，这样即使 `Clear` 的删除失败（文件被杀软短暂占用），那份旧账号的数字也不会在每次启动时被重新画出来、并且再也没人覆盖它；`clear_cache` 还会按前缀清掉这个文件的 per-pid 临时文件。**门的粒度是「有没有账号」，不是「是不是同一个账号」**：换号（粘贴/登录）时在途的那份会留在缓存里；换号路径等待的那次刷新通常几秒内覆盖它，但**那次刷新失败时** `fill_missing_from` 会按 §5.3 保留 last-good，于是前一个账号的数字留在盘上，直到某次抓取成功；中间崩溃的话，下次启动直接画出来。DPAPI 解不开的凭证按「没有凭证」处理（便携盘换 Windows 账号 ⇒ 冷启动从空开始）。**usage 半边是从 last-good 回填的就不写缓存**（余额半边可以）：回填的 `today` 盖上本次时间戳后，冷启动会把它当成新数据画出来；实现是 `polling.rs` 的 `!refilled.usage`（PLAN §5.2「today 宁可缺，不可假」）。
 - 错误码：`key-invalid` / `token-expired` / `rate-limited` / `server-error` / `http-N` / `network-error` / `parse-error`；余额与用量两类错误互相独立。
 - 解析：`data.biz_data` 既可能是对象也可能是数组（取 `[0]`）；`total[]` 按模型聚合，`REQUEST` 计请求不计 token，`PROMPT_CACHE_HIT/MISS_TOKEN` 算命中率；**`days[]` 一律不读**——它是 UTC 日期（见上一条 range 接口），月载荷里那行「今天」只是预建的空行；today 只来自 range 响应，`parse_today` 按模型求和后再 `apply_today` 折进月载荷；金额保 double 精度、token 取整（`round_ties_even`，即 .NET `Math.Round` 的默认中点舍入）；**金额按 1e-8 元量子归整**（与本页钱包 `amountLeft` 同一单位）—— 逐条 f64 求和的末位漂移会让面板显示 `24.279870719999998` 而不是 `24.27987072`，归整后与旧版 decimal 逐位一致。过滤全零占位与取前 4 由 `visible_models` 在 fetch 边界执行，见下方「展示口径」最后一条。
 - 阈值：命中率 <60% 标红（不含琥珀档）；余额 < ¥10 或 `is_available=false` 标红。两个判定只在**前端**（`common.ts` 的 `isLowCacheHit` / `isLowBalance`）存在——它们只决定颜色、不影响数据，放进 Rust 就会成为没有调用方的死代码。
@@ -197,17 +197,18 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 - 错误码 → 文案（配合 §5.3：数字保留、状态行说明）：
   - 余额：`no-api-key` → `Not configured` + 说明行 `API key not set`；`key-invalid` → `Key invalid`；`rate-limited` → `Rate limited`；其余（含 `http-N` / `network-error` / `parse-error`）→ `Fetch failed`。
   - 用量（整块换成一行提示）：`no-user-token` → `Usage token not configured`（不写「仅余额可用」——余额块自己会说，两个凭证都缺时那句还会自相矛盾）；`token-expired` → `Usage token expired — sign in again to sync`；`rate-limited` → `Usage was rate limited — retrying in 30s`；其余 → `Usage fetch failed — retrying in 30s`。本月没有用量（模型列表为空）→ `No usage data this month`，不着红。
-  - header 时间戳跟当前 tab：**真故障优先于「未配置」**（2026-12-03 补 L1）——余额与用量两个错误里只要有一个不是 `no-api-key` / `no-user-token`，就是 `Fetch failed`（红）。剩下的情况：`no-api-key`（没有 Key 什么都做不了）→ `Not configured`，**中性色**（红只留给失败）；只有 `no-user-token` 时余额仍实时，表头保持 `Updated HH:MM`，usage 区块自带 `Usage token not configured`；正常 → `Updated HH:MM`，非当天 → `Updated M/D HH:MM`（DeepSeek 会跨会话复用缓存，只写时刻会把昨天读成今天）。这条与后端 `is_failure()` 及托盘 `(fetch failed)` 的口径一致。
+  - header 时间戳跟当前 tab：**真故障优先于「未配置」**（2026-12-03 补 L1）——余额与用量两个错误里只要有一个不是 `no-api-key` / `no-user-token`，就是 `Fetch failed`（红）。剩下的情况：两个错误**同时**是配置态（`no-api-key` + `no-user-token`）→ `Not configured`，**中性色**（红只留给失败）；只要有一半是实时的（登录只存了 usage token、余额是 `no-api-key`，或只有 `no-user-token` 而余额实时），表头就保持 `Updated HH:MM`，各自区块带自己的配置提示；正常 → `Updated HH:MM`，非当天 → `Updated M/D HH:MM`（DeepSeek 会跨会话复用缓存，只写时刻会把昨天读成今天）。这条与后端 `is_failure()` 及托盘 `(fetch failed)` 的口径一致。
 
 ### 5.3 轮询与失败语义
 
 - 启动 2s 后首次拉取；正常间隔 1/5/10/30 分钟（默认 5）。
 - **抓取单飞**：每个 provider 同时只能有一次抓取在跑（轮询、悬停预取、手动 Refresh、凭证变更/登录
-  成功后的刷新共用同一个闸门）。抓取进行中到达的调用**不排队**，直接返回 last-good：进行中的那次
-  会带回更新的样本，而排队会饿死轮询——悬停每 10 秒一次，DeepSeek 一次抓取最坏约 90 秒，
+  成功后的刷新共用同一个闸门）。抓取进行中到达的周期调用（轮询、悬停预取、手动 Refresh）**不排队**，
+  报告「忙」（`None`）；轮询循环保持 2 s 短 tick，等闸门释放后重取。进行中的那次会带回更新的样本，
+  而排队会饿死轮询——悬停每 10 秒一次，DeepSeek 一次抓取最坏约 90 秒，
   30 秒快重试会被整队压在后面。
   **凭证变更是唯一例外**（2026-12-03 修，CC REVIEW-REPORT M1）：手工粘贴保存、登录窗验证成功、
-  Clear 这三条路径在闸门被占时**等待**，而不是返回 last-good——进行中的那次拿的是用户刚替换或
+  Clear 这三条路径在闸门被占时**等待**，而不是报告「忙」——进行中的那次拿的是用户刚替换或
   清掉的凭证，它的结果会顶一整个周期（登录后最长 30 min 仍显示 `Usage token not configured`，
   因为「未配置」不算 failure、不走 30 s 重试；Clear 后旧账号的数字带新时间戳回来）。等待有界：
   一次用户操作，被等的那次每个请求 15 s 超时；顺序也由闸门保证——最后写入面板的一定是换证之后
@@ -248,7 +249,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 2. **候选链**：常量之外准备候选（`/api/v0/usage` → `/api/v1/usage` …），遇 404/410 逐个试，成功后写入 `shared_dir()/deepseek-endpoints.json`，之后优先用记住的。
 3. **从登录窗学习**：hook 已经能看到 console 发出的每个请求；除 `Authorization` 外，把该请求的 `{url, 方法, 非敏感头}` 记成模板（token 仍只进 `deepseek-credentials.json`），路径/参数名/`x-*` 头都能自愈。
    2026-11-14 落地范围：**学习 `usage` 基础路径与 `x-app-version`**，写进 `shared_dir()/deepseek-endpoints.json`（`usageBase` / `appVersion` / `learnedAt`）；`usageBase` 取「去掉 `/amount`、`/cost` 之后的前缀」，只接受 `https://platform.deepseek.com/…/usage` 形式，`appVersion` 只接受 24 字符以内的 `[A-Za-z0-9._-]`——值来自远程页面，必须能挡住头注入。学到的基础路径与 `fetch_usage_body` 记住的端点是同一个字段，下次请求直接用它打头。页内只在签名（URL + 版本）变化时才上报，避免 console 自己轮询时反复触发。其余参数名/自定义头暂不学习，等真出现漂移再扩。
-4. **兜底提示**：HTTP 200 但每个模型聚合全为 0、而响应体明显有数据时，面板显示"响应格式可能已变化，点此重新同步"。
+4. **兜底提示**（2026-12-05 落地）：HTTP 200 但 **month** 聚合全为 0（today 不参与判定——正常的 today 不得掩盖坏掉的 month）、而原始月报文的 `total` 行里仍有非 `REQUEST` 的正数时（`days[]` 一律不读，不算证据），`fetch_usage` 在 `apply_today` 之后调用 `usage_looks_unparsed` 置 `UsageInfo.usage_suspect`；面板用中性提示替换空列表：`Usage may be incomplete — the response format may have changed. Check for updates in Settings.`，并只在每个进程写一次 `webview.log`。它是诚实信号，不是失败：数字不改、不触发 30 s 重试。重取不会修复格式漂移（同一解析器），所以动作指向设置窗的版本检查，而不是「重新同步」。
 
 边界：若上游改为服务端签名/设备指纹/验证码，静态重放无效，只能靠同进程 WebView2 的真实会话，或改抓页面数据。
 

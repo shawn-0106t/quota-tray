@@ -179,6 +179,9 @@ pub struct DeepseekCredentialDto {
     /// that field instead of "Not configured".
     pub api_key_unreadable: bool,
     pub user_token_unreadable: bool,
+    /// The pre-split private copy still holds values the other build reads even
+    /// though the shared copy is empty; the sheet keeps a failed Clear's note.
+    pub private_copy_holds_values: bool,
 }
 
 #[derive(Serialize)]
@@ -224,13 +227,13 @@ fn refresh_now(app: AppHandle) {
     }
     let a1 = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh(&a1).await;
+        let _ = polling::safe_refresh(&a1).await;
     });
     // One Refresh command refreshes both providers (PLAN §5.3); they fail
     // independently, so a Kimi error never blocks the DeepSeek fetch.
     let a2 = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh_deepseek(&a2).await;
+        let _ = polling::safe_refresh_deepseek(&a2).await;
     });
     tauri::async_runtime::spawn(async move {
         check_and_emit(&app).await;
@@ -297,6 +300,7 @@ fn credential_status(app: AppHandle) -> CredentialStatusDto {
             env: ds.env,
             api_key_unreadable: ds.api_key_unreadable,
             user_token_unreadable: ds.user_token_unreadable,
+            private_copy_holds_values: ds.private_copy_holds_values,
         },
         cli_version: update.local_version,
         latest_version: update.latest_version,
@@ -330,8 +334,9 @@ async fn save_credential(app: AppHandle, field: String, value: String) -> Result
     } else {
         deepseek::client::verify_user_token(&value).await?;
     }
-    // The check sits between verify and save on purpose: saving first and
-    // rejecting afterwards would still leave the credential on disk.
+    // The pre-check fails fast before a write. It is not atomic with the write,
+    // so the generation is re-read after it: a Clear that bumped and wiped in
+    // the gap must not leave the just-written value on disk.
     if app.state::<AppState>().login.clears() != clears {
         // Verified, but no longer wanted: say so instead of writing back a
         // credential the user just removed.
@@ -345,10 +350,17 @@ async fn save_credential(app: AppHandle, field: String, value: String) -> Result
     if !saved {
         return Err("save-failed".to_string());
     }
-    let _ = app.emit("deepseek-credentials-changed", ());
+    if app.state::<AppState>().login.clears() != clears {
+        // The Clear landed while the write was in flight: wipe what this call
+        // just wrote and report the clear as the winner. A Clear after this
+        // point takes the file lock itself and wipes the same values.
+        let _ = deepseek::credentials::clear();
+        return Err("cleared".to_string());
+    }
+    let _ = app.emit("deepseek-credentials-changed", "saved");
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh_deepseek_after_credentials(&handle).await;
+        let _ = polling::safe_refresh_deepseek_after_credentials(&handle).await;
     });
     Ok(())
 }
@@ -390,10 +402,15 @@ fn clear_credentials(app: AppHandle) -> Result<(), String> {
         // values are still there, and the sheet must not claim otherwise.
         recovery::log("credentials: clear could not be written");
     }
-    let _ = app.emit("deepseek-credentials-changed", ());
+    // The payload tells the sheet whether its own status refresh should drop a
+    // stale "clear failed" note: a failure keeps it, every success clears it.
+    let _ = app.emit(
+        "deepseek-credentials-changed",
+        if landed { "cleared" } else { "clear-failed" },
+    );
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        polling::safe_refresh_deepseek_after_credentials(&handle).await;
+        let _ = polling::safe_refresh_deepseek_after_credentials(&handle).await;
     });
     if landed {
         Ok(())

@@ -109,9 +109,10 @@ local to this machine. The Kimi quota API carries no token data at all.
   real request before it replaces the stored one.
 - Nothing is logged beyond local diagnostics: `webview.log` and the Kimi usage
   index record counts and states, never tokens, keys or message content. The app
-  talks only to `api.kimi.com`, `api.deepseek.com` and `platform.deepseek.com`,
-  plus the GitHub API for two anonymous version checks (the Kimi CLI's, and its
-  own). There is no telemetry endpoint.
+  talks only to `api.kimi.com`, `api.deepseek.com`, `platform.deepseek.com` and
+  `moonshotai.github.io` (the Kimi Code changelog), plus the GitHub API for two
+  anonymous version checks (the Kimi CLI's, and its own). There is no telemetry
+  endpoint.
 
 ## Command line
 
@@ -267,8 +268,9 @@ Kimi 的缓存 / 解码是**本机**数字。Kimi 的额度接口本身没有任
   真实请求验证才会替换已存凭证。
 - 不记录 token、密钥、对话内容：`webview.log` 与本机用量索引只有计数与状态，
   里面没有它们，`--test-*` 也只打印状态。
-  程序只访问 `api.kimi.com`、`api.deepseek.com`、`platform.deepseek.com`，以及
-  两条匿名的版本检查所走的 GitHub API（Kimi CLI 的，和它自己的），没有遥测端点。
+  程序只访问 `api.kimi.com`、`api.deepseek.com`、`platform.deepseek.com` 与
+  `moonshotai.github.io`（Kimi Code changelog），以及两条匿名的版本检查所走的
+  GitHub API（Kimi CLI 的，和它自己的），没有遥测端点。
 
 ### 命令行自检
 

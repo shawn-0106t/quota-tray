@@ -5,6 +5,191 @@ All notable changes to Quota Tray are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each section carries
 the English notes first, then the Chinese mirror.
 
+## [Unreleased]
+
+### Fixed
+
+- A settings save could lose its 2 s first refresh to a refresh that was already
+  in flight: the in-flight call re-timed the restarted cycle with the superseded
+  schedule's delay. Each provider's schedule now carries a generation, a retime
+  from before the restart is dropped (SPEC 16.5), and the poll loop keeps its
+  short tick when a fetch was already in flight, so that fetch's 30 s failure
+  retry is not swallowed.
+- The DeepSeek balance block kept its last-good number but reported `Available`
+  beside it while the current fetch had failed. The status line now names the
+  error (`Rate limited`, `Key invalid`, …) and the number stays (PLAN §5.2).
+- A failed `Clear` lost its explanation to the status refresh its own event
+  triggers, so the unchanged credentials came with no visible reason.
+- The Kimi single-flight gate covered only the fetch, not the last-good write; it
+  now spans the whole refresh like the DeepSeek one (PLAN §5.3).
+- A cancelled Kimi-usage scan (or a panicked one in a debug build — the release
+  profile aborts) was replaced by an all-zero snapshot; the previous numbers are
+  kept and the failure is logged once.
+- The five-hour window descriptor read `duration` as an integer only, so a
+  string-shaped `"300"` dropped the card; it now uses the same number-or-string
+  reader as the rest of the payload.
+- A named five-hour entry whose `detail` cannot be read no longer borrows
+  `limits[0]`: the weekly window could be drawn under the five-hour heading.
+- A `Clear` that lands between the manual-paste generation check and its write
+  now wipes the value the save just wrote; the generation is re-read after the
+  write, and the command reports the clear as the winner.
+- `Clear` reports success from the readable state rather than from the shared
+  file's write alone: a missing shared file beside a cleared private copy is
+  cleared.
+- The Kimi usage index stores a digest of the last log bytes instead of the
+  bytes themselves (schema v4; the index is rebuilt once on upgrade), keeping
+  the "no message content" promise in `SECURITY.md`.
+- A 200 body whose recognised key carries the wrong type or no readable numbers
+  (`{"limits":"oops"}`, `{"limits":[1]}`, `{"limits":[{"detail":{}}]}`,
+  `{"usage":{}}`) read as an empty account and overwrote the last-good numbers;
+  it is a failed fetch now.
+- A DeepSeek failure that carries the usage half over from last-good no longer
+  writes `deepseek-cache.json`: a cold start cleared the error fields and
+  painted yesterday's `today` under a fresh stamp (PLAN §5.2: today may be
+  missing, never invented). A carried balance still caches — it has no per-day
+  claim.
+- An all-zero DeepSeek month is checked against the raw body now: when the
+  month aggregates are zero but the raw `total` rows still carry a positive
+  non-`REQUEST` value (`days[]` is never evidence), the pane says the response
+  format may have changed (and points at Settings' update check) instead of
+  drawing a quiet month; `webview.log` gets one line per process (PLAN §6.4
+  layer 4).
+- A "today" range document answering the month URL is rejected before the base
+  is remembered: both endpoints share the `data.biz_data` envelope, and
+  accepting one parsed it as an all-zero month, cached the zero and pinned that
+  base (PLAN §5.2's per-document rule).
+- A half whose own error is `no-api-key` / `no-user-token` is no longer refilled
+  from last-good: a stale balance no longer sits under "Not configured".
+- A named five-hour entry with an empty `detail` object yields no card, and
+  `window: {}` no longer counts as usable content.
+- `Clear` verifies both readable copies; a pre-split private file the other
+  build still reads cannot be reported as cleared.
+- The Kimi usage event also fires every five minutes, so the pane's "scanned"
+  stamp cannot freeze on a healthy but idle scan.
+- Stale comments/docs: the gate description (`None`, not last-good), the
+  polling doc and test message, and PLAN's index line now says digest
+  (schema v4).
+- A usage-only DeepSeek account (the sign-in flow stores just the browser
+  token) kept `Not configured` in the panel header while its usage was live;
+  the stamp now says `Not configured` only when both halves are configuration
+  states, and keeps `Updated HH:MM` when either half is live.
+- A failed `Clear` that left values in the pre-split private copy lost its
+  explanation because the status read the empty shared copy first;
+  `credential_status` now reports `privateCopyHoldsValues`, so the note
+  survives.
+- The quota content guard requires finite numbers and a wallet that carries a
+  gate or a balance: `{"usage":{"used":"NaN"}}` and `{"booster_wallet":{}}` are
+  failed fetches now.
+- The format-drift hint is its own line now, so live `today` rows stay visible;
+  only an empty month list is replaced (PLAN §6.4 layer 4).
+- A live but empty `wire.jsonl` keeps its index state: the prune dropped
+  zero-length entries, so the index was rewritten every other tick while such a
+  file existed.
+- Docs: the gate text says `None` (busy) instead of last-good, CONTRIBUTING
+  lists `build --locked` and stops calling nine steps "four gates", and the
+  SPEC fallback menu id is corrected.
+- A readable five-hour card no longer turns a numberless `usage` object into a
+  confident 0 % week: without the console's own ratio, the weekly card needs a
+  readable `limit` plus `used` or `remaining`, and the same predicate gates the
+  five-hour `detail`.
+- `window: {}` no longer counts as a descriptor: an empty window object cannot
+  hide a readable five-hour card from the `limits[0]` fallback.
+- The inherited SPEC no longer claims docs-only pushes skip CI, the ACL comment
+  stops claiming `close_login` is dispatched, and the generated all-windows
+  demo includes the new drift line.
+- `Clear` now needs an on-disk marker: if both credential files were absent and
+  both writes failed, the command reported success and the one-time legacy
+  import could resurrect the credentials on the next load.
+- Docs: PLAN records the five-minute usage-event heartbeat, the per-half cache
+  rule and the App settings section; SPEC §16.3's quota parsing matches the
+  current guards.
+- The command-ACL gate now fails on an over-grant too — a command granted to a
+  window whose page never calls it — not only on a missing grant.
+- Docs and scripts: `SECURITY.md` describes the per-window app-command ACL that
+  actually ships, `CONTRIBUTING.md` no longer calls `--test-app-update` the only
+  network flag, the README host list includes the Kimi Code changelog host, the
+  review pack carries `SECURITY.md`, `NOTICE` and the two range fixtures, and
+  the release zip's non-git fallback excludes `REVIEW-PACK.md`. The usage
+  hint's red `no-user-token` is recorded in PLAN §3.5 / AGENTS as the deliberate
+  exception to "red = failure only" (owner decision, REVIEW-REPORT H1).
+
+### 中文
+
+- **修复**：保存设置后的 2 s 首刷可能被一次在途刷新覆盖——那次刷新用已被替换的周期重排了
+  新循环。现在每个 provider 的 schedule 带代际号，restart 之前的 retime 会被丢弃（SPEC 16.5）；
+  轮询循环发现已有抓取在途时保持短 tick，不会吞掉那次抓取失败后的 30 s 重试。
+- **修复**：DeepSeek 余额块保留 last-good 数字时，若本轮抓取失败，状态行仍显示 `Available`。
+  现在状态行报当前错误（`Rate limited`、`Key invalid` 等），数字照常保留（PLAN §5.2）。
+- **修复**：`Clear` 写盘失败时，失败说明会被它自己的事件触发的状态刷新抹掉，用户看不到
+  凭据为何还在。
+- **修复**：Kimi 的 single-flight 闸门只罩住 fetch，没罩住 last-good 写入；现在与 DeepSeek
+  一样覆盖整个刷新（PLAN §5.3）。
+- **修复**：Kimi 用量扫描被取消（或 debug 构建里 panic；release 配置为 abort）时会被替换成
+  全零快照；现在保留上期数字，并只记一次日志。
+- **修复**：5 小时窗口描述符只按整数读 `duration`，字符串型 `"300"` 会让卡片消失；现在与
+  报文其余数字一样走 number-or-string 读取。
+- **修复**：被命名的 5 小时条目若 `detail` 读不出数字，不再借用 `limits[0]`——否则周窗口
+  会被画成 5 小时。
+- **修复**：手工粘贴保存若与 `Clear` 在检查与写入之间交错，写完后会再读一次代际并擦掉刚写入
+  的值，命令报 `cleared`。
+- **修复**：`Clear` 的成功与否改看「读取路径还有没有值」，而不是共享文件那次写入是否成功；
+  共享文件不存在、私有副本已清空也算已清除。
+- **修复**：Kimi 用量索引只存最后几个日志字节的摘要，不存原始字节（schema v4，升级后会重建
+  一次索引），兑现 `SECURITY.md` 的「不含消息内容」。
+- **修复**：200 报文里被识别的键类型不对或没有可读数字（`{"limits":"oops"}`、
+  `{"limits":[1]}`、`{"limits":[{"detail":{}}]}`、`{"usage":{}}`）会被当成空账号并覆盖
+  last-good 数字；现在按 `parse-error` 处理。
+- **修复**：DeepSeek 失败时若 usage 半边从 last-good 回填，不再写 `deepseek-cache.json`：
+  冷启动会清掉错误字段，把昨天的 `today` 盖上新的时间戳（PLAN §5.2：today 宁可缺，
+  不可假）；回填的余额没有按日口径，仍可缓存。
+- **新增**：DeepSeek 全零月份现在会对照原始报文检查——month 聚合全为 0（today 不参与
+  判定，`days[]` 也不算证据）、但原始 `total` 行仍有非 `REQUEST` 正数时，面板提示
+  「响应格式可能已变化」，并指向设置窗的版本检查，而不是画成一个安静的月份；
+  `webview.log` 每个进程只记一行（PLAN §6.4 第 4 层）。
+- **修复**：`today` 的 range 文档若答在 month URL 上，会在记住 base 之前被拒——两个端点
+  共用 `data.biz_data` 信封，接受它会把它解析成全零月份、写入缓存并钉住那个 base
+  （PLAN §5.2 的逐文档规则）。
+- **修复**：自己那半是 `no-api-key` / `no-user-token` 时，不再从 last-good 回填——旧余额
+  不会再挂在「Not configured」下面。
+- **修复**：命名 5 小时条目的 `detail` 是空对象时不再画出 0% 卡片；`window: {}` 也不再
+  算作可用内容。
+- **修复**：`Clear` 现在检查两份可读副本；另一构建仍在读的 pre-split 私有文件不会让
+  「已清除」成为假话。
+- **修复**：Kimi 用量事件每 5 分钟也发一次心跳，健康但空闲的扫描不会让面板的
+  「scanned」时间戳冻结。
+- **文档**：闸门注释改为 `None`（不再是 last-good）、polling 文档与测试消息、PLAN 的
+  索引行改为摘要（schema v4）。
+- **修复**：只有登录 token 的 DeepSeek 账号（usage 实时、余额 `no-api-key`）表头仍报
+  `Not configured`；现在只有两半同时是配置态才报，任一半实时则保持 `Updated HH:MM`。
+- **修复**：`Clear` 失败但 pre-split 私有副本仍有值时，状态先读空的共享副本导致失败提示
+  被刷掉；`credential_status` 新增 `privateCopyHoldsValues`，设置窗据此保留提示。
+- **修复**：内容守卫要求有限数字与可用钱包——`{"usage":{"used":"NaN"}}`、
+  `{"booster_wallet":{}}` 现在按失败处理。
+- **修复**：格式漂移提示改为独立一行，实时的 `today` 行不再被盖掉；只替换空的月份列表
+  （PLAN §6.4 第 4 层）。
+- **修复**：存在但为空的 `wire.jsonl` 现在保留索引状态；此前 prune 会丢弃零长度条目，
+  导致每隔一个 tick 重写索引。
+- **文档**：闸门文案改为 `None`（忙）而非 last-good；CONTRIBUTING 补上 `build --locked`
+  并把「四条门禁」改为「门禁」；SPEC 的 fallback 菜单 id 修正。
+- **修复**：可读的 5 小时卡不再把无数字的 `usage` 对象画成自信的 0% 周卡——没有控制台
+  自己的 ratio 时，周卡需要可读的 `limit` 加 `used` 或 `remaining`；同一判定也用于
+  5 小时 `detail`。
+- **修复**：`window: {}` 不再算描述符；空的 window 对象不会再把可读的 5 小时卡挡在
+  `limits[0]` 回退之外。
+- **文档**：继承的 SPEC 不再声称纯文档 push 跳过 CI；ACL 注释不再声称 `close_login`
+  由 `menu_action` 派发；生成的 all-windows demo 补上了新的漂移提示行。
+- **修复**：`Clear` 现在要求磁盘上留有标记文件——如果两份凭证文件本来都不存在、两次写入
+  又都失败，命令会报失败，而不是让一次性 legacy import 在下次 load 时把凭证复活。
+- **文档**：PLAN 补上 5 分钟用量事件心跳、按半边的缓存规则与 App 设置分区；SPEC §16.3
+  的配额解析改为与当前守卫一致。
+- **修复**：命令 ACL gate 现在对「过度授权」同样失败——页面从不调用的命令被授予某个窗口
+  也算缺口，不再只查漏授。
+- **文档与脚本**：`SECURITY.md` 改为描述实际生效的 per-window 命令 ACL；`CONTRIBUTING.md`
+  不再称 `--test-app-update` 是唯一联网参数；README 的访问域名清单补上 Kimi Code changelog
+  host；review pack 带上 `SECURITY.md`、`NOTICE` 与两个 range fixture；release zip 的非 git
+  兜底排除 `REVIEW-PACK.md`。用量行 `no-user-token` 的红色已在 PLAN §3.5 / AGENTS 记录为
+  "red = failure only" 的既定例外（owner 决定，REVIEW-REPORT H1）。
+
 ## [1.0.6] — 2026-12-03
 
 ### Fixed

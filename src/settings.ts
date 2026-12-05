@@ -136,17 +136,28 @@ function renderDeepseek(ds: CredentialStatus['deepseek']): void {
   const [tokenText, tokenBad] = describe(ds.userToken, ds.userTokenUnreadable);
   setValue(el('ds-user-token'), tokenText, tokenBad);
 
-  // The note has two possible authors. The env warning is derived state and is
+  // The note has three owners. The env warning is derived state and is
   // rewritten on every refresh; the Clear explanation is a one-off the backend
   // event would otherwise wipe ~1 ms after it is shown (the event is emitted
-  // before the command returns, so `refreshStatus` lands last). Keep it until
-  // something is configured again — that is when "cleared" stops being true.
+  // before the command returns, so `refreshStatus` lands last). The
+  // `clear-failed` explanation is kept while anything is still stored, readable
+  // or not, and is dropped by a successful credential-change event.
   const note = el('ds-note');
   const configured = ds.apiKey || ds.userToken;
+  const hasStored =
+    configured || ds.apiKeyUnreadable || ds.userTokenUnreadable || ds.privateCopyHoldsValues;
   if (ds.source === 'env' || ds.env) {
     note.textContent =
       'Values come from DEEPSEEK_API_KEY / DEEPSEEK_USER_TOKEN — Clear does not remove them.';
     note.dataset.owner = 'env';
+    note.hidden = false;
+  } else if (note.dataset.owner === 'clear-failed' && hasStored) {
+    // The write failed, so something is still stored: this note must survive
+    // the `deepseek-credentials-changed` refresh that lands after the command
+    // returns (the event is emitted before the rejection). It stays while the
+    // stored values are unreadable too — the clear still did not land. A
+    // successful mutation drops it (see the listener); if another build has
+    // removed both values meanwhile, "not cleared" is no longer true.
     note.hidden = false;
   } else if (note.dataset.owner === 'clear' && !configured) {
     note.hidden = false;
@@ -290,6 +301,17 @@ function showCredNote(text: string, bad: boolean): void {
   reportHeight();
 }
 
+/** A successful credential change makes an earlier failed Clear's note stale. */
+function dropClearFailedNote(): void {
+  const note = el('ds-note');
+  if (note.dataset.owner === 'clear-failed') {
+    note.textContent = '';
+    note.hidden = true;
+    delete note.dataset.owner;
+    reportHeight();
+  }
+}
+
 /** Manual fallback: verify each non-empty field, save only what passes. */
 async function saveCredentials(): Promise<void> {
   const fields = [
@@ -339,8 +361,11 @@ window.addEventListener('DOMContentLoaded', async () => {
       backfill().catch(() => undefined);
       refreshStatus().catch(() => undefined);
     }),
-    // Signing in or clearing changes the statuses while this window is open.
-    listen('deepseek-credentials-changed', () => {
+    // Signing in, clearing or saving changes the statuses while this window is
+    // open. Drop a stale failed-Clear note only on a payload that names a real
+    // success; an unknown value keeps it (fail closed).
+    listen<string>('deepseek-credentials-changed', (e) => {
+      if (e.payload === 'saved' || e.payload === 'cleared') dropClearFailedNote();
       refreshStatus().catch(() => undefined);
     }),
     // The startup CLI check finishes a few seconds after launch; a sheet opened
@@ -398,13 +423,15 @@ window.addEventListener('DOMContentLoaded', async () => {
       })
       .catch((error) => {
         // The write failed (read-only volume, a lock): the stored values are
-        // still there, so the "Cleared" note would be a lie.
+        // still there, so the "Cleared" note would be a lie. The owner is
+        // distinct from `clear` because this note must survive the status
+        // refresh the failure's own event triggers (see `renderDeepseek`).
         const note = el('ds-note');
         note.textContent =
           error === 'save-failed'
             ? 'Could not write the credential file — not cleared.'
             : 'Clear failed.';
-        note.dataset.owner = 'clear';
+        note.dataset.owner = 'clear-failed';
         note.hidden = false;
         reportHeight();
       });

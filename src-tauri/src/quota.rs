@@ -60,20 +60,6 @@ impl QuotaResult {
         }
     }
 
-    /// No fetch happened and there is nothing to report: a refresh arrived while
-    /// another one was already in flight. Deliberately not a failure — the
-    /// caller must not retime the schedule from it, because the in-flight fetch
-    /// will do that itself when it lands.
-    pub fn idle() -> Self {
-        QuotaResult {
-            five_hour: None,
-            week: None,
-            extra: None,
-            fetched_at: Local::now(),
-            error: None,
-        }
-    }
-
     /// Is this a *failure* (retry in 30 s, red status) rather than a state the
     /// user has to fix (`no-token`)? Conflating the two paints "(fetch failed)"
     /// on a provider that was simply never configured, and re-polls it every
@@ -169,6 +155,101 @@ fn no_token_error(expired: bool) -> &'static str {
     }
 }
 
+/// Does one `limits` entry carry anything a card can use? `detail` (every
+/// observed payload) or a `window` descriptor (the redefined shape). The
+/// numbers must be readable: a present-but-empty `detail` (`null`, `{}` or
+/// words) is not content, and would otherwise read as a 0 % card.
+fn limits_entry_is_usable(entry: &Value) -> bool {
+    let usable_detail = entry.get("detail").is_some_and(has_percentage_inputs);
+    let usable_window = entry
+        .get("window")
+        .is_some_and(|window| window.get("duration").and_then(get_i64).is_some());
+    usable_detail || usable_window
+}
+
+/// JSON number-or-string -> finite f64. The content guard must not accept
+/// `"NaN"` / `"inf"`: they parse, but they are not a readable number.
+fn readable_number(v: &Value) -> Option<f64> {
+    number(v).filter(|x| x.is_finite())
+}
+
+/// At least one readable finite number, and no present field that parses to a
+/// non-finite value. `null` and non-numeric fields are ignored, matching
+/// `parse_segment`'s fallthroughs; `"NaN"` is garbage, not a number.
+fn has_readable_numbers(obj: &Value) -> bool {
+    let Some(map) = obj.as_object() else {
+        return false;
+    };
+    let mut any = false;
+    for key in ["used", "limit", "remaining"] {
+        let Some(value) = map.get(key) else {
+            continue;
+        };
+        match number(value) {
+            Some(x) if x.is_finite() => any = true,
+            Some(_) => return false,
+            None => {}
+        }
+    }
+    any
+}
+
+/// Can this object produce a percentage? It needs a readable `limit` plus a
+/// readable `used` or `remaining`, and no present field may be non-finite. A
+/// `detail` object with nothing readable (`{}`) is not content, and neither is
+/// a lone `remaining` that no percentage can be computed from.
+fn has_percentage_inputs(obj: &Value) -> bool {
+    let Some(map) = obj.as_object() else {
+        return false;
+    };
+    let mut limit = false;
+    let mut part = false;
+    for key in ["used", "limit", "remaining"] {
+        let Some(value) = map.get(key) else {
+            continue;
+        };
+        match number(value) {
+            Some(x) if x.is_finite() => {
+                if key == "limit" {
+                    limit = true;
+                } else {
+                    part = true;
+                }
+            }
+            Some(_) => return false,
+            None => {}
+        }
+    }
+    limit && part
+}
+
+/// An empty `limits` array is a legitimate new account; an array of values no
+/// card can read is not an answer.
+fn has_limits_content(limits: &Value) -> bool {
+    limits
+        .as_array()
+        .is_some_and(|entries| entries.is_empty() || entries.iter().any(limits_entry_is_usable))
+}
+
+/// The older week shape: `usage.used` / `usage.limit` / `usage.remaining`, with
+/// at least one readable finite number and no non-finite garbage.
+fn has_usage_content(usage: &Value) -> bool {
+    has_readable_numbers(usage)
+}
+
+/// The wallet object must carry a gate or a readable balance; `{}` is not
+/// content (the same rule as `{"usage":{}}`).
+fn wallet_is_usable(wallet: &Value) -> bool {
+    wallet.is_object()
+        && (wallet.get("isEnabled").is_some()
+            || wallet.get("status").is_some()
+            || wallet
+                .get("balance")
+                .and_then(|b| b.get("amountLeft"))
+                .and_then(get_i64)
+                .is_some())
+}
+
 /// The payload -> card model. A 200 whose keys nothing recognised is a *failed
 /// fetch*, not an empty account: returning an empty success here would print
 /// `--` on both cards and "Not activated" on Extra while the header says
@@ -182,17 +263,23 @@ fn quota_from_root(root: &Value) -> QuotaResult {
     // and "Not activated" on Extra while the header says `Updated HH:MM`, and
     // `safe_refresh` would overwrite the last-good numbers with it (PLAN §5.3).
     //
-    // Presence, not parse success: a brand-new account can legitimately answer
-    // with an empty `limits` array, and that is still a real answer.
-    let recognised = [
-        "limits",
-        "usage",
-        "usages",
-        "booster_wallet",
-        "boosterWallet",
-    ]
-    .iter()
-    .any(|key| root.get(*key).is_some());
+    // Presence *with usable content*, not parse success: a brand-new account
+    // can legitimately answer with an empty `limits` array, and that is still a
+    // real answer. A wrong-typed key (`"limits": "oops"`) or an array/object
+    // that carries nothing a card can read is not: a proxy or error page would
+    // otherwise read as an empty success and overwrite the last-good numbers
+    // (PLAN §5.3).
+    let recognised = root.get("limits").is_some_and(has_limits_content)
+        || root.get("usage").is_some_and(has_usage_content)
+        || root.get("usages").is_some_and(|usages| {
+            usages
+                .get("limit_7d")
+                .and_then(|window| window.get("used_ratio"))
+                .and_then(readable_number)
+                .is_some()
+        })
+        || root.get("booster_wallet").is_some_and(wallet_is_usable)
+        || root.get("boosterWallet").is_some_and(wallet_is_usable);
     if !recognised {
         return QuotaResult::failed("parse-error");
     }
@@ -220,14 +307,16 @@ fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
     let detail = |entry: &Value| {
         entry
             .get("detail")
-            .filter(|d| d.is_object())
+            .filter(|d| has_percentage_inputs(d))
             .map(parse_segment)
     };
-    // A descriptor hit without a usable `detail` falls back to the first entry:
-    // returning None here would mark the fetch successful with an empty card,
-    // and last-good values would silently stand in for a fresh timestamp.
+    // A descriptor hit without a usable `detail` returns no card: falling back
+    // to `limits.first()` would draw the weekly window under the five-hour
+    // heading, the same mistake the no-descriptor branch refuses (REVIEW-REPORT
+    // L4). The payload is still a success, so the empty card is what the fresh
+    // timestamp describes.
     if let Some(entry) = limits.iter().find(|entry| is_five_hour_window(entry)) {
-        return detail(entry).or_else(|| limits.first().and_then(detail));
+        return detail(entry);
     }
     // No 5-hour descriptor. That is fallback territory only when *no* entry
     // carries a descriptor at all — the shape every payload seen so far has, and
@@ -241,18 +330,23 @@ fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
     limits.first().and_then(detail)
 }
 
-/// Does the entry name its window? A `window: null` is not a descriptor, so a
-/// payload that carries one on some entries is still "unnamed" for the rest.
+/// Does the entry name its window? A `window: null` is not a descriptor, and
+/// neither is `window: {}`: the same readable-duration rule the content guard
+/// uses keeps an empty object from hiding the `limits[0]` fallback.
 fn has_window_descriptor(entry: &Value) -> bool {
-    entry.get("window").is_some_and(Value::is_object)
+    entry
+        .get("window")
+        .is_some_and(|window| window.get("duration").and_then(get_i64).is_some())
 }
 
 /// `duration` 300 in minutes (the proto also allows seconds, so accept 18000).
+/// Read through `get_i64`: PLAN §5.1 models payload numbers as strings with a
+/// numeric fallback, so a `"300"` must not drop the five-hour card.
 fn is_five_hour_window(entry: &Value) -> bool {
     let Some(window) = entry.get("window") else {
         return false;
     };
-    let duration = window.get("duration").and_then(|d| d.as_i64());
+    let duration = window.get("duration").and_then(get_i64);
     let unit = window.get("timeUnit").and_then(|u| u.as_str());
     matches!(
         (duration, unit),
@@ -283,13 +377,18 @@ fn parse_week(root: &Value) -> Option<QuotaSegment> {
         .map(|r| r * 100.0)
         .filter(|percent| percent.is_finite());
     match (root.get("usage").filter(|u| u.is_object()), ratio) {
-        (Some(usage), ratio) => {
+        // The console's own ratio is authoritative; a numberless `usage` only
+        // contributes resetTime.
+        (Some(usage), Some(percent)) => {
             let mut seg = parse_segment(usage);
-            if let Some(percent) = ratio {
-                seg.percent = percent;
-            }
+            seg.percent = percent;
             Some(seg)
         }
+        // Without the ratio, the block must be able to produce a percentage:
+        // a readable `limit` plus `used` or `remaining`. An empty object used to
+        // draw a confident 0 % beside a fresh five-hour card.
+        (Some(usage), None) if has_percentage_inputs(usage) => Some(parse_segment(usage)),
+        (Some(_), None) => None,
         (None, Some(percent)) => Some(QuotaSegment {
             percent,
             reset_at: None,
@@ -648,6 +747,52 @@ mod tests {
         assert!((seg.percent - 1.0).abs() < 1e-9, "got {}", seg.percent);
     }
 
+    /// The L4 rule again: a named five-hour entry whose `detail` cannot be read
+    /// must yield an empty card, never `limits[0]` (the weekly window).
+    ///
+    /// (Covered above by `a_named_window_without_detail_draws_no_card`, which
+    /// uses an unnamed first entry; this one pins the all-named shape.)
+    #[test]
+    fn a_five_hour_descriptor_with_unusable_detail_borrows_nothing() {
+        let root = json!({
+            "limits": [
+                {
+                    "window": { "duration": 10080, "timeUnit": "UNIT_MINUTE" },
+                    "detail": { "used": "60", "limit": "100" }
+                },
+                {
+                    "window": { "duration": 300, "timeUnit": "UNIT_MINUTE" },
+                    "detail": "oops"
+                }
+            ]
+        });
+        assert!(
+            parse_five_hour(&root).is_none(),
+            "the weekly window must not be drawn under the five-hour heading"
+        );
+    }
+
+    /// PLAN §5.1 / SPEC §16.3: payload numbers are strings with a numeric
+    /// fallback, so the window descriptor's `duration` must read `"300"` too —
+    /// `as_i64` alone dropped the five-hour card on such a payload.
+    #[test]
+    fn a_string_shaped_window_duration_is_still_the_five_hour_window() {
+        let root = json!({
+            "limits": [
+                {
+                    "window": { "duration": "10080", "timeUnit": "UNIT_MINUTE" },
+                    "detail": { "used": "60", "limit": "100" }
+                },
+                {
+                    "window": { "duration": "300", "timeUnit": "UNIT_MINUTE" },
+                    "detail": { "used": "1", "limit": "100" }
+                }
+            ]
+        });
+        let seg = parse_five_hour(&root).expect("the string-shaped 300-minute entry");
+        assert!((seg.percent - 1.0).abs() < 1e-9, "got {}", seg.percent);
+    }
+
     /// Descriptors that name only other windows are a redefinition, not an
     /// unreadable payload: falling back to `limits[0]` here would draw the weekly
     /// window under the 5-hour heading (REVIEW-REPORT L4).
@@ -668,11 +813,12 @@ mod tests {
         assert!(parse_five_hour(&root).is_none());
     }
 
-    /// A 300-minute entry without a readable `detail` still falls back to the
-    /// first entry: the payload named the window, so the card is right and only
-    /// its numbers are missing.
+    /// A 300-minute entry without a readable `detail` yields no card: the first
+    /// entry's numbers describe a different window, and borrowing them would
+    /// draw the weekly figure under the five-hour heading. The payload is still
+    /// a success, so the card is empty rather than last-good.
     #[test]
-    fn a_named_window_without_detail_falls_back_to_the_first_entry() {
+    fn a_named_window_without_detail_draws_no_card() {
         let root = json!({
             "limits": [
                 { "detail": { "used": "5", "limit": "100" } },
@@ -682,15 +828,35 @@ mod tests {
                 }
             ]
         });
-        let seg = parse_five_hour(&root).expect("first entry");
-        assert!((seg.percent - 5.0).abs() < 1e-9, "got {}", seg.percent);
+        assert!(parse_five_hour(&root).is_none());
+    }
+
+    /// An empty `detail` object is no more readable than a non-object one: it
+    /// must yield no card, not a confident 0 %.
+    #[test]
+    fn an_empty_detail_object_draws_no_card() {
+        let root = json!({
+            "limits": [{
+                "window": { "duration": 300, "timeUnit": "UNIT_MINUTE" },
+                "detail": {}
+            }]
+        });
+        assert!(parse_five_hour(&root).is_none());
+        let result = quota_from_root(&root);
+        assert!(
+            result.error.is_none(),
+            "the readable window descriptor still recognises the payload"
+        );
+        assert!(result.five_hour.is_none());
     }
 
     #[test]
     fn hostile_numbers_never_emit_a_non_finite_percent() {
         let root = json!({ "usage": { "used": "1e999", "limit": "1" } });
-        let week = parse_week(&root).expect("week");
-        assert!(week.percent.is_finite(), "got {}", week.percent);
+        assert!(
+            parse_week(&root).is_none(),
+            "a non-finite input yields no card, never a non-finite percent"
+        );
     }
 
     #[test]
@@ -722,6 +888,91 @@ mod tests {
         let empty = quota_from_root(&json!({ "limits": [] }));
         assert!(empty.error.is_none());
         assert!(empty.five_hour.is_none());
+        // A recognised key with the wrong type is not an answer either: a
+        // proxy/error page answering `{"limits":"oops"}` must keep last-good.
+        let wrong_type = quota_from_root(&json!({ "limits": "oops" }));
+        assert_eq!(wrong_type.error.as_deref(), Some("parse-error"));
+        assert!(wrong_type.is_failure());
+        // Shape, not just the container: an array of non-objects, an empty
+        // usage object, or a detail whose numbers cannot be read carries
+        // nothing a card can draw and must not overwrite last-good.
+        for body in [
+            json!({ "limits": [1] }),
+            json!({ "usage": {} }),
+            json!({ "limits": [{ "detail": null }] }),
+            json!({ "limits": [{ "detail": "oops" }] }),
+            json!({ "limits": [{ "detail": {} }] }),
+            json!({ "limits": [{ "detail": { "remaining": "5" } }] }),
+            json!({ "limits": [{ "window": {} }] }),
+            json!({ "usage": { "used": null } }),
+            json!({ "usages": { "limit_7d": {} } }),
+            json!({ "usage": { "used": "NaN" } }),
+            json!({ "limits": [{ "detail": { "used": "NaN", "limit": "1" } }] }),
+            json!({ "booster_wallet": {} }),
+        ] {
+            let result = quota_from_root(&body);
+            assert_eq!(
+                result.error.as_deref(),
+                Some("parse-error"),
+                "unusable content: {body}"
+            );
+        }
+        // A wallet with a gate or a readable balance is content.
+        let wallet = quota_from_root(&json!({
+            "booster_wallet": {
+                "status": "STATUS_ACTIVE",
+                "balance": { "amountLeft": "100000000" }
+            }
+        }));
+        assert!(wallet.error.is_none());
+        assert!(wallet.extra.is_some());
+        // The older week shape is still a real answer.
+        let older = quota_from_root(&json!({ "usage": { "used": "50", "limit": "100" } }));
+        assert!(older.error.is_none());
+        assert!(older.week.is_some());
+    }
+
+    /// The card guard is per card, not per payload: a readable five-hour card
+    /// must not turn a numberless `usage` into a confident 0 % week.
+    #[test]
+    fn a_numberless_usage_draws_no_week_card() {
+        let root = json!({
+            "limits": [{ "detail": { "used": "5", "limit": "100" } }],
+            "usage": {}
+        });
+        let result = quota_from_root(&root);
+        assert!(result.error.is_none());
+        assert!(result.five_hour.is_some());
+        assert!(result.week.is_none(), "no 0 % week from an empty usage");
+
+        let nan = json!({
+            "limits": [{ "detail": { "used": "5", "limit": "100" } }],
+            "usage": { "used": "NaN" }
+        });
+        assert!(quota_from_root(&nan).week.is_none());
+
+        // The console's own ratio still wins, even when `usage` is numberless.
+        let ratio = json!({
+            "limits": [{ "detail": { "used": "5", "limit": "100" } }],
+            "usages": { "limit_7d": { "used_ratio": 0.5 } },
+            "usage": {}
+        });
+        let week = quota_from_root(&ratio).week.expect("the ratio is a card");
+        assert!((week.percent - 50.0).abs() < 1e-9, "got {}", week.percent);
+    }
+
+    /// `window: {}` is not a descriptor: it must not suppress the limits[0]
+    /// fallback and hide a readable five-hour card.
+    #[test]
+    fn an_empty_window_object_is_not_a_descriptor() {
+        let root = json!({
+            "limits": [
+                { "detail": { "used": "5", "limit": "100" } },
+                { "detail": { "used": "60", "limit": "100" }, "window": {} }
+            ]
+        });
+        let seg = parse_five_hour(&root).expect("limits[0] is still the five-hour card");
+        assert!((seg.percent - 5.0).abs() < 1e-9, "got {}", seg.percent);
     }
 
     #[test]

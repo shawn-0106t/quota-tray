@@ -234,7 +234,7 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 - 视觉验证：`PYTHONUTF8=1 python scripts/release/make_screenshots.py`（headless Chrome/Edge 渲染 dist，`KPT_CHROME` 可指定浏览器，重拍 `docs/screenshot-*.png`）或与 `docs/*.png` 基准对比
 - 手动 headless Chrome 截图配方（检查 `rust/dist/index.html`）：去掉 `crossorigin` 属性（file:// 会拦截），`<html>` 上设 `data-theme="light|dark"`，`<body>` 加 `class="enter"`（面板在收到后端 `panel-show` 事件前保持 `opacity:0`），并钉死 `body{width:424px;height:520px;overflow:hidden}`（headless Chrome 会把过小的窗口钳到约 534 px 宽）。rust/ 版**没有 `--screenshot` 参数**（仅冻结的 wpf/ 版有）；未识别的参数会回落为正常启动 GUI
 - 交付前按用户全局规范派独立 subagent 做 code review
-- 持续集成：`.github/workflows/ci.yml`（GitHub Actions）两个 job——`gitleaks`（ubuntu-latest，全历史密钥扫描，`GITLEAKS_VERSION` 钉 8.29.1 避开 8.30.x 检出回归）与 `build-and-test`（windows-latest，`npm ci` + `npx tsc --noEmit` + `npm run build` 前端类型检查与打包，及 `cargo fmt --check` + `cargo clippy --all-targets --locked -- -D warnings` + `cargo build --locked` + `cargo test --locked` skills 解析单测，egui/ crate 上亦跑同款 fmt/clippy/build/test（`--locked`），wpf/ 上跑编译级 `dotnet build -c Release`）；`--test-*` 自检与 `verify_icons.py` 依赖本机凭据/交互桌面/仓库外图标库，**不在 CI 执行**，仍为本地检查；push 到 main 的纯文档变更（`**.md`、`docs/`）不触发 CI（`paths-ignore` 仅挂在 `push` 触发器上），PR 一律触发以保证 required check 回报；main 分支受保护（两个 CI job 均为 required check，含管理员），改动一律走 PR
+- 持续集成：`.github/workflows/ci.yml`（GitHub Actions）两个 job——`gitleaks`（ubuntu-latest，全历史密钥扫描，`GITLEAKS_VERSION` 钉 8.29.1 避开 8.30.x 检出回归）与 `build-and-test`（windows-latest，`npm ci` + `npx tsc --noEmit` + `npm run build` 前端类型检查与打包，及 `cargo fmt --check` + `cargo clippy --all-targets --locked -- -D warnings` + `cargo build --locked` + `cargo test --locked` skills 解析单测，egui/ crate 上亦跑同款 fmt/clippy/build/test（`--locked`），wpf/ 上跑编译级 `dotnet build -c Release`）；`--test-*` 自检与 `verify_icons.py` 依赖本机凭据/交互桌面/仓库外图标库，**不在 CI 执行**，仍为本地检查；CI 在每次 push 到 `main` 与每个 PR 上运行（没有 `paths-ignore`）；main 分支受保护（两个 CI job 均为 required check，含管理员），改动一律走 PR
 - 依赖更新：`.github/dependabot.yml` 为 cargo（`/rust/src-tauri`）、npm（`/rust`）、github-actions 三生态开 weekly Dependabot（minor+patch 按生态合组单 PR、major 单开）；repo 已开 Dependabot alerts 与 security updates
 
 ### 7.3 发布
@@ -504,8 +504,8 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 3. 两者皆无 → 返回 `QuotaResult{ Error = "no-token" }`
 
 ### 16.3 响应 JSON 解析
-- **5 小时段**：`root.limits`（数组，取第 0 个元素的 `detail` 对象）→ `ParseSegment`
-- **周段**：`root.usage`（对象）→ `ParseSegment`；百分比优先取 `root.usages.limit_7d.used_ratio`（小数，0.0013 = 0.13%，控制台自己的口径），没有则用 `usage` 的 `used`/`limit`，再没有则用 `limit - remaining`（2026-11-19 的线上报文只有整数 `limit`/`remaining`，没有 `used`）
+- **5 小时段**：`root.limits` 数组先按 `window` descriptor 选（300 分钟 / 18000 秒）；没有任何 descriptor 时才回退第 0 个元素的 `detail`；有 descriptor 但都不是 5 小时 ⇒ 空卡（REVIEW-REPORT L4）。`detail` 必须能读出 `limit` 加 `used` 或 `remaining`，`{}` / 畸形值不画卡。
+- **周段**：百分比优先取 `root.usages.limit_7d.used_ratio`（小数，0.0013 = 0.13%，控制台自己的口径）；没有它时，`root.usage` 必须能读出 `limit` 加 `used` 或 `remaining` 才画卡（`used` 缺失时按 `max(0, limit - remaining)`）；再没有可读输入 ⇒ 不画周卡，不再默认 0%。
 - `ParseSegment`：`percent = used/limit*100`（`used`、`limit` 兼容数字或数字字符串，缺失按 0；`used` 缺失时按 `max(0, limit - remaining)` 推导；`limit<=0` 时按 1 防除零）；**非有限百分比归零**——敌意字符串（如 `"1e999"`、`"NaN"`）可解出 inf/NaN，非 `IsFinite` 的百分比一律置 0；`resetTime`（字符串，`DateTimeOffset.TryParse`）→ `ResetAt`
 - **Extra Usage**：`root.booster_wallet`（对象；2026-11-19 起线上是 proto 的 snake_case 顶层键，旧的 `root.boosterWallet` 仍然兼容——钱包内部字段一律 camelCase，只有最外层这一个键不同）：
   - 非对象/缺失 → `State = NotActivated`（"Not activated"）
@@ -710,7 +710,7 @@ QuotaResult  { five_hour: Option<QuotaSegment>, week: Option<QuotaSegment>,
 
 - single-flight：同一时刻只允许一轮恢复；期间到达的事件入队，本轮结束后按 generation 合并处理。
 - 退避：第 1/2/3 次重建前分别等待 1s / 2s / 5s。
-- 上限：滑动 30s 内最多 3 次重建；超限后停止自动重建（`disabled`），记录日志并保留托盘与最后已知数据，不弹错误对话框、不删除 WebView2 用户数据目录。达到上限且 webview 菜单已不可用（缺失或已报故障）时，额外安装一个原生 quit-only 托盘菜单（菜单项 id `kpt-fallback-quit`），保证仍能退出；`show_menu` 检测到该状态后不再显示 webview 菜单。菜单健康时不会安装，避免一次短时崩溃风暴永久失去 Open/Refresh/Settings/Skills。
+- 上限：滑动 30s 内最多 3 次重建；超限后停止自动重建（`disabled`），记录日志并保留托盘与最后已知数据，不弹错误对话框、不删除 WebView2 用户数据目录。达到上限且 webview 菜单已不可用（缺失或已报故障）时，额外安装一个原生 quit-only 托盘菜单（菜单项 id `quotatray-fallback-quit`），保证仍能退出；`show_menu` 检测到该状态后不再显示 webview 菜单。菜单健康时不会安装，避免一次短时崩溃风暴永久失去 Open/Refresh/Settings/Skills。
 
 ### 22.5 自检隔离
 
