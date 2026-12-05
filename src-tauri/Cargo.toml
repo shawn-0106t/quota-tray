@@ -29,7 +29,7 @@ base64 = "0.23"
 # Direct dependency for the WebView2 ProcessFailed event (SPEC 22). Must match
 # the version tauri-runtime-wry resolves (0.39) so the COM types are identical.
 webview2-com = "0.39"
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
     # CryptProtectData/CryptUnprotectData for the DeepSeek credential file
