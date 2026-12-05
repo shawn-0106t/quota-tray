@@ -146,17 +146,23 @@ impl DeepseekResult {
     /// caller can keep a carried usage half out of the cache: its `today`
     /// under a fresh stamp would paint yesterday's numbers on the next cold
     /// start.
+    ///
+    /// A half whose own error is "not configured" (`no-api-key` /
+    /// `no-user-token`) is never refilled: drawing last-good numbers under
+    /// "Not configured" is exactly the state PLAN §5.3 says must stay `--`.
     pub fn fill_missing_from(&mut self, last: &DeepseekResult) -> Refilled {
         // Read before the refill: a half absent on both sides says nothing
         // about the fetch, so "nothing fresh" still means this payload
         // describes the last-good fetch.
         let fresh = self.balance.is_some() || self.usage.is_some();
+        let balance_blocked = self.balance_error.as_deref() == Some("no-api-key");
+        let usage_blocked = self.usage_error.as_deref() == Some("no-user-token");
         let mut refilled = Refilled::default();
-        if self.balance.is_none() && last.balance.is_some() {
+        if self.balance.is_none() && !balance_blocked && last.balance.is_some() {
             self.balance = last.balance.clone();
             refilled.balance = true;
         }
-        if self.usage.is_none() && last.usage.is_some() {
+        if self.usage.is_none() && !usage_blocked && last.usage.is_some() {
             self.usage = last.usage.clone();
             refilled.usage = true;
         }
@@ -383,6 +389,25 @@ mod tests {
             "only the balance was carried; the usage half is this fetch's own"
         );
         assert_ne!(partial.fetched_at, earlier);
+    }
+
+    /// A half that is merely unconfigured must stay empty when the other half
+    /// fails: refilling it drew last-good numbers under "Not configured".
+    #[test]
+    fn an_unconfigured_half_is_not_refilled() {
+        let earlier = Local::now() - chrono::Duration::hours(6);
+        let mut r = DeepseekResult {
+            balance_error: Some("no-api-key".to_string()),
+            usage_error: Some("network-error".to_string()),
+            ..Default::default()
+        };
+        let refilled = r.fill_missing_from(&good(earlier));
+        assert!(
+            r.balance.is_none(),
+            "no-api-key must not show a stale balance"
+        );
+        assert!(refilled.usage && !refilled.balance);
+        assert!(r.usage.is_some());
     }
 
     /// REVIEW major 2: `Clear` deletes the cache, but a fetch that started

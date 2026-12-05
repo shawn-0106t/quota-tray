@@ -65,7 +65,7 @@ pub fn parse_usage(amount_json: &str, cost_json: &str) -> Result<UsageInfo, serd
     // that produced it (PLAN §6.4). An empty `biz_data` (`{}` or `[]`) is the
     // legitimate "no usage this month", so presence and shape are what is
     // checked, not emptiness.
-    if !has_usage_shape(&amount_root) || !has_usage_shape(&cost_root) {
+    if !has_month_usage_shape(&amount_root) || !has_month_usage_shape(&cost_root) {
         return Err(serde_json::Error::custom("not a usage payload"));
     }
     let amount_biz = biz(&amount_root);
@@ -161,17 +161,18 @@ pub fn parse_usage(amount_json: &str, cost_json: &str) -> Result<UsageInfo, serd
     })
 }
 
-/// PLAN §6.4 layer 4: an all-zero result is suspicious when the month bodies
+/// PLAN §6.4 layer 4: an all-zero **month** is suspicious when the month bodies
 /// still carry model rows with positive numbers. The fetch has already parsed
 /// the same bodies; this walks them for evidence the parser could not map (a
 /// renamed `total` / `usage` / `amount`), so a shape change is not painted as a
 /// quiet month. It never changes the numbers.
+///
+/// Today is deliberately not part of the test: it comes from a different
+/// endpoint, and a working today half must not silence a broken month. The
+/// 1st-of-month boundary (month zero, today positive) needs no exception — its
+/// month body carries no positive `total` rows, so it cannot fire.
 pub(crate) fn usage_looks_unparsed(amount_json: &str, cost_json: &str, usage: &UsageInfo) -> bool {
-    if usage.month_tokens != 0
-        || usage.month_cost != 0.0
-        || usage.today_tokens != 0
-        || usage.today_cost != 0.0
-    {
+    if usage.month_tokens != 0 || usage.month_cost != 0.0 {
         return false;
     }
     let carries_values = |text: &str| {
@@ -185,7 +186,9 @@ pub(crate) fn usage_looks_unparsed(amount_json: &str, cost_json: &str, usage: &U
 
 /// Walk `biz_data` for a model row with a positive non-REQUEST number. The
 /// row's own keys are not trusted: a renamed `usage` / `amount` must still be
-/// visible to this check, or the drift it detects would hide itself.
+/// visible to this check, or the drift it detects would hide itself. `days[]`
+/// is skipped: the month parser deliberately never aggregates it (PLAN §5.2),
+/// so a positive row there is not evidence of a broken month.
 fn model_row_has_value(v: &Value) -> bool {
     match v {
         Value::Array(list) => list.iter().any(model_row_has_value),
@@ -197,7 +200,9 @@ fn model_row_has_value(v: &Value) -> bool {
             {
                 return true;
             }
-            map.values().any(model_row_has_value)
+            map.iter()
+                .filter(|(key, _)| key.as_str() != "days")
+                .any(|(_, val)| model_row_has_value(val))
         }
         _ => false,
     }
@@ -289,6 +294,16 @@ pub(crate) fn has_usage_shape(root: &Value) -> bool {
         .filter(|d| d.is_object())
         .and_then(|d| d.get("biz_data"))
         .is_some_and(|b| b.is_object() || b.is_array())
+}
+
+/// A month document: the usual envelope, but not a "today" range document. The
+/// two share `data.biz_data`, so the envelope alone accepts a range body on the
+/// month URL — it parses to an all-zero month, is cached, and the fetch
+/// remembers that base (PLAN §5.2: the shape guard must be per document). A
+/// legitimate empty month (`{"biz_data":{}}` / `[]`) carries neither range
+/// shape, so it still passes.
+pub(crate) fn has_month_usage_shape(root: &Value) -> bool {
+    has_usage_shape(root) && !has_amount_range_shape(root) && !has_cost_range_shape(root)
 }
 
 /// Walk biz.<section>[]: each item is {model, usage:[{type, amount}]}.
@@ -659,6 +674,19 @@ mod tests {
         assert!(parse_usage(list, list).is_ok(), "empty array is valid");
     }
 
+    /// The month URL must reject a "today" range document: both carry the same
+    /// `data.biz_data` envelope, and accepting one parsed it as an all-zero
+    /// month, cached the zero and remembered that base (PLAN §5.2).
+    #[test]
+    fn a_range_document_on_the_month_url_is_rejected() {
+        let amount: Value = serde_json::from_str(AMOUNT_TODAY).expect("range fixture");
+        let cost: Value = serde_json::from_str(COST_TODAY).expect("range fixture");
+        assert!(has_usage_shape(&amount), "the envelope is shared by design");
+        assert!(!has_month_usage_shape(&amount));
+        assert!(!has_month_usage_shape(&cost));
+        assert!(parse_usage(AMOUNT_TODAY, COST_TODAY).is_err());
+    }
+
     /// PLAN §6.4 layer 4: all-zero aggregates are suspicious only when the raw
     /// month body still carries model values. A quiet month's all-zero
     /// placeholder rows, and a REQUEST-only body, are normal answers.
@@ -699,13 +727,26 @@ mod tests {
             "a renamed usage array must still expose the values"
         );
 
-        // The 1st, 00:00-08:00 local is legitimately "month 0, today > 0":
-        // only all four aggregates at zero are suspicious.
+        // A working today half must not silence a broken month: the detector
+        // reads the month bodies only. The 1st-of-month boundary (month zero,
+        // today positive) needs no exception — its month body carries no
+        // positive `total` rows, so it cannot fire.
         let today_only = UsageInfo {
             today_tokens: 1,
             ..Default::default()
         };
-        assert!(!usage_looks_unparsed(AMOUNT_OK, COST_OK, &today_only));
+        assert!(usage_looks_unparsed(AMOUNT_OK, COST_OK, &today_only));
+
+        // `days[]` is deliberately never aggregated, so a positive row there is
+        // not evidence of a broken month.
+        let zero_total_with_days = r#"{"data":{"biz_data":{"total":[
+            {"model":"m","usage":[{"type":"RESPONSE_TOKEN","amount":"0"}]}],
+            "days":[{"date":"2000-01-01","data":[{"model":"m","usage":[
+            {"type":"RESPONSE_TOKEN","amount":"999"}]}]}]}}}"#;
+        assert!(
+            !usage_looks_unparsed(zero_total_with_days, zero_total_with_days, &zero),
+            "days[] carries out-of-month rows by design"
+        );
     }
 
     /// Fixtures mark "today" with @@TODAY@@ so the day-aggregation assertions

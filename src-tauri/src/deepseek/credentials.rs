@@ -223,11 +223,18 @@ pub fn clear() -> bool {
     if old != shared_file() && (old.exists() || !wrote) {
         let _ = write_to(&old, &file);
     }
-    // What matters is the read path, not which write reported success: with no
-    // shared file at all, a failed shared write is harmless as long as the
-    // private fallback (which `load()` reads next) is empty. A copy that still
-    // holds values is the case the caller must not report "cleared".
-    !read_raw().is_some_and(|f| !f.api_key.is_empty() || !f.user_token.is_empty())
+    // Every copy the app or the other build can read must be empty, not just
+    // the one `read_raw` stops at: a successful shared write used to hide a
+    // pre-split private copy the other build still reads.
+    !copies_hold_values(&shared_file(), &private_file())
+}
+
+/// Does either readable copy still hold a value? `read_raw` stops at the shared
+/// file, so it cannot answer this on its own.
+fn copies_hold_values(shared: &Path, private: &Path) -> bool {
+    [shared, private].iter().any(|path| {
+        read_file(path).is_some_and(|f| !f.api_key.is_empty() || !f.user_token.is_empty())
+    })
 }
 
 /// Write both values, DPAPI-sealed, preserving fields the caller left alone
@@ -502,5 +509,26 @@ mod tests {
             "the blob must not contain the plaintext"
         );
         assert_eq!(dpapi::unprotect(&blob).as_deref(), Some("secret-token"));
+    }
+
+    /// `Clear` must verify both copies the app reads: `read_raw` stops at the
+    /// shared file, so a successful shared write used to hide a pre-split
+    /// private copy the other build still reads.
+    #[test]
+    fn a_private_copy_that_still_holds_values_is_not_cleared() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-creds-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("temp dir");
+        let shared = dir.join("shared.json");
+        let private = dir.join("private.json");
+        fs::write(&shared, r#"{"v":1,"apiKey":"","userToken":""}"#).expect("shared");
+        fs::write(&private, r#"{"v":1,"apiKey":"sk-old","userToken":""}"#).expect("private");
+        assert!(
+            copies_hold_values(&shared, &private),
+            "the private copy the other build reads still has the key"
+        );
+        fs::write(&private, r#"{"v":1,"apiKey":"","userToken":""}"#).expect("private");
+        assert!(!copies_hold_values(&shared, &private));
+        let _ = fs::remove_dir_all(&dir);
     }
 }

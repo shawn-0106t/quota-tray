@@ -160,13 +160,20 @@ fn no_token_error(expired: bool) -> &'static str {
 /// numbers must be readable: a present-but-empty `detail` (`null`, `{}` or
 /// words) is not content, and would otherwise read as a 0 % card.
 fn limits_entry_is_usable(entry: &Value) -> bool {
-    let usable_detail = entry.get("detail").is_some_and(|detail| {
-        detail.is_object()
-            && ["used", "limit", "remaining"]
-                .iter()
-                .any(|key| detail.get(*key).and_then(number).is_some())
-    });
-    usable_detail || entry.get("window").is_some_and(Value::is_object)
+    let usable_detail = entry.get("detail").is_some_and(detail_has_number);
+    let usable_window = entry
+        .get("window")
+        .is_some_and(|window| window.get("duration").and_then(get_i64).is_some());
+    usable_detail || usable_window
+}
+
+/// A `detail` object carries something a card can draw: at least one readable
+/// number. An object with nothing readable (`detail: {}`) is not content.
+fn detail_has_number(detail: &Value) -> bool {
+    detail.is_object()
+        && ["used", "limit", "remaining"]
+            .iter()
+            .any(|key| detail.get(*key).and_then(number).is_some())
 }
 
 /// An empty `limits` array is a legitimate new account; an array of values no
@@ -243,7 +250,7 @@ fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
     let detail = |entry: &Value| {
         entry
             .get("detail")
-            .filter(|d| d.is_object())
+            .filter(|d| detail_has_number(d))
             .map(parse_segment)
     };
     // A descriptor hit without a usable `detail` returns no card: falling back
@@ -759,6 +766,25 @@ mod tests {
         assert!(parse_five_hour(&root).is_none());
     }
 
+    /// An empty `detail` object is no more readable than a non-object one: it
+    /// must yield no card, not a confident 0 %.
+    #[test]
+    fn an_empty_detail_object_draws_no_card() {
+        let root = json!({
+            "limits": [{
+                "window": { "duration": 300, "timeUnit": "UNIT_MINUTE" },
+                "detail": {}
+            }]
+        });
+        assert!(parse_five_hour(&root).is_none());
+        let result = quota_from_root(&root);
+        assert!(
+            result.error.is_none(),
+            "the readable window descriptor still recognises the payload"
+        );
+        assert!(result.five_hour.is_none());
+    }
+
     #[test]
     fn hostile_numbers_never_emit_a_non_finite_percent() {
         let root = json!({ "usage": { "used": "1e999", "limit": "1" } });
@@ -809,6 +835,7 @@ mod tests {
             json!({ "limits": [{ "detail": null }] }),
             json!({ "limits": [{ "detail": "oops" }] }),
             json!({ "limits": [{ "detail": {} }] }),
+            json!({ "limits": [{ "window": {} }] }),
             json!({ "usage": { "used": null } }),
             json!({ "usages": { "limit_7d": {} } }),
         ] {

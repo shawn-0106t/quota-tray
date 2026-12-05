@@ -211,7 +211,8 @@ pub struct AppState {
     /// post-sign-in refresh all land here; without the gate a slower fetch that
     /// started earlier can finish after a newer one and overwrite it, and its
     /// success can mask the newer failure so nothing reaches the status line
-    /// (PLAN §5.3). Callers never queue: `try_lock` + the last-good result.
+    /// (PLAN §5.3). Poll, hover and manual callers take the gate or report
+    /// `None`; only a credential change waits for it (`acquire_gate`).
     pub quota_gate: tokio::sync::Mutex<()>,
     pub deepseek_gate: tokio::sync::Mutex<()>,
     /// While the settings window is open, panel focus-loss hide is suppressed

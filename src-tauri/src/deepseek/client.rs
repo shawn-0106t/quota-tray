@@ -86,7 +86,7 @@ pub async fn fetch_usage(user_token: &str, diag: &mut Diag) -> Result<UsageInfo,
     let amount = fetch_usage_body(
         "amount",
         &month_query,
-        parse::has_usage_shape,
+        parse::has_month_usage_shape,
         user_token,
         diag,
     )
@@ -94,7 +94,7 @@ pub async fn fetch_usage(user_token: &str, diag: &mut Diag) -> Result<UsageInfo,
     let cost = fetch_usage_body(
         "cost",
         &month_query,
-        parse::has_usage_shape,
+        parse::has_month_usage_shape,
         user_token,
         diag,
     )

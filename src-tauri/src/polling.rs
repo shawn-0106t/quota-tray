@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{Mutex, MutexGuard};
 
 /// Why a DeepSeek refresh was asked for. It decides one thing: whether the
-/// caller may return last-good when a fetch is already in flight (see
+/// caller waits for a fetch already in flight or reports `None` (see
 /// `acquire_gate`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RefreshReason {
@@ -268,7 +268,7 @@ mod tests {
         let held = gate.lock().await;
         assert!(
             acquire_gate(&gate, RefreshReason::Poll).await.is_none(),
-            "a periodic caller must fall back to last-good"
+            "a periodic caller must report the gate was busy"
         );
         drop(held);
     }

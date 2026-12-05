@@ -25,6 +25,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 const INDEX_FILE: &str = "kimi-usage.json";
@@ -596,11 +597,14 @@ fn window_of(bucket: &Bucket) -> CacheWindow {
 
 /// Scan at startup, then keep up with the CLI: a tick only reads the bytes
 /// appended since the last one, so this can run often without touching the disk
-/// volume again. Emits `kimi-usage-updated` only when a counter moved.
+/// volume again. Emits `kimi-usage-updated` when a counter moved, and every
+/// `EMIT_EVERY` regardless so the pane's "scanned HH:MM" stamp cannot freeze on
+/// a healthy but idle scan.
 pub async fn run(app: AppHandle) {
     let mut previous: Option<(u64, u64, u64, u64)> = None;
     let mut tick: u64 = 0;
     let mut failing = false;
+    let mut last_emit: Option<Instant> = None;
     loop {
         let scanned = if tick % 2 == 0 {
             tauri::async_runtime::spawn_blocking(scan).await
@@ -618,7 +622,7 @@ pub async fn run(app: AppHandle) {
                 crate::recovery::log("kimi-usage: scan task failed; keeping the previous numbers");
                 failing = true;
             }
-            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            tokio::time::sleep(Duration::from_secs(60)).await;
             continue;
         };
         failing = false;
@@ -627,22 +631,34 @@ pub async fn run(app: AppHandle) {
             let st = app.state::<AppState>();
             *st.kimi_usage.write().unwrap() = Some(scanned.clone());
         }
-        if previous != Some(signature) {
+        let changed = previous != Some(signature);
+        // The event also refreshes the pane's "scanned HH:MM" stamp: a quiet
+        // account keeps scanning, and without a heartbeat the stamp would stop
+        // while the scan is healthy — the one thing it exists to disprove.
+        let heartbeat = last_emit.map_or(true, |t: Instant| t.elapsed() >= EMIT_EVERY);
+        if changed || heartbeat {
             previous = Some(signature);
+            last_emit = Some(Instant::now());
             let _ = app.emit("kimi-usage-updated", &scanned);
-            // One line per change, not one per minute: sixty lines an hour
-            // pushed the real WebView2 diagnostics out of the 256 KB
-            // `webview.log` within about a day, which is exactly what that file
-            // exists for (REVIEW-REPORT M2). A steady account now writes
-            // nothing here; `--test-usage` prints both scan timings on demand.
-            crate::recovery::log(&format!(
-                "kimi-usage: files={} requests(7d)={} scan={}ms",
-                scanned.files, scanned.week.requests, scanned.scan_ms
-            ));
+            if changed {
+                // One line per change, not one per beat: sixty lines an hour
+                // pushed the real WebView2 diagnostics out of the 256 KB
+                // `webview.log` within about a day, which is exactly what that
+                // file exists for (REVIEW-REPORT M2). A steady account now
+                // writes nothing here; `--test-usage` prints both scan timings
+                // on demand.
+                crate::recovery::log(&format!(
+                    "kimi-usage: files={} requests(7d)={} scan={}ms",
+                    scanned.files, scanned.week.requests, scanned.scan_ms
+                ));
+            }
         }
-        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        tokio::time::sleep(Duration::from_secs(60)).await;
     }
 }
+
+/// How often the pane's "scanned HH:MM" is refreshed even when nothing moved.
+const EMIT_EVERY: Duration = Duration::from_secs(300);
 
 #[cfg(test)]
 mod tests {
