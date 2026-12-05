@@ -1,13 +1,13 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-05**，`main` = `ee61f61`（PR #41 squash 合并），**v1.0.6 已发布**（2026-12-03，Latest）；**v1.0.7 发布准备中**（版本载体与 CHANGELOG 已定，release PR 待合并）。测试 **109** 个。七轮复审（五轮证伪 + 两轮中性）共 10 major + 50 minor（其中 3 项来自第二轮后的复核）已处理；剩余 backlog 5 项：`usageBase` 单字段（review-m4）、skills reload、env-note priority、unreadable-root prune、dead `close_login`。
+> 快照：**2026-12-05**，`main` = `a28def8`（PR #42 squash 合并），**v1.0.7 已发布**（2026-12-05，Latest；tag 指向 `a28def8`，draft 由 `release.yml` 生成、人工 Publish）。测试 **109** 个。七轮复审（五轮证伪 + 两轮中性）共 10 major + 50 minor（其中 3 项来自第二轮后的复核）已处理；剩余 backlog 5 项：`usageBase` 单字段（review-m4）、skills reload、env-note priority、unreadable-root prune、dead `close_login`。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
-> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：合并 release PR → tag `v1.0.7` → 检查 draft 并 Publish；之后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.7`）。**
+> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：本收尾 PR 合并后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.7`）；backlog 5 项仍在。**
 
 ## 现在的位置
 
-- `main` = `ee61f61`（2026-12-05，PR #41 squash 合并：七轮复审的全部修复 + 格式漂移提示），`chore/release-1.0.7` 准备中；**最新已发布 release = v1.0.6**（2026-12-03），上一个版本是 v1.0.5（2026-11-29）。
-- **仅 PR #42（release 1.0.7）open**；#38、#39 已合并。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
+- `main` = `a28def8`（2026-12-05，PR #42 squash 合并：v1.0.7 定版）；**最新已发布 release = v1.0.7**（2026-12-05；tag 指向 `a28def8`），上一个版本是 v1.0.6（2026-12-03）。
+- **本收尾 PR（`docs/release-1.0.7`）合并后无 open PR**；#42、#38、#39 均已合并。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
 - 六个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
 | PR | 提交 | 内容 |
@@ -23,6 +23,12 @@
 - `REVIEW-PACK.md` 是 gitignored 的生成物（`scripts/make_review_pack.py`），给外部 reviewer 用。上一轮按 `--diff-from v1.0.5` 生成（1014 KB / 20700 行）；下一次要用时重生成。
 
 ## 这一轮做了什么（v1.0.5 → main / PR #34–#36）
+
+### v1.0.7 发布（2026-12-05）
+
+- PR #41（七轮复审的全部修复 + 格式漂移提示）squash 为 `ee61f61`；PR #42（版本 bump + CHANGELOG 定稿）squash 为 `a28def8`。
+- tag `v1.0.7` → `a28def8`；`release.yml` 生成 draft，assets 下载后 `sha256sum -c` 全过（`QuotaTray.exe` 7,271,424 B、`QuotaTray-v1.0.7.zip` 4,193,548 B、`SHA256SUMS.txt`），notes 由 CHANGELOG 英中两半合成；人工 Publish，Latest = v1.0.7。
+- 本地 `npx tauri build` + `--test-ui`（四窗口 OK）+ `--test-deepseek`（正常）通过；`--test-fetch` 返回 `token-expired`（本机 Kimi OAuth 过期，运行时状态）。
 
 ### 全量复审修复（2026-12-05，`fix/full-review-findings`，待合并）
 
@@ -233,8 +239,8 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 
 ## 下一步
 
-1. **v1.0.7 发布**：合并 `chore/release-1.0.7` → push tag `v1.0.7` → 检查 draft（`QuotaTray.exe`、source zip、`SHA256SUMS.txt`、notes）→ 手动 Publish。
+1. **发布后收尾**：本 PR 合并后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.7`），并确认 release 的 Latest 标记。
 2. **review 的 5 minor / 3 nit**：`release.yml` 的 `timeout-minutes: 90`、PLAN 里 today 的措辞收窄（review-m2）、range 整体失效与 `token-expired` 无退避（review-m1）、窗口描述符尾部追加风险（review-m3）、四份文档共用 base（review-m4）。
 3. **#34 独立审查的遗留**（与上面 `REVIEW-REPORT` 的编号无关）：today 窗口失败拖垮月合计的行为改法（`UsageInfo` 加 today 错误字段，让月数据单独存活）、`verify_user_token` 顺带探一次 range、cost 的 `data[0].currency` 校验、`data: [{currency}]` 这种空区间变体，以及不可达分支的测试与 DST/负偏移注释。
 4. **Slint 分支**：H2 与它无关（那边没有 `check_cached`），仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时要一起带上。
-5. **main 指针**：已更新到 `ee61f61`；`v1.0.7` tag 后如有 squash 变更再核对一次。
+5. **main 指针**：`a28def8`（v1.0.7 tag）；本收尾 PR 的 squash 提交见 `git log`。
