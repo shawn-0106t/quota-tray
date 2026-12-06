@@ -149,7 +149,8 @@ def build() -> str:
 
         // ?update=1 paints the "newer release known" state (PLAN §5.4): the
         // panel's own-update badge appears beside the wordmark. Hidden by
-        // default, so the shipped-state screenshots stay untouched.
+        // default, so the shipped-state screenshots stay untouched. The title
+        // mirrors `renderAppUpdate` in src/main.ts — keep the two in step.
         if (params.get('update') === '1') {
           for (const node of document.querySelectorAll('.win-kimi #app-badge, .win-deepseek #app-badge')) {
             node.hidden = false;

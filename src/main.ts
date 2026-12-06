@@ -179,11 +179,13 @@ function renderVersion(u: UpdateStatus): void {
     latest release page — still a download the user performs. */
 function renderAppUpdate(u: AppUpdateStatus): void {
   const badge = el<HTMLButtonElement>('app-badge');
-  badge.hidden = !u.updateAvailable;
-  badge.title =
-    u.updateAvailable && u.latest
-      ? `Quota Tray ${u.latest} is available — opens the release page`
-      : '';
+  // One predicate for both surfaces: the tray tooltip line also demands a
+  // known version, because an "available" verdict without one names nothing.
+  const latest = u.updateAvailable ? u.latest : null;
+  badge.hidden = !latest;
+  badge.title = latest
+    ? `Quota Tray ${latest} is available — opens the release page`
+    : '';
   reportHeight();
 }
 
