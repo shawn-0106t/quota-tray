@@ -201,6 +201,158 @@ pub fn normalize_theme(theme: &str) -> &'static str {
     }
 }
 
+const RUN_KEY: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+const RUN_VALUE: &str = "QuotaTray";
+
+/// Startup self-heal for the Run entry (PLAN §7). A portable exe moves and gets
+/// replaced, while the stored value keeps whatever path was current at the last
+/// save; at boot a value naming a vanished file launches nothing, silently.
+/// When `AutoStart` is on and the entry is stale, it is rewritten to the
+/// running exe. A healthy entry is left alone on purpose: running a copy from
+/// somewhere else must not repoint autostart. `AutoStart: false` never deletes
+/// here — only an explicit save owns that transition.
+pub fn repair_auto_start(data: &SettingsData) {
+    if !data.auto_start {
+        return;
+    }
+    // A diagnostic/test instance must not rewrite the real autostart entry.
+    if crate::app_data_dir_override().is_some() {
+        return;
+    }
+    let registered = read_run_value();
+    if !entry_is_stale(registered.as_deref()) {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let value = format!("\"{}\"", exe.to_string_lossy());
+    match write_run_value(&value) {
+        Ok(()) => crate::recovery::log(&format!(
+            "autostart: repaired the Run entry (was: {})",
+            registered.as_deref().unwrap_or("<missing>")
+        )),
+        Err(()) => crate::recovery::log("autostart: Run entry stale but the rewrite failed"),
+    }
+}
+
+/// Whether the stored entry needs repair. No entry (or one that names no path)
+/// is stale. A value still carrying `%` is a REG_EXPAND_SZ-style entry read
+/// unexpanded — it cannot be judged, so it is left alone. A missing volume
+/// (an unplugged removable drive, an offline network share) is unknown, never
+/// gone: Windows reports everything under a missing drive as
+/// `ERROR_PATH_NOT_FOUND`, so the volume root is probed before the file is
+/// blamed — rewriting then would steal autostart from a healthy copy that
+/// merely sits on an unavailable volume. An unquoted value may be a whole
+/// command line, so its first token is judged too before the entry is dead.
+fn entry_is_stale(value: Option<&str>) -> bool {
+    let Some(raw) = value else {
+        return true;
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    let Some(path) = run_value_path(raw) else {
+        return true;
+    };
+    if path.contains('%') {
+        return false;
+    }
+    if !file_demonstrably_missing(path) {
+        return false;
+    }
+    if trimmed.starts_with('"') {
+        return true;
+    }
+    match command_line_path(path) {
+        Some(first) if !first.contains('%') => file_demonstrably_missing(first),
+        _ => true,
+    }
+}
+
+/// Whether the file is *demonstrably* gone. A present volume with a missing
+/// file is a real absence; a missing volume root is not proof — `try_exists`
+/// answers `Ok(false)` for every path under an unplugged drive, which is
+/// indistinguishable from a moved exe without this probe. Unknown answers are
+/// never "gone".
+fn file_demonstrably_missing(path: &str) -> bool {
+    match Path::new(path).try_exists() {
+        Ok(true) => false,
+        Ok(false) => match volume_root(Path::new(path)) {
+            Some(root) if root.as_path() != Path::new(path) => {
+                matches!(root.try_exists(), Ok(true))
+            }
+            _ => true,
+        },
+        Err(_) => false,
+    }
+}
+
+/// The volume a path lives on (`C:\`, or the share root of a UNC path), if it
+/// has one; a relative path has no volume to probe.
+fn volume_root(path: &Path) -> Option<PathBuf> {
+    use std::path::Component;
+    let mut parts = path.components();
+    match parts.next()? {
+        Component::Prefix(prefix) => match parts.next() {
+            Some(Component::RootDir) => {
+                let mut root = PathBuf::from(prefix.as_os_str());
+                root.push(Component::RootDir.as_os_str());
+                Some(root)
+            }
+            _ => Some(PathBuf::from(prefix.as_os_str())),
+        },
+        Component::RootDir => Some(PathBuf::from(Component::RootDir.as_os_str())),
+        _ => None,
+    }
+}
+
+/// The executable token of an unquoted Run value that carries arguments; `None`
+/// when the value is the bare path itself.
+fn command_line_path(path: &str) -> Option<&str> {
+    path.split_whitespace()
+        .next()
+        .filter(|first| *first != path)
+}
+
+/// The Run value the app writes is the quoted exe path. Tolerate an unquoted
+/// value (taken verbatim — an unquoted command line cannot be split safely)
+/// and a quoted path with trailing arguments; empty input names no path.
+fn run_value_path(value: &str) -> Option<&str> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Some(rest) = trimmed.strip_prefix('"') {
+        let end = rest.find('"')?;
+        let path = &rest[..end];
+        return if path.is_empty() { None } else { Some(path) };
+    }
+    Some(trimmed)
+}
+
+fn read_run_value() -> Option<String> {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
+    use winreg::RegKey;
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(RUN_KEY, KEY_READ)
+        .ok()?
+        .get_value(RUN_VALUE)
+        .ok()
+}
+
+fn write_run_value(value: &str) -> Result<(), ()> {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
+    use winreg::RegKey;
+    let owned = value.to_string();
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(RUN_KEY, KEY_SET_VALUE)
+        .map_err(|_| ())?
+        .set_value(RUN_VALUE, &owned)
+        .map_err(|_| ())
+}
+
 /// HKCU Run key autostart (per-user, no UAC). All errors silently swallowed.
 pub fn apply_auto_start(data: &SettingsData) {
     // A diagnostic/test instance must not rewrite the real autostart entry.
@@ -210,19 +362,16 @@ pub fn apply_auto_start(data: &SettingsData) {
     use winreg::enums::HKEY_CURRENT_USER;
     use winreg::RegKey;
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let Ok(key) = hkcu.open_subkey_with_flags(
-        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
-        winreg::enums::KEY_SET_VALUE,
-    ) else {
+    let Ok(key) = hkcu.open_subkey_with_flags(RUN_KEY, winreg::enums::KEY_SET_VALUE) else {
         return;
     };
     if data.auto_start {
         if let Ok(exe) = std::env::current_exe() {
             let value = format!("\"{}\"", exe.to_string_lossy());
-            let _ = key.set_value("QuotaTray", &value);
+            let _ = key.set_value(RUN_VALUE, &value);
         }
     } else {
-        let _ = key.delete_value("QuotaTray");
+        let _ = key.delete_value(RUN_VALUE);
     }
 }
 
@@ -325,5 +474,89 @@ mod tests {
             .collect();
         list.sort();
         list
+    }
+
+    /// The repair check reads whatever a previous install left in the Run key,
+    /// so the reader must accept the shape `apply_auto_start` writes, an
+    /// unquoted path (an old or hand-edited value), and a quoted path with
+    /// trailing arguments. Empty or unterminated input names no file at all.
+    #[test]
+    fn run_value_path_reads_the_path_from_the_stored_shapes() {
+        assert_eq!(
+            run_value_path(r#""C:\Tools\QuotaTray.exe""#),
+            Some(r"C:\Tools\QuotaTray.exe")
+        );
+        assert_eq!(
+            run_value_path(r#""C:\Tools\QuotaTray.exe" --minimized"#),
+            Some(r"C:\Tools\QuotaTray.exe")
+        );
+        assert_eq!(
+            run_value_path(r"C:\Tools\QuotaTray.exe"),
+            Some(r"C:\Tools\QuotaTray.exe")
+        );
+        assert_eq!(
+            run_value_path(r"C:\Program Files\Quota Tray\QuotaTray.exe"),
+            Some(r"C:\Program Files\Quota Tray\QuotaTray.exe")
+        );
+        assert_eq!(run_value_path(""), None);
+        assert_eq!(run_value_path("   "), None);
+        assert_eq!(run_value_path(r#""""#), None);
+        assert_eq!(run_value_path("\""), None);
+    }
+
+    /// The repair verdict: only a missing entry or one naming a demonstrably
+    /// absent file is stale. A value that cannot be judged (an unexpanded
+    /// REG_EXPAND_SZ-style `%VAR%` path) is left alone, because rewriting it
+    /// would be a guess, and a guess can steal autostart from a healthy copy.
+    #[test]
+    fn a_stale_entry_is_one_that_names_a_demonstrably_gone_file() {
+        assert!(entry_is_stale(None));
+        assert!(entry_is_stale(Some("")));
+        assert!(entry_is_stale(Some(
+            r#""C:\quota-tray-not-here-9f3a\QuotaTray.exe""#
+        )));
+        let self_exe = std::env::current_exe().expect("the test binary has a path");
+        let quoted = format!("\"{}\"", self_exe.display());
+        assert!(!entry_is_stale(Some(&quoted)));
+        assert!(!entry_is_stale(Some(
+            r#""%LOCALAPPDATA%\QuotaTray\QuotaTray.exe""#
+        )));
+        // A quoted path with trailing arguments is judged on the path alone.
+        assert!(!entry_is_stale(Some(&format!(
+            "\"{}\" --minimized",
+            self_exe.display()
+        ))));
+    }
+
+    /// An unquoted value may be a whole command line; the executable token is
+    /// the first one, and a bare path is its own token. Pinned as a pure split
+    /// so the check never depends on where the machine's temp/profile lives.
+    #[test]
+    fn a_command_line_is_judged_by_its_first_token() {
+        assert_eq!(
+            command_line_path(r"C:\Tools\QuotaTray.exe --minimized"),
+            Some(r"C:\Tools\QuotaTray.exe")
+        );
+        assert_eq!(command_line_path(r"C:\Tools\QuotaTray.exe"), None);
+    }
+
+    /// An unplugged removable drive answers `Ok(false)` for every path under
+    /// it (`ERROR_PATH_NOT_FOUND`), exactly like a deleted file on a present
+    /// volume. The volume probe is what keeps the repair from stealing
+    /// autostart in that case, so its roots are pinned here.
+    #[test]
+    fn a_paths_volume_root_is_derived_from_its_prefix() {
+        assert_eq!(
+            volume_root(Path::new(r"C:\Tools\QuotaTray.exe")),
+            Some(PathBuf::from(r"C:\"))
+        );
+        assert_eq!(
+            volume_root(Path::new(r"\\server\share\tools\QuotaTray.exe")),
+            Some(PathBuf::from(r"\\server\share\"))
+        );
+        assert_eq!(
+            volume_root(Path::new(r"relative\tools\QuotaTray.exe")),
+            None
+        );
     }
 }

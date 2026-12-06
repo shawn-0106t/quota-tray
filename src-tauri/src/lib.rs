@@ -1007,6 +1007,16 @@ pub fn run() {
             });
             let h = app.handle().clone();
             tauri::async_runtime::spawn(async move { theme_watch::watch(h).await });
+            // Repair a stale autostart entry (PLAN §7): a portable exe that
+            // moved leaves the Run value naming a vanished file, and Windows
+            // then launches nothing at the next logon without a trace. Off the
+            // main thread — the filesystem probe can block for an SMB timeout
+            // on an offline network path, and startup must not wait on it.
+            let h = app.handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let data = h.state::<AppState>().settings.read().unwrap().clone();
+                settings::repair_auto_start(&data);
+            });
             Ok(())
         })
         .on_window_event(on_window_event)
