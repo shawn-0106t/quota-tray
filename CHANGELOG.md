@@ -7,6 +7,15 @@ the English notes first, then the Chinese mirror.
 
 ## [Unreleased]
 
+### Added
+
+- A newer published release now surfaces passively: while one is known, the tray
+  tooltip gains a fourth line (`Update <version> available`) and the panel shows
+  an `Update` badge beside the wordmark that opens the latest release page. Both
+  clear when no newer release is known; a failed check adds neither, and the app
+  still only checks — it never downloads or installs anything. The verdict also
+  travels in `get_state`, so the panel renders it from its first frame.
+
 ### Fixed
 
 - A moved or replaced portable exe lost its autostart without a trace: the Run
@@ -26,6 +35,11 @@ the English notes first, then the Chinese mirror.
   other endpoint's key are still rejected.
 
 ### 中文
+
+- **新增**：已知有新版本时，托盘 tooltip 在常规三行后多一行 `Update <version>
+  available`，面板 wordmark 旁出现 `Update` 徽标（点开即最新 Release 页面）；没有新
+  版本时两者消失，检查失败也不加任何提示——程序仍然只检查，不下载、不安装。判定同时
+  进入 `get_state`，面板首帧就能画出结论。
 
 - **修复**：portable exe 被移动或替换后，开机自启会静默失效——Run 值里存的是上次保存
   设置时的路径，目标文件不在了，Windows 登录时就什么都不启动。现在 app 启动时会做一次

@@ -6,6 +6,7 @@ use crate::deepseek::DeepseekResult;
 use crate::panel;
 use crate::polling;
 use crate::quota::{QuotaResult, QuotaSegment};
+use crate::selfupdate::AppUpdateStatus;
 use crate::state::AppState;
 use std::time::{Duration, Instant};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -112,7 +113,8 @@ fn on_hover(app: &AppHandle) {
 
 /// Tooltip: two provider lines under the product name (PLAN §5.3). Each line
 /// carries its own failure suffix, so a dead Kimi fetch never hides a healthy
-/// DeepSeek balance.
+/// DeepSeek balance. One extra line appears while a newer release is known
+/// (PLAN §5.4) — the passive counterpart to the panel's `Update` badge.
 pub fn update_tooltip(app: &AppHandle) {
     if let Some(tray) = app.tray_by_id("tray") {
         let _ = tray.set_tooltip(Some(tooltip_text(app)));
@@ -123,11 +125,33 @@ fn tooltip_text(app: &AppHandle) -> String {
     let st = app.state::<AppState>();
     let kimi = st.last_quota.read().unwrap().clone();
     let deepseek = st.last_deepseek.read().unwrap().clone();
-    format!(
-        "Quota Tray\n{}\n{}",
-        kimi_line(kimi.as_ref()),
-        deepseek_line(deepseek.as_ref())
+    let update = st.app_update.read().unwrap().clone();
+    compose_tooltip(
+        &kimi_line(kimi.as_ref()),
+        &deepseek_line(deepseek.as_ref()),
+        update_line(&update).as_deref(),
     )
+}
+
+fn compose_tooltip(kimi: &str, deepseek: &str, update: Option<&str>) -> String {
+    let mut text = format!("Quota Tray\n{kimi}\n{deepseek}");
+    if let Some(line) = update {
+        text.push('\n');
+        text.push_str(line);
+    }
+    text
+}
+
+/// The update line, if a newer release is known. A failed check is not a fault
+/// and never adds a line (PLAN §3.5 / §5.4).
+fn update_line(status: &AppUpdateStatus) -> Option<String> {
+    if !status.update_available {
+        return None;
+    }
+    status
+        .latest
+        .as_ref()
+        .map(|v| format!("Update {v} available"))
 }
 
 fn kimi_line(last: Option<&QuotaResult>) -> String {
@@ -174,5 +198,47 @@ fn pct(seg: &Option<QuotaSegment>) -> String {
     match seg {
         Some(s) => format!("{}%", s.percent.round() as i64),
         None => "?".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn status(update_available: bool, latest: Option<&str>, check_failed: bool) -> AppUpdateStatus {
+        AppUpdateStatus {
+            current: "1.0.7".to_string(),
+            latest: latest.map(str::to_string),
+            update_available,
+            check_failed,
+            checked: true,
+        }
+    }
+
+    /// The tooltip is three lines by default and gains a fourth only for a
+    /// known newer release: a failed check is not a fault (PLAN §3.5), and an
+    /// "available" verdict without a version has nothing to name.
+    #[test]
+    fn an_available_update_is_a_fourth_tooltip_line() {
+        assert_eq!(
+            update_line(&status(true, Some("1.0.8"), false)),
+            Some("Update 1.0.8 available".to_string())
+        );
+        assert_eq!(update_line(&status(false, Some("1.0.7"), false)), None);
+        assert_eq!(update_line(&status(false, None, true)), None);
+        assert_eq!(update_line(&status(true, None, false)), None);
+
+        assert_eq!(
+            compose_tooltip(
+                "Kimi 5h 10% · week 20%",
+                "DeepSeek ¥3.00",
+                Some("Update 1.0.8 available")
+            ),
+            "Quota Tray\nKimi 5h 10% · week 20%\nDeepSeek ¥3.00\nUpdate 1.0.8 available"
+        );
+        assert_eq!(
+            compose_tooltip("Kimi --", "DeepSeek --", None),
+            "Quota Tray\nKimi --\nDeepSeek --"
+        );
     }
 }

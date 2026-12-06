@@ -76,7 +76,9 @@ run it. It is a single portable exe — no installer, no service, no admin right
 - **Updating**: *Settings → App* shows the version you are running and whether a
   newer release exists; **Open release page** goes straight there. Download the
   new exe and replace the old one — the app checks only, it never downloads or
-  patches itself (there is no installer for it to run).
+  patches itself (there is no installer for it to run). While a newer release is
+  known, the panel shows an `Update` badge beside the wordmark and the tray
+  tooltip gains a fourth line; both clear once you are current.
 - The exe is unsigned, so SmartScreen may warn on first launch
   (*More info → Run anyway*).
 
@@ -239,7 +241,8 @@ Topped up 金额）；每个模型一行，含本月消费、token 份额条、�
   目录搬走后，下一次启动会自动修回当前路径（健康的值不动）。
 - **更新**：*Settings → App* 显示当前版本以及是否有新版本，**Open release page**
   直接打开那个 Release。下载新 exe 覆盖旧的即可——本程序只做检查，不会自己下载或打补丁
-  （也没有安装器给它跑）。
+  （也没有安装器给它跑）。已知有新版本时，面板 wordmark 旁会出现 `Update` 徽标、托盘
+  tooltip 会多一行提示；装上最新版后两者都会消失。
 - exe 未签名，首次运行 SmartScreen 可能提示（*More info → Run anyway*）。
 
 ### 数据来源

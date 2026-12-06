@@ -5,6 +5,7 @@ import './theme.css';
 import './main.css';
 import {
   AppStateDto,
+  AppUpdateStatus,
   DeepseekModelUsage,
   DeepseekResult,
   DeepseekUsage,
@@ -170,6 +171,18 @@ function renderKimiUsage(u: KimiUsage | null): void {
 function renderVersion(u: UpdateStatus): void {
   el('cli-version').textContent = u.localVersion ?? 'Not detected';
   el('badge').hidden = !u.updateAvailable;
+  reportHeight();
+}
+
+/** Quota Tray's own update (PLAN §5.4): a header badge next to the wordmark,
+    the passive hint the tray tooltip also carries. Clicking it opens the
+    latest release page — still a download the user performs. */
+function renderAppUpdate(u: AppUpdateStatus): void {
+  const badge = el<HTMLButtonElement>('app-badge');
+  badge.hidden = !u.updateAvailable;
+  if (u.updateAvailable && u.latest) {
+    badge.title = `Quota Tray ${u.latest} is available — opens the release page`;
+  }
   reportHeight();
 }
 
@@ -735,6 +748,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   // guard would keep every later hide a no-op until the next show.
   let quotaLive = false;
   let updateLive = false;
+  let appUpdateLive = false;
   let deepseekLive = false;
   let usageLive = false;
   const ready = Promise.all([
@@ -753,6 +767,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     listen<UpdateStatus>('update-status', (e) => {
       updateLive = true;
       renderVersion(e.payload);
+    }),
+    listen<AppUpdateStatus>('app-update-status', (e) => {
+      appUpdateLive = true;
+      renderAppUpdate(e.payload);
     }),
     listen('panel-show', () => playShow()),
     listen('panel-hide', () => playHide()),
@@ -783,6 +801,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     // event that landed while it was in flight is newer than the snapshot.
     if (!quotaLive) renderQuota(state.quota);
     if (!updateLive) renderVersion(state.update);
+    if (!appUpdateLive) renderAppUpdate(state.appUpdate);
   }
   // Re-report once fonts have settled: the first measurement can precede the
   // final line heights and leave the window a few pixels off.
@@ -825,6 +844,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   });
   el('version-row').addEventListener('click', () => {
     invoke('open_releases').catch(() => undefined);
+  });
+  el('app-badge').addEventListener('click', () => {
+    invoke('open_latest_release').catch(() => undefined);
   });
 
   // A recovery reload rebuilds this page while its window stays visible, and no

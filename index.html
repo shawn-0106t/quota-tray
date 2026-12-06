@@ -13,7 +13,12 @@
            for free (PLAN §3.4). -->
       <div class="hdr">
         <div class="hdr-top">
-          <span class="brand">Quota Tray</span>
+          <span class="brand-group">
+            <span class="brand">Quota Tray</span>
+            <!-- Quota Tray's own update (PLAN §5.4): shown while a newer
+                 release is known; clicking opens the latest release page. -->
+            <button class="badge" id="app-badge" type="button" hidden>Update</button>
+          </span>
           <span class="stamp" id="last-updated"></span>
         </div>
         <div class="seg provider" role="radiogroup" aria-label="Provider">
