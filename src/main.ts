@@ -180,9 +180,10 @@ function renderVersion(u: UpdateStatus): void {
 function renderAppUpdate(u: AppUpdateStatus): void {
   const badge = el<HTMLButtonElement>('app-badge');
   badge.hidden = !u.updateAvailable;
-  if (u.updateAvailable && u.latest) {
-    badge.title = `Quota Tray ${u.latest} is available — opens the release page`;
-  }
+  badge.title =
+    u.updateAvailable && u.latest
+      ? `Quota Tray ${u.latest} is available — opens the release page`
+      : '';
   reportHeight();
 }
 
