@@ -1,15 +1,22 @@
 # HANDOFF — Quota Tray
 
-> 快照：**2026-12-06**，**v1.0.8 已发布**（Latest）。测试：`cargo test` **120**、前端 `npm run test:frontend` **23**。
+> 快照：**2026-12-06**，**v1.0.9 已发布**（Latest）。测试：`cargo test` **120**、前端 `npm run test:frontend` **23**。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
 > **不在这里维护 `main` 的 SHA 或分支指针**：那类值提交一次就过期，查 `git log --oneline -1`。`scripts/check_docs.py` 拒绝 40 位 SHA。
 > 历史（v1.0.5–v1.0.8 的逐轮 review 流水账）在 `docs/HANDOFF-archive.md`；本文件只保留当前快照、剩余项和下一步。
 
 ## 现在的位置
 
-- 最新发布 **v1.0.8**（2026-12-06，Latest）；上一个版本 v1.0.7（2026-12-05）。版本载体 1.0.8，`CHANGELOG.md` 已有 `## [1.0.8] — 2026-12-06` 定稿段，`## [Unreleased]` 收下一轮条目。
+- 最新发布 **v1.0.9**（2026-12-06，Latest）；上一个版本 v1.0.8（2026-12-06）。版本载体 1.0.9，`CHANGELOG.md` 已有 `## [1.0.9] — 2026-12-06` 定稿段，`## [Unreleased]` 为空。
 - 无 open PR；v1.0.8 的发版收尾 docs 提交（#53）已合并。
-- `REVIEW-PACK.md` 是 gitignored 的生成物（`scripts/make_review_pack.py`），给外部 reviewer 用；下一次按 `--diff-from v1.0.8` 重生成。
+- `REVIEW-PACK.md` 是 gitignored 的生成物（`scripts/make_review_pack.py`），给外部 reviewer 用；下一次按 `--diff-from v1.0.9` 重生成。
+
+## v1.0.9 做了什么（2026-12-06）
+
+- **登录窗 Clear 竞态**：`clears` 代际在 verify await 之前取样，写前拒绝、写后擦除，碰 `accepted`/标题前再复查 `epoch`（第二轮全量 review M1）。
+- **数学与 IO**：DeepSeek 负数 token/金额在 month 与 today 两条路径夹 0；`deepseek-endpoints.json` 的两个 writer 加进程内锁；autostart 写/删失败记 `webview.log`，值不存在不算失败。
+- **门禁**：前端 `node:test` 23 个、`tsconfig.test.json` + `tsconfig.node.json`、`check_docs.py`（SHA/版本/测试数/链接/跨语言常量）、`runtime_smoke.py`（无凭证 `--test-fetch`/`--test-deepseek`/`--test-usage`），接入 gates.sh、CI 与 release；`TZ=Asia/Shanghai` 固定时区。
+- **改名**：`STATUS.md` → `HANDOFF.md`，`docs/STATUS-archive.md` → `docs/HANDOFF-archive.md`。
 
 ## v1.0.8 做了什么（2026-12-06）
 
@@ -66,7 +73,7 @@
 
 ## 下一步
 
-1. 重生成 `REVIEW-PACK.md`（`--diff-from v1.0.8`）。
+1. 重生成 `REVIEW-PACK.md`（`--diff-from v1.0.9`）。
 2. 下一轮 cleanup PR：deferred polish 中仍有效的条目（`range_shape` 混合边界、PLAN §7 补句、多币种限制、tooltip 上限断言）。
 3. 旧 backlog 与「明确不修」清单按需处理，不要顺手改。
 4. Slint 分支：H2 与它无关，仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时要一起带上。
