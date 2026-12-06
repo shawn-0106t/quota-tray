@@ -52,6 +52,11 @@ jobs:
     # scripts, `build.rs` or a restored cache to find (REVIEW-REPORT M4).
     permissions:
       contents: read
+    env:
+      # The Python gates carry card/currency text; keep the runner's stdout UTF-8.
+      PYTHONUTF8: "1"
+      # The frontend timezone tests assert Asia/Shanghai local time.
+      TZ: Asia/Shanghai
     steps:
       - name: Checkout (tag, no stored credentials)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,7 +97,13 @@ jobs:
       # without these a type error or a clippy failure reaches the published exe.
       # The list mirrors `scripts/gates.sh` (the single source the docs point at).
       - name: Type-check the frontend
-        run: npx tsc --noEmit
+        run: |
+          npx tsc --noEmit
+          npx tsc -p tsconfig.test.json
+          npx tsc -p tsconfig.node.json
+
+      - name: Test the frontend (pure logic)
+        run: npm run test:frontend
 
       # The two pure-Python gates `gates.sh` runs as well. Neither needs Node, and
       # both protect things a build cannot catch: a token regression in
@@ -119,6 +130,16 @@ jobs:
       - name: Test Rust (pure logic)
         working-directory: src-tauri
         run: cargo test --locked
+
+      # The no-credential smoke works on a hosted runner; --test-ui and
+      # --test-login still need an interactive desktop and the real console.
+      - name: Runtime smoke (no credentials)
+        run: python scripts/runtime_smoke.py --exe src-tauri/target/debug/quota-tray.exe --workdir src-tauri/target/smoke
+
+      # Catches a HANDOFF/CHANGELOG/docs pointer that disagrees with the tag
+      # before a draft release is composed from it.
+      - name: Docs are consistent
+        run: python scripts/check_docs.py
 
       # beforeBuildCommand (npm run build) runs as part of tauri build; the app
       # ships as a portable exe only, so no bundler runs here

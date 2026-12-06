@@ -22,7 +22,7 @@ get a change merged is to keep it that way.
 
 ## Getting started
 
-Prerequisites: Windows 10/11 with the WebView2 runtime, Node 22+, a stable MSVC Rust
+Prerequisites: Windows 10/11 with the WebView2 runtime, Node 22.18+, a stable MSVC Rust
 toolchain, and the Kimi Code CLI signed in if you want live Kimi data.
 
 ```sh
@@ -59,13 +59,19 @@ Run every gate at once:
 bash scripts/gates.sh
 ```
 
-It runs the version-carrier check, `tsc --noEmit`, `npm run build` (which does no
-type checking of its own), the design-contrast pairs, the command-ACL check, and
-`cargo fmt --check` / `clippy -D warnings` / `build --locked` / `test --locked`.
-CI runs the same steps as
-separate jobs, so a failure is attributed to a step; `release.yml` repeats the
-code gates because a tag push does not trigger `ci.yml`. Two things are CI-only:
-gitleaks over the full history, and CodeQL default setup on PRs and `main`.
+It runs the version-carrier check, the three frontend type-check projects
+(`tsc --noEmit`, `tsc -p tsconfig.test.json`, `tsc -p tsconfig.node.json`),
+`npm run build` (which does no type checking of its own), the frontend tests
+(`npm run test:frontend`), the design-contrast pairs, the command-ACL check,
+`cargo fmt --check` / `clippy -D warnings` / `build --locked` / `test --locked`,
+then `scripts/check_docs.py` (documentation drift) and the no-credential runtime
+smoke (`scripts/runtime_smoke.py`: `--test-fetch`, `--test-deepseek`,
+`--test-usage` against a generated session tree). The docs gate runs after the
+Rust build because its test-count probe compiles the lib.
+CI runs the same steps as separate jobs, so a failure is attributed to a step;
+`release.yml` repeats the code gates because a tag push does not trigger
+`ci.yml`. Two things are CI-only: gitleaks over the full history, and CodeQL
+default setup on PRs and `main`.
 - **Landing a change:** branch → pull request → the gates above run on the
   PR → squash merge; `main` is PR-only and admins cannot bypass it since
   2026-11-19.
@@ -96,12 +102,24 @@ This project keeps both languages in one file rather than a `.zh-CN` companion:
 
 - `README.md` — English first, then 中文. The English half is authoritative.
 - `CHANGELOG.md` — one section per release, English notes then the 中文 mirror.
-- `PLAN.md` / `STATUS.md` are in Chinese; `AGENTS.md` is in English; `docs/SPEC.md` is the
+- `PLAN.md` / `HANDOFF.md` are in Chinese; `AGENTS.md` is in English; `docs/SPEC.md` is the
   inherited Chinese spec (the English mirror was dropped; one copy keeps the
   chapter numbers honest).
 
 A behaviour change updates `PLAN.md` (the contract), `AGENTS.md` (the traps worth
 remembering) and `CHANGELOG.md` in the same PR.
+
+`scripts/check_docs.py` enforces the maintenance rules that kept drifting: no
+40-character SHA in a hand-written doc (point at `git log -1` instead), the
+CHANGELOG's newest dated section and HANDOFF's "latest release" must name the build
+version, HANDOFF stays under 170 lines (move finished history into
+`docs/HANDOFF-archive.md`), and the Rust test count quoted in HANDOFF/AGENTS must
+match `cargo test --lib -- --list`. The point is to delete hand-maintained facts,
+not to document more of them.
+
+`npm run test:frontend` pins Asia/Shanghai local time; when running it by hand,
+set `TZ=Asia/Shanghai` (PowerShell: `$env:TZ='Asia/Shanghai'`). `gates.sh` and
+CI set it already.
 
 ## Submitting changes
 
@@ -136,7 +154,7 @@ remembering) and `CHANGELOG.md` in the same PR.
 
 ## 上手
 
-前提：Windows 10/11 + WebView2 运行时、Node 22+、stable MSVC Rust 工具链；想要真实的
+前提：Windows 10/11 + WebView2 运行时、Node 22.18+、stable MSVC Rust 工具链；想要真实的
 Kimi 数据还需要本机已登录 Kimi Code CLI。
 
 ```sh
@@ -172,11 +190,14 @@ CI（`.github/workflows/ci.yml`）必须全绿，branch protection 要求构建 
 bash scripts/gates.sh
 ```
 
-它依次跑：版本载体、`tsc --noEmit`、`npm run build`、设计对比度、命令 ACL 校验，以及
-`cargo fmt --check` / `clippy -D warnings` / `build --locked` / `test --locked`。CI 把这些
-拆成独立 job（失败能归到具体
-一步），`release.yml` 会重复代码门禁（打 tag 不触发 `ci.yml`）。只有两项是 CI 独占：全历史
-gitleaks 与 PR/`main` 上的 CodeQL。
+它依次跑：版本载体、三个前端 type-check（`tsc --noEmit`、`tsc -p tsconfig.test.json`、
+`tsc -p tsconfig.node.json`）、`npm run build`、前端测试（`npm run test:frontend`）、
+设计对比度、命令 ACL 校验、`cargo fmt --check` / `clippy -D warnings` / `build --locked` /
+`test --locked`，最后是 `scripts/check_docs.py`（它的测试数探针要编译 lib，所以排在
+`cargo test` 之后）与无凭证 runtime smoke（`scripts/runtime_smoke.py`：`--test-fetch`、
+`--test-deepseek`、`--test-usage`，用现场生成的会话树）。CI 把这些拆成独立
+job（失败能归到具体一步），`release.yml` 会重复代码门禁（打 tag 不触发
+`ci.yml`）。只有两项是 CI 独占：全历史 gitleaks 与 PR/`main` 上的 CodeQL。
 - **合入方式**：建分支 → 开 PR → 上面的门禁在 PR 上跑 → squash 合并；`main` 自
   2026-11-19 起只接受 PR，管理员也不能绕过。
 
@@ -204,11 +225,20 @@ PYTHONUTF8=1 python demo/check_contrast.py    # 读 theme.css；所有对必须�
 
 - `README.md` —— 英文在前、中文在后，英文为权威版本。
 - `CHANGELOG.md` —— 每个 release 一节，英文在前、中文镜像在后。
-- `PLAN.md` / `STATUS.md` 为中文，`AGENTS.md` 为英文；`docs/SPEC.md` 是继承来的中文
+- `PLAN.md` / `HANDOFF.md` 为中文，`AGENTS.md` 为英文；`docs/SPEC.md` 是继承来的中文
   规格（英文镜像已删除：两份 720 行的副本只会互相漂）。
 
 行为变更要在同一个 PR 里同时更新 `PLAN.md`（契约）、`AGENTS.md`（值得记的坑）与
 `CHANGELOG.md`。
+
+`scripts/check_docs.py` 把这些一直漂的维护规则变成门禁：手写文档里不出现 40 位 SHA
+（改指 `git log -1`）；`CHANGELOG.md` 最新带日期的小节与 HANDOFF 的「最新发布」必须
+等于构建版本；HANDOFF 不超过 170 行（收尾的历史搬进 `docs/HANDOFF-archive.md`）；
+HANDOFF/AGENTS 引用的 Rust 测试数必须等于 `cargo test --lib -- --list`。目标是删掉
+手写事实，而不是写更多文档。
+
+`npm run test:frontend` 钉的是 Asia/Shanghai 本地时间；手工跑时先设
+`TZ=Asia/Shanghai`（PowerShell：`$env:TZ='Asia/Shanghai'`）。`gates.sh` 与 CI 已代设。
 
 ## 提交变更
 

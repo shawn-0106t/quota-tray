@@ -126,6 +126,12 @@ pub struct Refilled {
     pub usage: bool,
 }
 
+/// Wire codes the frontend matches on (`src/main.ts`). Pinned by a test here
+/// and cross-checked against the frontend copy by `scripts/check_docs.py`, so a
+/// rename cannot silently reclassify a configuration state as a failure.
+pub(crate) const NO_API_KEY: &str = "no-api-key";
+pub(crate) const NO_USER_TOKEN: &str = "no-user-token";
+
 impl DeepseekResult {
     pub fn has_error(&self) -> bool {
         self.balance_error.is_some() || self.usage_error.is_some()
@@ -135,8 +141,8 @@ impl DeepseekResult {
     /// `no-api-key` / `no-user-token` mean "not configured", which must not
     /// paint "(fetch failed)" forever or retry every 30 s (PLAN §5.3).
     pub fn is_failure(&self) -> bool {
-        let failed = |e: &Option<String>| e.as_deref().is_some_and(|s| s != "no-api-key");
-        let failed_token = |e: &Option<String>| e.as_deref().is_some_and(|s| s != "no-user-token");
+        let failed = |e: &Option<String>| e.as_deref().is_some_and(|s| s != NO_API_KEY);
+        let failed_token = |e: &Option<String>| e.as_deref().is_some_and(|s| s != NO_USER_TOKEN);
         failed(&self.balance_error) || failed_token(&self.usage_error)
     }
 
@@ -155,8 +161,8 @@ impl DeepseekResult {
         // about the fetch, so "nothing fresh" still means this payload
         // describes the last-good fetch.
         let fresh = self.balance.is_some() || self.usage.is_some();
-        let balance_blocked = self.balance_error.as_deref() == Some("no-api-key");
-        let usage_blocked = self.usage_error.as_deref() == Some("no-user-token");
+        let balance_blocked = self.balance_error.as_deref() == Some(NO_API_KEY);
+        let usage_blocked = self.usage_error.as_deref() == Some(NO_USER_TOKEN);
         let mut refilled = Refilled::default();
         if self.balance.is_none() && !balance_blocked && last.balance.is_some() {
             self.balance = last.balance.clone();
@@ -211,7 +217,7 @@ pub async fn fetch_diag(verbose: bool) -> (DeepseekResult, Vec<String>) {
     let mut result = DeepseekResult::default();
 
     match creds.api_key.as_deref() {
-        None => result.balance_error = Some("no-api-key".to_string()),
+        None => result.balance_error = Some(NO_API_KEY.to_string()),
         Some(api_key) => match client::fetch_balance(api_key).await {
             Ok(balance) => result.balance = Some(balance),
             Err(error) => result.balance_error = Some(error),
@@ -219,7 +225,7 @@ pub async fn fetch_diag(verbose: bool) -> (DeepseekResult, Vec<String>) {
     }
 
     match creds.user_token.as_deref() {
-        None => result.usage_error = Some("no-user-token".to_string()),
+        None => result.usage_error = Some(NO_USER_TOKEN.to_string()),
         Some(token) => match client::fetch_usage(token, &mut diag).await {
             Ok(usage) => result.usage = Some(usage),
             Err(error) => result.usage_error = Some(error),
@@ -318,6 +324,16 @@ pub fn clear_cache() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // The frontend matches these exact strings (`src/main.ts`). check_docs.py
+    // cross-checks the frontend copy, so this pins the Rust side of the
+    // contract: a rename here cannot silently turn "not configured" into
+    // "fetch failed" and start the 30 s retry loop.
+    #[test]
+    fn the_unconfigured_wire_codes_are_pinned() {
+        assert_eq!(NO_API_KEY, "no-api-key");
+        assert_eq!(NO_USER_TOKEN, "no-user-token");
+    }
 
     fn good(at: DateTime<Local>) -> DeepseekResult {
         DeepseekResult {

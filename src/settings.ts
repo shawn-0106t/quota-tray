@@ -2,7 +2,17 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import './theme.css';
 import './settings.css';
-import { AppStateDto, AppUpdateStatus, CredentialStatus, SHADOW_ROOM, initTheme } from './common';
+import {
+  AppStateDto,
+  AppUpdateStatus,
+  CredentialStatus,
+  SHADOW_ROOM,
+  UPDATE_CHECK_FAILED,
+  appReleaseButtonVisible,
+  appUpdateNote,
+  appVersionText,
+  initTheme,
+} from './common';
 
 function el<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -187,11 +197,6 @@ async function refreshStatus(): Promise<void> {
 
 // ---- App / self-update check (PLAN §5.4) ----
 
-/** Shown instead of a verdict when the check itself could not answer. Muted,
-    not red: the app is fully working, and red is reserved for failures the user
-    has to act on (PLAN §3.5). */
-const UPDATE_CHECK_FAILED = 'Check failed — click Check for updates to retry';
-
 function showAppNote(text: string): void {
   const note = el('app-update-note');
   note.textContent = text;
@@ -201,25 +206,17 @@ function showAppNote(text: string): void {
 
 function renderAppUpdate(status: AppUpdateStatus): void {
   // `1.0.4 → 1.0.5`, the same shape the Kimi CLI row uses for its own update.
-  el('app-version').textContent =
-    status.updateAvailable && status.latest
-      ? `${status.current} → ${status.latest}`
-      : status.current;
-  el<HTMLButtonElement>('btn-open-release').hidden = !status.updateAvailable;
-  if (!status.checked) {
+  el('app-version').textContent = appVersionText(status);
+  el<HTMLButtonElement>('btn-open-release').hidden = !appReleaseButtonVisible(status);
+  const note = appUpdateNote(status);
+  if (note == null) {
     // No answer yet (the startup tick holds the gate, or it just has not run):
     // saying "Up to date." here would answer a question nobody asked.
     el('app-update-note').hidden = true;
     reportHeight();
     return;
   }
-  showAppNote(
-    status.checkFailed
-      ? UPDATE_CHECK_FAILED
-      : status.updateAvailable
-        ? 'A newer version is available. Download it over this exe.'
-        : 'Up to date.',
-  );
+  showAppNote(note);
 }
 
 /** The button's label, as a constant rather than a captured one: `refreshStatus`

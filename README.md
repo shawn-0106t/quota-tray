@@ -136,8 +136,9 @@ an isolated instance that never touches your real settings.
 
 ## Build from source
 
-Prerequisites: Node 22+, Rust stable (MSVC toolchain), Visual Studio C++ build
-tools, WebView2 runtime.
+Prerequisites: Node 22.18+ (the frontend tests use Node's built-in TypeScript
+stripping), Rust stable (MSVC toolchain), Visual Studio C++ build tools, WebView2
+runtime.
 
 ```bash
 npm install
@@ -145,12 +146,17 @@ npm run dev              # Vite only (frontend)
 npx tauri dev            # the full app
 npx tauri build          # release exe in src-tauri/target/release/quota-tray.exe
 npx tsc --noEmit         # npm run build does no type checking
+npm run test:frontend    # pure frontend modules; set TZ=Asia/Shanghai first
 cargo test --manifest-path src-tauri/Cargo.toml   # pure logic only
 ```
 
 A debug `cargo build` does not embed the frontend (it points at the Vite dev
 server), so only `npx tauri dev` or a release build renders the UI; the
 `--test-*` flags work either way.
+
+`npm run test:frontend` asserts local-time behaviour, so run it with
+`TZ=Asia/Shanghai` (PowerShell: `$env:TZ='Asia/Shanghai'`); `scripts/gates.sh`
+and CI set it for you.
 
 ```bash
 PYTHONUTF8=1 python demo/build_ui_demo.py   # every window on one page
@@ -294,7 +300,8 @@ Kimi 的缓存 / 解码是**本机**数字。Kimi 的额度接口本身没有任
 
 ### 从源码构建
 
-前置：Node 22+、Rust stable（MSVC）、Visual Studio C++ 生成工具、WebView2 运行时。
+前置：Node 22.18+（前端测试用 Node 自带的 TypeScript 类型擦除）、Rust stable（MSVC）、
+Visual Studio C++ 生成工具、WebView2 运行时。
 
 ```bash
 npm install
@@ -302,11 +309,15 @@ npm run dev              # 只跑前端（Vite）
 npx tauri dev            # 完整应用
 npx tauri build          # 产物：src-tauri/target/release/quota-tray.exe
 npx tsc --noEmit         # npm run build 不做类型检查
+npm run test:frontend    # 前端纯逻辑测试；先设 TZ=Asia/Shanghai
 cargo test --manifest-path src-tauri/Cargo.toml   # 只覆盖纯逻辑
 ```
 
 debug 版 `cargo build` 不内嵌前端（它指向 Vite dev server），所以只有
 `npx tauri dev` 与 release 版能渲染界面；`--test-*` 两种都能跑。
+
+`npm run test:frontend` 断言的是本地时间行为，跑之前设 `TZ=Asia/Shanghai`
+（PowerShell：`$env:TZ='Asia/Shanghai'`）；`scripts/gates.sh` 与 CI 已经代设。
 
 ```bash
 PYTHONUTF8=1 python demo/build_ui_demo.py      # 所有窗口合成一页

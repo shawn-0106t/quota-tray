@@ -41,6 +41,13 @@ jobs:
     name: Build & test (windows-latest)
     runs-on: windows-latest
     timeout-minutes: 40
+    env:
+      # The Python gates print currency/card text; keep the runner's stdout UTF-8
+      # so a Chinese Windows code page cannot turn it into mojibake.
+      PYTHONUTF8: "1"
+      # The frontend timezone tests assert Asia/Shanghai local time; a UTC runner
+      # would turn them into tautologies (tests/frontend/format.test.ts).
+      TZ: Asia/Shanghai
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,11 +95,19 @@ jobs:
         run: npm ci
 
       - name: Frontend type-check
-        run: npx tsc --noEmit
+        run: |
+          npx tsc --noEmit
+          npx tsc -p tsconfig.test.json
+          npx tsc -p tsconfig.node.json
 
       # beforeBuildCommand, i.e. the multi-page bundle the release exe embeds
       - name: Frontend build
         run: npm run build
+
+      # Pure logic only: formatters, thresholds and the version-row labels.
+      # Node runs the .ts files directly (type stripping, Node 22.18+).
+      - name: Frontend tests
+        run: npm run test:frontend
 
       - name: Cargo fmt
         working-directory: src-tauri
@@ -111,3 +126,14 @@ jobs:
       - name: Cargo test
         working-directory: src-tauri
         run: cargo test --locked
+
+      # No credentials, no desktop: --test-fetch / --test-deepseek / --test-usage
+      # against a generated session tree. Placed after `cargo build` so the debug
+      # exe exists, and after `cargo test` so check_docs can pin the test count.
+      - name: Runtime smoke (no credentials)
+        run: python scripts/runtime_smoke.py --exe src-tauri/target/debug/quota-tray.exe --workdir src-tauri/target/smoke
+
+      # A hand-maintained pointer (SHA, release claim, test count) goes stale in
+      # one commit. This runs after the Rust build so the count probe is cheap.
+      - name: Docs are consistent
+        run: python scripts/check_docs.py

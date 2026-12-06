@@ -242,9 +242,14 @@ fn submit_token(app: &AppHandle, token: &str) {
     }
     let owned = token.to_string();
     let epoch = st.login.epoch.load(Ordering::SeqCst);
+    // Sampled here, with the epoch and before the verification await — the same
+    // point the paste path samples at. Sampling after the await would read a
+    // Clear that bumped `clears` and wiped in between as "already current" and
+    // let this future write the token back over the wipe.
+    let clears = st.login.clears();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        verify_and_save(&app, owned, epoch).await;
+        verify_and_save(&app, owned, epoch, clears).await;
     });
 }
 
@@ -254,7 +259,16 @@ fn transient(error: &str) -> bool {
     client::is_transient(error)
 }
 
-async fn verify_and_save(app: &AppHandle, mut token: String, epoch: u64) {
+/// The clear-generation comparison shared by both checks in `verify_and_save`:
+/// a Clear bumps `clears` before it wipes, and `new_session()` (which Clear runs
+/// first) already reset the session flags. The snapshot is taken in
+/// `submit_token` before the verify await, so both the pre-write rejection and
+/// the post-write wipe compare against the same original generation.
+fn clear_won(before: u64, after: u64) -> bool {
+    after != before
+}
+
+async fn verify_and_save(app: &AppHandle, mut token: String, epoch: u64, clears: u64) {
     // One re-try per candidate, and only for a transient failure. The page never
     // resends a token it already reported (its hook dedupes by `lastToken`), so
     // a blip on the finished token used to cost the whole sign-in.
@@ -279,17 +293,43 @@ async fn verify_and_save(app: &AppHandle, mut token: String, epoch: u64) {
         }
         match result {
             Ok(()) => {
-                // Clear ran while this verification was in flight is already
-                // covered by the epoch check above (Clear bumps it); a second
-                // comparison here would be the same test twice.
-                // The write reports its own success. Inferring it from
+                // A Clear that completed while this verification was in flight
+                // bumped both counters (`clear_credentials` bumps the epoch
+                // first, then `clears`, then wipes). This future belongs to the
+                // old session: do not save, retitle, or touch flags the
+                // replacement window now owns — `new_session()` already reset
+                // them.
+                if clear_won(clears, st.login.clears()) {
+                    recovery::log("login: cleared while verifying, result dropped");
+                    return;
+                }
+                // The write reports its own success; inferring it from
                 // `status()` would read an older token and claim a save that
-                // never happened; on failure keep the window open so the user
+                // never happened. On failure keep the window open so the user
                 // can try again.
                 if !credentials::save(None, Some(&token), None) {
-                    st.login.verifying.store(false, Ordering::SeqCst);
-                    set_title(app, STATUS_NOT_SAVED);
+                    if st.login.epoch.load(Ordering::SeqCst) == epoch {
+                        st.login.verifying.store(false, Ordering::SeqCst);
+                        set_title(app, STATUS_NOT_SAVED);
+                    }
                     recovery::log("login: verified but the credential file could not be written");
+                    return;
+                }
+                // A Clear that lands while `save` holds the file lock bumps
+                // `clears` before it wipes, so the wipe can finish first and
+                // this write can still land after it. The clear wins: wipe what
+                // this call wrote rather than report a save.
+                if clear_won(clears, st.login.clears()) {
+                    if !credentials::clear() {
+                        recovery::log("login: the clear won but the wipe could not be written");
+                    }
+                    recovery::log("login: cleared while saving, candidate not kept");
+                    return;
+                }
+                // The window may have been closed and reopened during the save;
+                // the flags and title then belong to the replacement session.
+                if st.login.epoch.load(Ordering::SeqCst) != epoch {
+                    recovery::log("login: window replaced during save, result dropped");
                     return;
                 }
                 st.login.accepted.store(true, Ordering::SeqCst);
@@ -348,7 +388,7 @@ async fn verify_and_save(app: &AppHandle, mut token: String, epoch: u64) {
                 // Take the queued candidate BEFORE touching the flag. Clearing it
                 // first left a window in which a capture saw `verifying == false`
                 // and started a second verification, after which the two futures
-                // fought over the same flag (STATUS #4). Taking first also means
+                // fought over the same flag (HANDOFF archive, #4). Taking first also means
                 // this future never releases the guard while another is running.
                 let next = st.login.pending.lock().ok().and_then(|mut p| p.take());
                 if let Some(next) = next {
@@ -523,7 +563,7 @@ const HOOK_JS: &str = r#"
 
 #[cfg(test)]
 mod tests {
-    use super::transient;
+    use super::{clear_won, transient};
 
     // The list is the whole retry budget: a real refusal must never be retried,
     // and a transport blip always is. Every 5xx arrives as `server-error`
@@ -542,5 +582,15 @@ mod tests {
         ] {
             assert!(!transient(final_answer), "{final_answer}");
         }
+    }
+
+    // Pins the comparison both guards share. The interleaving itself needs an
+    // AppHandle and a real credential file, so the ordering (snapshot before
+    // the verify await, re-read on both sides of the write) is carried by
+    // `submit_token`/`verify_and_save`, not by this unit.
+    #[test]
+    fn a_clear_that_lands_during_the_save_wins() {
+        assert!(!clear_won(3, 3));
+        assert!(clear_won(3, 4));
     }
 }

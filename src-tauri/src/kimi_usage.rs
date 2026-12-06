@@ -32,7 +32,7 @@ const INDEX_FILE: &str = "kimi-usage.json";
 /// Schema version of `kimi-usage.json`. One constant for both the reader and the
 /// writer: bumping only the writer discards the index on every load, which turns
 /// the incremental scan into a full re-read every other minute and reports an
-/// all-zero window in between (STATUS C1). v4: the per-file tail is a digest,
+/// all-zero window in between (HANDOFF archive, C1). v4: the per-file tail is a digest,
 /// never a fragment of the session log.
 const INDEX_V: u32 = 4;
 /// Days kept per file. Long enough for the 7-day window plus a diagnosis, short
@@ -253,7 +253,7 @@ fn now_ms() -> i64 {
 fn day_key(ms: i64) -> Option<i32> {
     // A 10-digit stamp is epoch *seconds*. Reading one as milliseconds lands in
     // 1970, where the index prune drops the bucket for good — the pane then shows
-    // nothing, with no hint that the data was there (STATUS #6).
+    // nothing, with no hint that the data was there (HANDOFF archive, #6).
     let ms = if (0..100_000_000_000).contains(&ms) {
         ms * 1000
     } else {
@@ -875,7 +875,7 @@ mod tests {
 
     /// The writer and the reader must agree on the schema version: a bump on one
     /// side alone discards the index on every load, so `scan_known` reports zeros
-    /// and the "incremental" path re-reads everything (STATUS C1).
+    /// and the "incremental" path re-reads everything (HANDOFF archive, C1).
     #[test]
     fn the_writer_output_is_accepted_by_the_reader() {
         let mut index = Index {
@@ -912,7 +912,7 @@ mod tests {
 
     /// A file rewritten in place to a *longer* size used to be read from inside
     /// the old offset: the old records were counted twice, the new prefix never,
-    /// and the inflated numbers persisted in the index (STATUS #5).
+    /// and the inflated numbers persisted in the index (HANDOFF archive, #5).
     #[test]
     fn a_growing_rewrite_is_rescanned_instead_of_double_counted() {
         let dir = std::env::temp_dir().join(format!("quota-tray-rewrite-{}", std::process::id()));

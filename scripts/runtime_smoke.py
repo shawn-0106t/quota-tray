@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Runtime smoke for Quota Tray's no-credential self-checks.
+
+CI runs this after `cargo build`. It proves that the exe starts, parses its
+arguments, and answers the three states every new install begins in:
+
+  --test-fetch     -> no-token (the Kimi credential chain finds nothing)
+  --test-deepseek  -> no-api-key + no-user-token (no network request is made)
+  --test-usage     -> scans a generated session tree twice; the walk and the
+                      incremental pass must agree
+
+The session tree is generated here on purpose: a checked-in `wire.jsonl` would
+carry a fixed `time` and silently fall out of the 7-day window, turning the
+smoke into a time bomb. It is written under a temp `KIMI_CODE_HOME`, and
+`QUOTA_TRAY_APP_DATA_DIR` points into the same temp root, so the run never
+touches the user's settings, credentials or scan index.
+
+What this deliberately does not cover: `--test-ui` / `--test-login` need a
+window and (for login) the real console, and the credential-bearing paths need
+a real account. Those stay local gates (CONTRIBUTING.md).
+
+Usage:
+    python scripts/runtime_smoke.py --exe src-tauri/target/debug/quota-tray.exe
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import NoReturn
+
+SCAN1 = re.compile(r"scan1: files=(\d+) requests\(7d\)=(\d+) requests\(today\)=(\d+)")
+SCAN2 = re.compile(r"scan2: requests\(7d\)=(\d+) requests\(today\)=(\d+)")
+
+
+def fail(message: str) -> NoReturn:
+    raise SystemExit(f"FAIL: {message}")
+
+
+def run(exe: Path, env: dict, *args: str, timeout: int = 60) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(
+            [str(exe), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        fail(f"{' '.join(args)} did not finish within {timeout}s")
+
+
+def expect_json(proc: subprocess.CompletedProcess, label: str) -> dict:
+    if proc.returncode != 0:
+        fail(f"{label} exited {proc.returncode}\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+    try:
+        return json.loads(proc.stdout)
+    except json.JSONDecodeError as error:
+        fail(f"{label} did not print JSON: {error}\nstdout:\n{proc.stdout}")
+
+
+def write_session_tree(kimi_home: Path) -> None:
+    wire = kimi_home / "sessions" / "ws" / "session" / "agents" / "agent" / "wire.jsonl"
+    wire.parent.mkdir(parents=True, exist_ok=True)
+    now = int(time.time() * 1000)
+    # Two turn-scoped records (the only kind that counts) and one timed event
+    # for the decode figures. Their `time` is "now", so the 7-day window holds.
+    lines = [
+        '{"type":"usage.record","usageScope":"turn","time":%d,"model":"k2",'
+        '"usage":{"inputCacheRead":90,"inputCacheCreation":0,"inputOther":10,"output":7}}' % now,
+        '{"type":"usage.record","usageScope":"turn","time":%d,"model":"k2",'
+        '"usage":{"inputCacheRead":900,"inputCacheCreation":0,"inputOther":100,"output":5}}' % now,
+        '{"time":%d,"event":{"usage":{"output":50},'
+        '"llmServerDecodeMs":1000.0,"llmServerFirstTokenMs":100.0}}' % now,
+    ]
+    wire.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--exe", required=True, help="path to quota-tray.exe (debug or release)")
+    parser.add_argument(
+        "--workdir",
+        help="parent for the temp tree (default: the system temp dir). "
+        "Pass a writable build directory when a sandbox denies the system temp area.",
+    )
+    parser.add_argument("--keep", action="store_true", help="keep the temp tree for inspection")
+    args = parser.parse_args()
+
+    exe = Path(args.exe).resolve()
+    if not exe.is_file():
+        fail(f"exe not found: {exe} (run `cargo build --locked` first)")
+
+    if args.workdir:
+        parent = Path(args.workdir).resolve()
+        parent.mkdir(parents=True, exist_ok=True)
+        root = Path(tempfile.mkdtemp(prefix="quota-tray-smoke-", dir=parent))
+    else:
+        root = Path(tempfile.mkdtemp(prefix="quota-tray-smoke-"))
+    kimi_home = root / "kimi"
+    home = root / "home"
+    app_data = root / "appdata"
+
+    try:
+        # `app_data` is deliberately not created here: the exe creates its own
+        # config root (`create_dir_all`), and proving that is part of the smoke.
+        try:
+            home.mkdir(parents=True, exist_ok=True)
+            write_session_tree(kimi_home)
+        except OSError as error:
+            fail(
+                f"cannot build the temp tree under {root}: {error}. "
+                "If a sandbox denies that area, pass --workdir <a writable build directory>."
+            )
+
+        env = os.environ.copy()
+        # Remove the real values before pointing the overrides at the temp root:
+        # an inherited key would turn this into a live network check.
+        for name in ("DEEPSEEK_API_KEY", "DEEPSEEK_USER_TOKEN"):
+            env.pop(name, None)
+        # The credential chain imports `~/.deepseek-planbar/credentials.json`
+        # once, and falls back to the profile when APPDATA is absent. Point the
+        # profile at the temp root so a developer machine's real legacy file
+        # cannot turn this smoke into a live request.
+        env["USERPROFILE"] = str(home)
+        env.pop("HOMEDRIVE", None)
+        env.pop("HOMEPATH", None)
+        env["KIMI_CODE_HOME"] = str(kimi_home)
+        env["QUOTA_TRAY_APP_DATA_DIR"] = str(app_data)
+
+        # 1. Kimi: an empty credential chain reports the configuration state,
+        #    not a failure, and never sends a request.
+        quota = expect_json(run(exe, env, "--test-fetch"), "--test-fetch")
+        if quota.get("error") != "no-token":
+            fail(f"--test-fetch: expected error=no-token, got {quota.get('error')!r}")
+        if quota.get("fiveHour") is not None or quota.get("week") is not None:
+            fail("--test-fetch: an unconfigured provider must not report window cards")
+        if not quota.get("fetchedAt"):
+            fail("--test-fetch: fetchedAt is missing")
+        print("PASS --test-fetch: no-token, no cards")
+
+        # 2. DeepSeek: both halves report their own configuration state, and
+        #    neither half reaches the network.
+        deepseek = expect_json(run(exe, env, "--test-deepseek"), "--test-deepseek")
+        if deepseek.get("balanceError") != "no-api-key":
+            fail(f"--test-deepseek: balanceError={deepseek.get('balanceError')!r}, want no-api-key")
+        if deepseek.get("usageError") != "no-user-token":
+            fail(f"--test-deepseek: usageError={deepseek.get('usageError')!r}, want no-user-token")
+        if deepseek.get("balance") is not None or deepseek.get("usage") is not None:
+            fail("--test-deepseek: an unconfigured account must not report data")
+        print("PASS --test-deepseek: no-api-key + no-user-token")
+
+        # 3. Local usage: one generated file, two turn-scoped records today.
+        proc = run(exe, env, "--test-usage")
+        if proc.returncode != 0:
+            fail(f"--test-usage exited {proc.returncode}\nstderr:\n{proc.stderr}")
+        # The index is checked first: when the app cannot write its config root,
+        # the walk/incremental mismatch is a symptom and the environment message
+        # is the actionable one.
+        if not (app_data / "kimi-usage.json").is_file():
+            fail(
+                "--test-usage: the scan index did not land under QUOTA_TRAY_APP_DATA_DIR. "
+                "If a sandbox denies the temp area, re-run with --workdir <writable build dir>."
+            )
+        first = SCAN1.search(proc.stdout)
+        second = SCAN2.search(proc.stdout)
+        if not first or not second:
+            fail(f"--test-usage: could not parse its counters\nstdout:\n{proc.stdout}")
+        files, walk_7d, walk_today = (int(value) for value in first.groups())
+        known_7d, known_today = (int(value) for value in second.groups())
+        if files != 1:
+            fail(f"--test-usage: expected 1 wire file, got {files}")
+        if (walk_7d, walk_today) != (2, 2):
+            fail(f"--test-usage: walk counted {walk_7d}/{walk_today}, want 2/2")
+        if (known_7d, known_today) != (walk_7d, walk_today):
+            fail(
+                "--test-usage: the incremental pass disagrees with the walk "
+                f"({known_7d}/{known_today} vs {walk_7d}/{walk_today})"
+            )
+        print(f"PASS --test-usage: files={files} requests={walk_7d} (walk == incremental)")
+
+        print("runtime smoke passed")
+        return 0
+    finally:
+        if args.keep:
+            print(f"kept: {root}")
+        else:
+            shutil.rmtree(root, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
