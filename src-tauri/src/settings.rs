@@ -238,12 +238,13 @@ pub fn repair_auto_start(data: &SettingsData) {
 
 /// Whether the stored entry needs repair. No entry (or one that names no path)
 /// is stale. A value still carrying `%` is a REG_EXPAND_SZ-style entry read
-/// unexpanded — it cannot be judged, so it is left alone. A filesystem error
-/// (a removable volume with no media, an offline mapped drive) is likewise
-/// "unknown", never "gone": rewriting then would steal autostart from a
-/// healthy copy that merely sits on an unavailable volume. An unquoted value
-/// may be a whole command line, so its first token is judged too before the
-/// entry is called dead.
+/// unexpanded — it cannot be judged, so it is left alone. A missing volume
+/// (an unplugged removable drive, an offline network share) is unknown, never
+/// gone: Windows reports everything under a missing drive as
+/// `ERROR_PATH_NOT_FOUND`, so the volume root is probed before the file is
+/// blamed — rewriting then would steal autostart from a healthy copy that
+/// merely sits on an unavailable volume. An unquoted value may be a whole
+/// command line, so its first token is judged too before the entry is dead.
 fn entry_is_stale(value: Option<&str>) -> bool {
     let Some(raw) = value else {
         return true;
@@ -258,21 +259,61 @@ fn entry_is_stale(value: Option<&str>) -> bool {
     if path.contains('%') {
         return false;
     }
+    if !file_demonstrably_missing(path) {
+        return false;
+    }
+    if trimmed.starts_with('"') {
+        return true;
+    }
+    match command_line_path(path) {
+        Some(first) if !first.contains('%') => file_demonstrably_missing(first),
+        _ => true,
+    }
+}
+
+/// Whether the file is *demonstrably* gone. A present volume with a missing
+/// file is a real absence; a missing volume root is not proof — `try_exists`
+/// answers `Ok(false)` for every path under an unplugged drive, which is
+/// indistinguishable from a moved exe without this probe. Unknown answers are
+/// never "gone".
+fn file_demonstrably_missing(path: &str) -> bool {
     match Path::new(path).try_exists() {
         Ok(true) => false,
-        Ok(false) => {
-            if trimmed.starts_with('"') {
-                return true;
+        Ok(false) => match volume_root(Path::new(path)) {
+            Some(root) if root.as_path() != Path::new(path) => {
+                matches!(root.try_exists(), Ok(true))
             }
-            match path.split_whitespace().next() {
-                Some(first) if first != path && !first.contains('%') => {
-                    !matches!(Path::new(first).try_exists(), Ok(true))
-                }
-                _ => true,
-            }
-        }
+            _ => true,
+        },
         Err(_) => false,
     }
+}
+
+/// The volume a path lives on (`C:\`, or the share root of a UNC path), if it
+/// has one; a relative path has no volume to probe.
+fn volume_root(path: &Path) -> Option<PathBuf> {
+    use std::path::Component;
+    let mut parts = path.components();
+    match parts.next()? {
+        Component::Prefix(prefix) => match parts.next() {
+            Some(Component::RootDir) => {
+                let mut root = PathBuf::from(prefix.as_os_str());
+                root.push(Component::RootDir.as_os_str());
+                Some(root)
+            }
+            _ => Some(PathBuf::from(prefix.as_os_str())),
+        },
+        Component::RootDir => Some(PathBuf::from(Component::RootDir.as_os_str())),
+        _ => None,
+    }
+}
+
+/// The executable token of an unquoted Run value that carries arguments; `None`
+/// when the value is the bare path itself.
+fn command_line_path(path: &str) -> Option<&str> {
+    path.split_whitespace()
+        .next()
+        .filter(|first| *first != path)
 }
 
 /// The Run value the app writes is the quoted exe path. Tolerate an unquoted
@@ -480,11 +521,42 @@ mod tests {
         assert!(!entry_is_stale(Some(
             r#""%LOCALAPPDATA%\QuotaTray\QuotaTray.exe""#
         )));
-        // An unquoted command line is judged by its first token.
-        let probe = std::env::temp_dir().join("quota-tray-autostart-probe.exe");
-        fs::write(&probe, b"").expect("the probe file is writable");
-        let unquoted_args = format!("{} --minimized", probe.display());
-        assert!(!entry_is_stale(Some(&unquoted_args)));
-        let _ = fs::remove_file(&probe);
+        // A quoted path with trailing arguments is judged on the path alone.
+        assert!(!entry_is_stale(Some(&format!(
+            "\"{}\" --minimized",
+            self_exe.display()
+        ))));
+    }
+
+    /// An unquoted value may be a whole command line; the executable token is
+    /// the first one, and a bare path is its own token. Pinned as a pure split
+    /// so the check never depends on where the machine's temp/profile lives.
+    #[test]
+    fn a_command_line_is_judged_by_its_first_token() {
+        assert_eq!(
+            command_line_path(r"C:\Tools\QuotaTray.exe --minimized"),
+            Some(r"C:\Tools\QuotaTray.exe")
+        );
+        assert_eq!(command_line_path(r"C:\Tools\QuotaTray.exe"), None);
+    }
+
+    /// An unplugged removable drive answers `Ok(false)` for every path under
+    /// it (`ERROR_PATH_NOT_FOUND`), exactly like a deleted file on a present
+    /// volume. The volume probe is what keeps the repair from stealing
+    /// autostart in that case, so its roots are pinned here.
+    #[test]
+    fn a_paths_volume_root_is_derived_from_its_prefix() {
+        assert_eq!(
+            volume_root(Path::new(r"C:\Tools\QuotaTray.exe")),
+            Some(PathBuf::from(r"C:\"))
+        );
+        assert_eq!(
+            volume_root(Path::new(r"\\server\share\tools\QuotaTray.exe")),
+            Some(PathBuf::from(r"\\server\share\"))
+        );
+        assert_eq!(
+            volume_root(Path::new(r"relative\tools\QuotaTray.exe")),
+            None
+        );
     }
 }

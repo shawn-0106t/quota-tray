@@ -55,7 +55,8 @@ The threat model is small on purpose; these are the boundaries worth checking.
 - **Autostart and settings** write HKCU and the config directory only. The app never asks
   for elevation and never writes HKLM.
 - Logs (`webview.log`, the local usage index) record counts and states — never tokens,
-  keys or message content.
+  keys or message content. One autostart-repair line records the local path it replaced;
+  log files stay on this machine and the app never uploads them.
 
 ## Examples worth reporting
 
@@ -107,7 +108,8 @@ visual problems (a normal issue is fine).
   Quota Tray 自身的构建版本与本仓库最新已发布的 release。两者都不下载、不执行——有新版本
   只在设置窗里多一行字和一个链接，更新这件事由用户替换便携 exe 完成。
 - **自启与设置**只写 HKCU 和配置目录，永不请求提权，永不写 HKLM。
-- 日志（`webview.log`、本机用量索引）只记计数与状态，不含 token、密钥或对话内容。
+- 日志（`webview.log`、本机用量索引）只记计数与状态，不含 token、密钥或对话内容；
+  autostart 自愈的那一行会记录被替换的本地文件路径——日志只留在本机，程序不上传。
 
 ## 值得报告的问题
 
