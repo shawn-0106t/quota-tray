@@ -245,6 +245,8 @@ New in this project:
 
 Ported from the parent project's tag-triggered draft pipeline (2026-11-14).
 
+**Tauri JS packages ride the crate's version line.** `@tauri-apps/api` / `@tauri-apps/cli` are held at `~2.12.x` because the `tauri` crate is 2.12.7: `npx tauri build` refuses a mismatch between the JS API and the crate, the CI gates do **not** run `tauri build`, so a Dependabot npm bump passes every gate and only the tag-triggered release build fails (2026-12-06, the first v1.0.8 attempt). Upgrade the crate and the JS packages together, then lift the `dependabot.yml` ignore entries that hold them.
+
 **Cutting a release**
 
 1. Bump the version in **five** carriers — `package.json`, `src-tauri/tauri.conf.json`, `Cargo.toml`, then `npm install --package-lock-only` (both version fields) and a `cargo build` (or `cargo update -p quota-tray --precise <version>`) for `src-tauri/Cargo.lock` — and add the P5 row to `PLAN.md` §8 if the phase plan moves. `python scripts/release/check_versions.py` is the checklist: it fails until all five agree.

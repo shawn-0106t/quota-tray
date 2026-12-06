@@ -31,6 +31,16 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # The Tauri JS packages must stay on the Rust `tauri` crate's
+      # major.minor (2.12.x): `npx tauri build` refuses a mismatch, and the
+      # CI gates never run `tauri build`, so only the tag-triggered release
+      # would catch a bump (2026-12-06, first v1.0.8 attempt). Remove both
+      # entries when the crate is upgraded together with the JS packages.
+      - dependency-name: "@tauri-apps/api"
+        versions: [">=2.13.0"]
+      - dependency-name: "@tauri-apps/cli"
+        versions: [">=2.13.0"]
 
   - package-ecosystem: github-actions
     directory: /
