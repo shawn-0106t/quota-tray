@@ -18,11 +18,12 @@ the English notes first, then the Chinese mirror.
 
 - A fully idle day could fail the whole usage fetch as a format drift: the
   "today" range guard accepted `series: []` but rejected per-model rows whose
-  `buckets` are all empty — the shape the console actually returns for idle
-  models (the live cost fixture's `deepseek-chat` row). The pane then showed
-  `Fetch failed` and retried every 30 s all day. A document with no bucket
-  anywhere now passes either guard (nothing to read); buckets that exist but
-  speak the other endpoint's key are still rejected.
+  `buckets` array is present but empty — the shape the console actually returns
+  for idle models (the live cost fixture's `deepseek-chat` row). The pane then
+  showed `Fetch failed` and retried every 30 s all day. Those empty-row
+  documents now pass either guard (nothing to read); rows that lost the
+  `buckets` key entirely (a renamed shape) and buckets that exist but speak the
+  other endpoint's key are still rejected.
 
 ### 中文
 
@@ -33,10 +34,10 @@ the English notes first, then the Chinese mirror.
   保存才会删）。
 
 - **修复**：完全空闲的一天可能被当成格式漂移而整个 usage 抓取失败——「今天」range 守卫
-  放行 `series: []`，但会拒绝逐模型给出、`buckets` 全空的行（控制台对空闲模型实际返回
-  的形状，live cost fixture 的 `deepseek-chat` 行即是）；面板因此整天显示 `Fetch failed`
-  并每 30 秒重试。现在只要文档里**任何地方都没有桶**，两种守卫都放行（没有可读的东西）；
-  有桶但桶里是另一个接口的键，仍然判形状不符。
+  放行 `series: []`，但会拒绝逐模型给出、`buckets` 数组存在但为空的行（控制台对空闲模型
+  实际返回的形状，live cost fixture 的 `deepseek-chat` 行即是）；面板因此整天显示
+  `Fetch failed` 并每 30 秒重试。现在这类空行文档两种守卫都放行（没有可读的东西）；
+  `buckets` 键整体缺失（改名的形状漂移）、或桶里是另一个接口的键，仍然判形状不符。
 
 ## [1.0.7] — 2026-12-05
 
