@@ -241,16 +241,36 @@ pub fn repair_auto_start(data: &SettingsData) {
 /// unexpanded — it cannot be judged, so it is left alone. A filesystem error
 /// (a removable volume with no media, an offline mapped drive) is likewise
 /// "unknown", never "gone": rewriting then would steal autostart from a
-/// healthy copy that merely sits on an unavailable volume.
+/// healthy copy that merely sits on an unavailable volume. An unquoted value
+/// may be a whole command line, so its first token is judged too before the
+/// entry is called dead.
 fn entry_is_stale(value: Option<&str>) -> bool {
-    let Some(path) = value.and_then(run_value_path) else {
+    let Some(raw) = value else {
+        return true;
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    let Some(path) = run_value_path(raw) else {
         return true;
     };
     if path.contains('%') {
         return false;
     }
     match Path::new(path).try_exists() {
-        Ok(exists) => !exists,
+        Ok(true) => false,
+        Ok(false) => {
+            if trimmed.starts_with('"') {
+                return true;
+            }
+            match path.split_whitespace().next() {
+                Some(first) if first != path && !first.contains('%') => {
+                    !matches!(Path::new(first).try_exists(), Ok(true))
+                }
+                _ => true,
+            }
+        }
         Err(_) => false,
     }
 }
@@ -460,5 +480,11 @@ mod tests {
         assert!(!entry_is_stale(Some(
             r#""%LOCALAPPDATA%\QuotaTray\QuotaTray.exe""#
         )));
+        // An unquoted command line is judged by its first token.
+        let probe = std::env::temp_dir().join("quota-tray-autostart-probe.exe");
+        fs::write(&probe, b"").expect("the probe file is writable");
+        let unquoted_args = format!("{} --minimized", probe.display());
+        assert!(!entry_is_stale(Some(&unquoted_args)));
+        let _ = fs::remove_file(&probe);
     }
 }
