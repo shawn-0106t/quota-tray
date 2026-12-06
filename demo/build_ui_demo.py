@@ -147,6 +147,16 @@ def build() -> str:
           if (button) button.addEventListener('click', () => applyTheme(name, true));
         }
 
+        // ?update=1 paints the "newer release known" state (PLAN §5.4): the
+        // panel's own-update badge appears beside the wordmark. Hidden by
+        // default, so the shipped-state screenshots stay untouched.
+        if (params.get('update') === '1') {
+          for (const node of document.querySelectorAll('.win-kimi #app-badge, .win-deepseek #app-badge')) {
+            node.hidden = false;
+            node.title = 'Quota Tray 1.0.8 is available \\u2014 opens the release page';
+          }
+        }
+
         const money = (yuan, currency) => (currency === 'USD' ? '$' : '\\u00a5') + yuan.toFixed(2);
         const tokens = (n) => (n >= 1e6 ? (n / 1e6).toFixed(2).replace(/\\.?0+$/, '') + 'M'
           : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\\.?0+$/, '') + 'K' : String(n));
@@ -366,6 +376,7 @@ def build() -> str:
 
     ?theme=dark switches the tokens. ?focus=<id> puts :focus-visible on that
     element (e.g. ?focus=version-row) so a keyboard-only state can be reviewed.
+    ?update=1 shows the panel's own-update badge (a newer release is known).
     Heights are content-driven in the app (panel_height / settings_height); here
     each card simply grows with its content, and the skills window keeps its fixed
     404x520 because that one is fixed in tauri.conf.json.
