@@ -363,15 +363,32 @@ pub fn apply_auto_start(data: &SettingsData) {
     use winreg::RegKey;
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let Ok(key) = hkcu.open_subkey_with_flags(RUN_KEY, winreg::enums::KEY_SET_VALUE) else {
+        // Silent here used to mean the sheet kept showing the file's "intent"
+        // while nothing reached the Run key (PLAN §7: a failure is surfaced as
+        // a state or a log line, never a dialog).
+        crate::recovery::log("autostart: cannot open HKCU Run for writing");
         return;
     };
     if data.auto_start {
-        if let Ok(exe) = std::env::current_exe() {
-            let value = format!("\"{}\"", exe.to_string_lossy());
-            let _ = key.set_value(RUN_VALUE, &value);
+        match std::env::current_exe() {
+            Ok(exe) => {
+                let value = format!("\"{}\"", exe.to_string_lossy());
+                if key.set_value(RUN_VALUE, &value).is_err() {
+                    crate::recovery::log("autostart: the Run value could not be written");
+                }
+            }
+            Err(_) => crate::recovery::log("autostart: current exe path is unavailable"),
         }
     } else {
-        let _ = key.delete_value(RUN_VALUE);
+        match key.delete_value(RUN_VALUE) {
+            Ok(()) => {}
+            // No value is the target state, not a failure: `save_settings`
+            // calls this on every save and the default is `AutoStart: false`,
+            // so treating NotFound as an error would log a false line on the
+            // most common path and train readers to ignore the log.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => crate::recovery::log("autostart: the Run value could not be removed"),
+        }
     }
 }
 

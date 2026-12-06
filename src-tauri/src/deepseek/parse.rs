@@ -115,7 +115,7 @@ pub fn parse_usage(amount_json: &str, cost_json: &str) -> Result<UsageInfo, serd
             if token_type == "REQUEST" {
                 continue;
             }
-            models.entry(&model).month_cost += amount;
+            models.entry(&model).month_cost += amount.max(0.0);
         }
     }
 
@@ -302,6 +302,13 @@ pub(crate) fn has_usage_shape(root: &Value) -> bool {
 /// remembers that base (PLAN §5.2: the shape guard must be per document). A
 /// legitimate empty month (`{"biz_data":{}}` / `[]`) carries neither range
 /// shape, so it still passes.
+///
+/// Unlike the range pair (`has_amount_range_shape` / `has_cost_range_shape`),
+/// this predicate cannot tell the amount and cost month documents apart: both
+/// are `biz_data` + `total[]`, and the parser deliberately tolerates either
+/// container (`usage_tolerates_cost_object_shape`). A wrong document answered on
+/// the other URL would be misread as money/tokens; that risk is recorded in
+/// PLAN §5.2 as a known residual instead of dropping the compatibility.
 pub(crate) fn has_month_usage_shape(root: &Value) -> bool {
     has_usage_shape(root) && !has_amount_range_shape(root) && !has_cost_range_shape(root)
 }
@@ -445,7 +452,7 @@ pub fn parse_today(amount_json: &str, cost_json: &str) -> Result<TodayUsage, ser
         models.entry(&model);
         for bucket in buckets_of(series) {
             let cost = num(bucket.get("cost"));
-            models.entry(&model).cost += cost;
+            models.entry(&model).cost += cost.max(0.0);
         }
     }
     // Same quantum rule as the month aggregates: snap per model, so the total
@@ -563,9 +570,11 @@ fn num(v: Option<&Value>) -> f64 {
 /// Token counts. `round_ties_even` is exactly .NET's default Math.Round
 /// (MidpointRounding.ToEven); token counts never land on .5, but the port keeps
 /// C# semantics so no payload can drift from the WPF reference.
-/// `as i64` saturates instead of overflowing on a hostile huge value.
+/// `as i64` saturates instead of overflowing on a hostile huge value, but a
+/// negative amount would saturate to `i64::MIN` and print as a giant negative
+/// in the pane; the Kimi parser clamps at 0 for the same reason.
 fn tokens(amount: f64) -> i64 {
-    amount.round_ties_even() as i64
+    amount.max(0.0).round_ties_even() as i64
 }
 
 /// Ids known when this build shipped. This is only an offline bootstrap: an
@@ -666,6 +675,41 @@ fn capitalize(part: &str) -> String {
 mod tests {
     use super::*;
     use chrono::Local;
+
+    // A negative token count is not something the console produces, but a
+    // hostile or broken payload must not saturate to i64::MIN and print as a
+    // giant negative (the Kimi parser clamps at 0 for the same reason).
+    #[test]
+    fn a_negative_token_count_is_clamped_to_zero() {
+        assert_eq!(tokens(-1.0), 0);
+        assert_eq!(tokens(-1e19), 0);
+        assert_eq!(tokens(2.5), 2, "ties-to-even is unchanged");
+        assert_eq!(tokens(3.5), 4, "ties-to-even is unchanged");
+    }
+
+    // The clamp is applied per entry on both the month and the today path; a
+    // negative amount must not print as a huge negative or inflate a total.
+    #[test]
+    fn negative_month_amounts_are_clamped_to_zero() {
+        let payload = r#"{"code":0,"data":{"biz_data":{"total":[{"model":"m","usage":[{"type":"PROMPT_TOKEN","amount":"-1.5"}]}]}}}"#;
+        let usage = parse_usage(payload, payload).expect("a month shape");
+        assert_eq!(usage.month_tokens, 0);
+        assert_eq!(usage.month_cost, 0.0);
+    }
+
+    #[test]
+    fn negative_today_amounts_are_clamped_to_zero() {
+        let amount = r#"{"code":0,"data":{"biz_data":{"series":[{"model":"m","buckets":[{"usage":{"PROMPT_TOKEN":-5}}]}]}}}"#;
+        let cost = r#"{"code":0,"data":{"biz_data":{"data":[{"series":[{"model":"m","buckets":[{"time":1,"cost":-2.5}]}]}]}}}"#;
+        let today = parse_today(amount, cost).expect("a today shape");
+        let row = today
+            .by_model
+            .iter()
+            .find(|row| row.model == "m")
+            .expect("the model row");
+        assert_eq!(row.tokens, 0);
+        assert_eq!(row.cost, 0.0);
+    }
 
     // Ported from deepseek-planbar/tray-wpf/FixtureTests.cs. The fixtures are
     // inert JSON under src-tauri/tests/fixtures/ (cargo only compiles

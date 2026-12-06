@@ -5,6 +5,75 @@ All notable changes to Quota Tray are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each section carries
 the English notes first, then the Chinese mirror.
 
+## [Unreleased]
+
+### Added
+
+- `npm run test:frontend`: the pure frontend modules now have a test suite
+  (`tests/frontend/`) running on Node's built-in test runner — no bundler, no DOM,
+  no new dependency. It pins the formatters' real traps (the `fmtTokens` 999,950
+  boundary, two-decimal money, the thresholds) and the version-row labels that the
+  panel and settings renderers used to hold inline.
+- `scripts/runtime_smoke.py`: the no-credential self-checks (`--test-fetch`,
+  `--test-deepseek`, `--test-usage`) run against a built exe in an isolated temp
+  root, with a session tree generated at run time so the 7-day window cannot
+  expire. Wired into CI, `release.yml` and `scripts/gates.sh`.
+- `scripts/check_docs.py`: a documentation drift gate — no hand-written 40-char
+  SHA, the CHANGELOG's newest dated section and HANDOFF's "latest release" must
+  match the build, HANDOFF stays under 170 lines, relative `.md` links resolve, and
+  the Rust test count quoted in HANDOFF/AGENTS is pinned to `cargo test --lib`.
+
+### Changed
+
+- `src/common.ts` split into `format.ts` (formatters and thresholds) and
+  `view.ts` (version-row labels); `common.ts` re-exports both, so every existing
+  import and the rendered output are unchanged.
+- `HANDOFF.md` is back to a handoff snapshot: the v1.0.5–v1.0.8 review narrative
+  moved to `docs/HANDOFF-archive.md`, and its `main` pointer no longer carries a
+  SHA that goes stale on the next commit.
+
+### Fixed
+
+- A `Clear` that lands while the sign-in window's verified token is being
+  written could be undone: the login path checked the clear generation only
+  before the write, so a wipe that finished first could be followed by the
+  token being written back. It now re-reads the generation after the write and
+  wipes what it just wrote — the rule the manual-paste path already used.
+- Negative token counts in a DeepSeek payload saturated to `i64::MIN` and
+  printed as a giant negative; they are clamped to zero now.
+- Two writers of `deepseek-endpoints.json` (the poll worker and the sign-in
+  window's hook) could interleave their read-modify-write and leave an
+  unparseable file; a process-wide lock serialises them.
+- `--test-ui` / `--test-login` no longer import the legacy
+  `~/.deepseek-planbar/credentials.json` into their temp root.
+- Autostart write/remove failures now leave a `webview.log` line instead of
+  disappearing.
+- `fmtUpdated`'s timezone test no longer passes vacuously on a UTC runner: the
+  suite pins `TZ=Asia/Shanghai` and fails loudly when it is not set.
+
+### 中文
+
+- **新增**：`npm run test:frontend` —— 前端纯逻辑模块有了测试（`tests/frontend/`），
+  跑在 Node 自带的 test runner 上，不需要 bundler、DOM 或新依赖；覆盖格式化器的真实边界
+  （`fmtTokens` 的 999,950、两位小数金额、阈值）以及原先内联在面板/设置渲染函数里的版本行
+  文案。
+- **新增**：`scripts/runtime_smoke.py` —— 无凭证自检（`--test-fetch`、
+  `--test-deepseek`、`--test-usage`）在隔离的临时根目录里跑，会话树在运行时生成，
+  7 天窗口不会过期；已接入 CI、`release.yml` 与 `scripts/gates.sh`。
+- **新增**：`scripts/check_docs.py` —— 文档漂移门禁：手写文档不出现 40 位 SHA；
+  `CHANGELOG.md` 最新带日期小节与 HANDOFF 的「最新发布」必须等于构建版本；HANDOFF 不超过
+  170 行；相对 `.md` 链接必须存在；HANDOFF/AGENTS 引用的 Rust 测试数钉在
+  `cargo test --lib` 的实际值上。
+- **调整**：`src/common.ts` 拆成 `format.ts`（格式化与阈值）与 `view.ts`（版本行文案），
+  `common.ts` 继续 re-export，现有 import 与渲染结果不变。
+- **调整**：`HANDOFF.md` 回到交接快照：v1.0.5–v1.0.8 的审查流水账移入
+  `docs/HANDOFF-archive.md`，顶部不再写必然过期的 `main` SHA。
+- **修复**：登录窗验证成功后写入的 token，可能被同时发生的 `Clear` 再次复活——现在写后重读
+  clear 代际并擦掉刚写入的值（与手工粘贴路径同一规则）；DeepSeek 负数 token 夹到 0；
+  `deepseek-endpoints.json` 的两个 writer 加进程内锁；`--test-ui` / `--test-login`
+  不再把旧版凭证导入临时目录；autostart 写/删失败会写 `webview.log`；前端时区测试固定在
+  `Asia/Shanghai`，在 UTC runner 上不再恒真。
+
 ## [1.0.8] — 2026-12-06
 
 ### Added

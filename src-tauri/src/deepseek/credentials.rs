@@ -134,7 +134,13 @@ pub fn load() -> Credentials {
     // The legacy import is one-time (PLAN §5.2): the mere existence of our own
     // file — including one emptied by "Clear" — means it already ran. Reading
     // the old file again would resurrect credentials the user just removed.
-    if !exists() {
+    // A diagnostic instance (`QUOTA_TRAY_APP_DATA_DIR`) skips it entirely: its
+    // config root is a temp directory, and reading the real
+    // `~/.deepseek-planbar/credentials.json` would write a second DPAPI copy of
+    // the user's credentials there. (`--test-ui` would do exactly that once per
+    // run; `--test-login` already ran the import against the real config before
+    // its override is installed.)
+    if !exists() && crate::app_data_dir_override().is_none() {
         let (old_key, old_token) = read_legacy();
         if old_key.is_some() || old_token.is_some() {
             save(

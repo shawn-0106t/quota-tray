@@ -26,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SECTIONS: list[tuple[str, list[str]]] = [
     (
         "Contracts (read first)",
-        ["AGENTS.md", "PLAN.md", "docs/SPEC.md", "STATUS.md", "SECURITY.md", "NOTICE"],
+        ["AGENTS.md", "PLAN.md", "docs/SPEC.md", "HANDOFF.md", "SECURITY.md", "NOTICE"],
     ),
     ("Release history", ["CHANGELOG.md"]),
     (
@@ -192,7 +192,7 @@ Every file follows verbatim in its own fenced block; nothing is hand-edited.
   file(s) modified and {untracked} untracked file(s) in the working tree.
 - Generated: {generated}.
 - Read the contract documents first (`AGENTS.md`, `PLAN.md`, `docs/SPEC.md`,
-  `STATUS.md`, `SECURITY.md`, `NOTICE`). Where code and PLAN disagree, PLAN wins;
+  `HANDOFF.md`, `SECURITY.md`, `NOTICE`). Where code and PLAN disagree, PLAN wins;
   where code and a documented trap in AGENTS disagree, the trap wins.
 
 ## How to review
@@ -269,7 +269,7 @@ def main() -> int:
 
     fixed = (
         "the fixes from earlier rounds are recorded in `CHANGELOG.md` (including "
-        "the `[Unreleased]` section) and `STATUS.md`; read those two before "
+        "the `[Unreleased]` section) and `HANDOFF.md`; read those two before "
         "reporting a fixed-sounding topic as new"
     )
     deferred = (

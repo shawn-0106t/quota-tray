@@ -15,7 +15,7 @@ use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 const BALANCE_URL: &str = "https://api.deepseek.com/user/balance";
 /// Display names only; this endpoint never drives the usage numbers (PLAN §6.1).
@@ -548,7 +548,25 @@ pub fn load_usage_base() -> Option<String> {
     }
     usage_base_from(&base)
 }
+/// `deepseek-endpoints.json` is the only file with two writers in this process:
+/// the poll worker (`save_usage_base`) and the sign-in window's navigation hook
+/// (`learn_request`). Both read-modify-write the whole file, and
+/// `write_atomic`'s temp name is per-process, so without this lock one writer
+/// can truncate the other's payload into an unparseable file — the reader then
+/// silently falls back to defaults, losing the learned base and app version.
+/// The lock covers the whole read-modify-write and is never held across await.
+static ENDPOINTS_WRITE: Mutex<()> = Mutex::new(());
+
+fn endpoints_write_lock() -> std::sync::MutexGuard<'static, ()> {
+    // A poisoned lock means a previous holder panicked mid-write. Recovering is
+    // strictly better than panicking in a navigation callback or a poll worker.
+    ENDPOINTS_WRITE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 fn save_usage_base(base: &str) {
+    let _guard = endpoints_write_lock();
     let mut memo = load_endpoints();
     if memo.usage_base == base {
         return;
@@ -590,6 +608,9 @@ fn sanitize_version(value: &str) -> Option<&str> {
 /// anything changed.
 pub fn learn_request(url: &str, version_header: &str) -> Option<String> {
     let base = usage_base_from(url)?;
+    // Same read-modify-write lock as `save_usage_base`: the sign-in window can
+    // be open while the poll worker remembers a base.
+    let _guard = endpoints_write_lock();
     let mut memo = load_endpoints();
     let mut learned: Vec<String> = Vec::new();
     if memo.usage_base != base {

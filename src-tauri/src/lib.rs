@@ -359,7 +359,9 @@ async fn save_credential(app: AppHandle, field: String, value: String) -> Result
         // The Clear landed while the write was in flight: wipe what this call
         // just wrote and report the clear as the winner. A Clear after this
         // point takes the file lock itself and wipes the same values.
-        let _ = deepseek::credentials::clear();
+        if !deepseek::credentials::clear() {
+            recovery::log("credentials: the clear won but the wipe could not be written");
+        }
         return Err("cleared".to_string());
     }
     let _ = app.emit("deepseek-credentials-changed", "saved");
@@ -1095,9 +1097,10 @@ pub fn run_ui_test() {
 }
 
 /// --test-login (PLAN §8): verify the DeepSeek sign-in chain end to end.
-/// The verification half runs first and is read-only; the window half builds
-/// the real sign-in webview and proves the page -> host capture channel by
-/// firing the hook's own sender with a probe.
+/// The verification half runs first against the real config (it may perform the
+/// one-time legacy import and remember a usage base); the window half builds the
+/// real sign-in webview and proves the page -> host capture channel by firing
+/// the hook's own sender with a probe.
 fn block_on_local<F: std::future::Future>(fut: F) -> F::Output {
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -1108,7 +1111,10 @@ fn block_on_local<F: std::future::Future>(fut: F) -> F::Output {
 
 pub fn run_login_test(verbose: bool) {
     let status = deepseek::credentials::status();
-    println!("credentialSource={}", status.source.as_str());
+    // Printed before the isolated app-data root is installed below, so it names
+    // the real config; say so, or it reads as a contradiction with the empty
+    // account the sign-in window is then built against.
+    println!("credentialSource={} (real config)", status.source.as_str());
     println!("apiKeyConfigured={}", status.api_key);
     println!("userTokenConfigured={}", status.user_token);
     if verbose {

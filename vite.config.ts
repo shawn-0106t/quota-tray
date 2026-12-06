@@ -20,10 +20,10 @@ export default defineConfig({
     assetsInlineLimit: 100 * 1024,
     rollupOptions: {
       input: {
-        main: resolve(__dirname, 'index.html'),
-        settings: resolve(__dirname, 'settings.html'),
-        skills: resolve(__dirname, 'skills.html'),
-        menu: resolve(__dirname, 'menu.html'),
+        main: resolve(import.meta.dirname, 'index.html'),
+        settings: resolve(import.meta.dirname, 'settings.html'),
+        skills: resolve(import.meta.dirname, 'skills.html'),
+        menu: resolve(import.meta.dirname, 'menu.html'),
       },
     },
   },

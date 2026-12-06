@@ -18,6 +18,8 @@ import {
   SHADOW_ROOM,
   UpdateStatus,
   clampPercent,
+  cliBadgeVisible,
+  cliVersionText,
   fmtCount,
   fmtHitRate,
   fmtMoney,
@@ -29,6 +31,7 @@ import {
   initTheme,
   isLowBalance,
   isLowCacheHit,
+  panelUpdateBadge,
 } from './common';
 
 function el<T extends HTMLElement>(id: string): T {
@@ -169,8 +172,8 @@ function renderKimiUsage(u: KimiUsage | null): void {
 }
 
 function renderVersion(u: UpdateStatus): void {
-  el('cli-version').textContent = u.localVersion ?? 'Not detected';
-  el('badge').hidden = !u.updateAvailable;
+  el('cli-version').textContent = cliVersionText(u);
+  el('badge').hidden = !cliBadgeVisible(u);
   reportHeight();
 }
 
@@ -179,13 +182,12 @@ function renderVersion(u: UpdateStatus): void {
     latest release page — still a download the user performs. */
 function renderAppUpdate(u: AppUpdateStatus): void {
   const badge = el<HTMLButtonElement>('app-badge');
-  // One predicate for both surfaces: the tray tooltip line also demands a
-  // known version, because an "available" verdict without one names nothing.
-  const latest = u.updateAvailable ? u.latest : null;
-  badge.hidden = !latest;
-  badge.title = latest
-    ? `Quota Tray ${latest} is available — opens the release page`
-    : '';
+  // One predicate for both surfaces (view.ts): the tray tooltip line also
+  // demands a known version, because an "available" verdict without one names
+  // nothing.
+  const { visible, title } = panelUpdateBadge(u);
+  badge.hidden = !visible;
+  badge.title = title;
   reportHeight();
 }
 
@@ -223,7 +225,7 @@ function balanceStatusText(code: string | null | undefined): string {
 
 function usageHintText(code: string): string {
   switch (code) {
-    case 'no-user-token':
+    case NO_USER_TOKEN:
       // No "balance only" suffix: the balance block above already says whether
       // it worked, and with both credentials missing it contradicts itself.
       return 'Usage token not configured';
