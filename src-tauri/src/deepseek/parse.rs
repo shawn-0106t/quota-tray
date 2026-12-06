@@ -337,14 +337,26 @@ pub(crate) fn has_cost_range_shape(root: &Value) -> bool {
 }
 
 /// `build` says what one bucket of the expected document must carry. A document
-/// with no rows at all is legitimate — a zero-usage day answers `series: []` —
-/// and cannot be told apart from the other endpoint's answer; accepting it is
-/// harmless because there is nothing to read out of it.
+/// with no bucket anywhere is legitimate — a zero-usage day answers `series: []`,
+/// or per-model rows whose buckets are all empty (the console enumerates models,
+/// it does not omit idle ones; the live cost fixture's `deepseek-chat` row is
+/// exactly that). It cannot be told apart from the other endpoint's answer, and
+/// accepting it is harmless because there is nothing to read out of it. Buckets
+/// that exist but speak the other endpoint's key are the actual drift and fail.
 fn range_shape(root: &Value, build: impl Fn(&Value) -> bool) -> bool {
     let Some(series) = biz(root).and_then(range_series) else {
         return false;
     };
-    series.is_empty() || series.iter().any(|s| buckets_of(s).iter().any(&build))
+    let mut any_bucket = false;
+    for s in series {
+        for bucket in buckets_of(s) {
+            any_bucket = true;
+            if build(bucket) {
+                return true;
+            }
+        }
+    }
+    !any_bucket
 }
 
 /// The range document's per-model series. `amount` puts it at `biz.series`,
@@ -980,6 +992,38 @@ mod tests {
         // An empty `data` array is the same answer, not a missing document.
         let empty_data = r#"{"code":0,"data":{"biz_data":{"data":[]}}}"#;
         assert!(parse_today(amount, empty_data).is_ok());
+    }
+
+    /// A zero-usage day does not have to answer `series: []`: the console may
+    /// list models whose buckets are all empty (the cost fixture's
+    /// `deepseek-chat` row is a live example). Both guards must accept that
+    /// shape — otherwise the whole usage fetch fails with `parse-error` on
+    /// exactly the quiet days the pane exists to report as zero — while a
+    /// document whose buckets speak the other endpoint's key is still drift.
+    #[test]
+    fn an_idle_day_may_list_empty_model_rows() {
+        let amount_idle = serde_json::json!({"code":0,"data":{"biz_data":{"series":[
+            {"model":"deepseek-v4-pro","buckets":[]},
+            {"model":"deepseek-chat","buckets":[]}
+        ]}}});
+        let cost_idle = serde_json::json!({"code":0,"data":{"biz_data":{"data":[{"series":[
+            {"model":"deepseek-v4-pro","buckets":[]}
+        ]}]}}});
+        assert!(has_amount_range_shape(&amount_idle));
+        assert!(has_cost_range_shape(&cost_idle));
+        // Nothing to read, so the idle shapes cross-accept; content of the
+        // wrong key still fails the guard that exists for the ¥0.00 defect.
+        assert!(has_cost_range_shape(&amount_idle));
+        assert!(has_amount_range_shape(&cost_idle));
+
+        let amount_with_content = serde_json::json!({"code":0,"data":{"biz_data":{"series":[
+            {"model":"a","buckets":[{"usage":{"INPUT":1}}]}
+        ]}}});
+        let cost_with_content = serde_json::json!({"code":0,"data":{"biz_data":{"data":[{"series":[
+            {"model":"a","buckets":[{"cost":"0.1"}]}
+        ]}]}}});
+        assert!(!has_cost_range_shape(&amount_with_content));
+        assert!(!has_amount_range_shape(&cost_with_content));
     }
 
     #[test]

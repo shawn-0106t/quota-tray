@@ -16,6 +16,14 @@ the English notes first, then the Chinese mirror.
   a healthy entry is left alone (running a copy from elsewhere cannot repoint
   autostart) and `AutoStart: false` never deletes outside an explicit save.
 
+- A fully idle day could fail the whole usage fetch as a format drift: the
+  "today" range guard accepted `series: []` but rejected per-model rows whose
+  `buckets` are all empty — the shape the console actually returns for idle
+  models (the live cost fixture's `deepseek-chat` row). The pane then showed
+  `Fetch failed` and retried every 30 s all day. A document with no bucket
+  anywhere now passes either guard (nothing to read); buckets that exist but
+  speak the other endpoint's key are still rejected.
+
 ### 中文
 
 - **修复**：portable exe 被移动或替换后，开机自启会静默失效——Run 值里存的是上次保存
@@ -23,6 +31,12 @@ the English notes first, then the Chinese mirror.
   修复式自愈：Run 值缺失、读不出或指向的文件已不存在时，重写为当前 exe 路径；值健康时
   不动（从别处试运行副本不会改走自启目标），`AutoStart` 为假时启动不删除（只有显式
   保存才会删）。
+
+- **修复**：完全空闲的一天可能被当成格式漂移而整个 usage 抓取失败——「今天」range 守卫
+  放行 `series: []`，但会拒绝逐模型给出、`buckets` 全空的行（控制台对空闲模型实际返回
+  的形状，live cost fixture 的 `deepseek-chat` 行即是）；面板因此整天显示 `Fetch failed`
+  并每 30 秒重试。现在只要文档里**任何地方都没有桶**，两种守卫都放行（没有可读的东西）；
+  有桶但桶里是另一个接口的键，仍然判形状不符。
 
 ## [1.0.7] — 2026-12-05
 
