@@ -13,6 +13,14 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # windows 0.101 cannot build against the pinned webview2-com 0.39 / Tauri
+      # stack (its COM interfaces keep windows-core 0.62 traits and its own
+      # PWSTR type, so .cast() and every PWSTR argument stop matching). Revisit
+      # when upstream wry/webview2-com/tauri move to windows 0.101.
+      - dependency-name: "windows"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: npm
     directory: /
