@@ -201,6 +201,62 @@ pub fn normalize_theme(theme: &str) -> &'static str {
     }
 }
 
+/// Startup self-heal for the Run entry (PLAN §7). A portable exe moves and gets
+/// replaced, while the stored value keeps whatever path was current at the last
+/// save; at boot a value naming a vanished file launches nothing, silently.
+/// When `AutoStart` is on and the entry is missing, unreadable or points at a
+/// file that no longer exists, it is rewritten to the running exe. A healthy
+/// entry is left alone on purpose: running a copy from somewhere else must not
+/// repoint autostart. `AutoStart: false` never deletes here — only an explicit
+/// save owns that transition. Returns whether a write happened (for the log).
+pub fn repair_auto_start(data: &SettingsData) -> bool {
+    if !data.auto_start {
+        return false;
+    }
+    // A diagnostic/test instance must not rewrite the real autostart entry.
+    if crate::app_data_dir_override().is_some() {
+        return false;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let Ok(key) = hkcu.open_subkey_with_flags(
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
+        winreg::enums::KEY_QUERY_VALUE | winreg::enums::KEY_SET_VALUE,
+    ) else {
+        return false;
+    };
+    let registered: Option<String> = key.get_value("QuotaTray").ok();
+    let healthy = registered
+        .as_deref()
+        .and_then(run_value_path)
+        .map(|path| Path::new(path).is_file())
+        .unwrap_or(false);
+    if healthy {
+        return false;
+    }
+    let value = format!("\"{}\"", exe.to_string_lossy());
+    key.set_value("QuotaTray", &value).is_ok()
+}
+
+/// The Run value the app writes is the quoted exe path. Tolerate an unquoted
+/// value and a quoted path with trailing arguments; empty input has no path.
+fn run_value_path(value: &str) -> Option<&str> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Some(rest) = trimmed.strip_prefix('"') {
+        let end = rest.find('"')?;
+        let path = &rest[..end];
+        return if path.is_empty() { None } else { Some(path) };
+    }
+    Some(trimmed)
+}
+
 /// HKCU Run key autostart (per-user, no UAC). All errors silently swallowed.
 pub fn apply_auto_start(data: &SettingsData) {
     // A diagnostic/test instance must not rewrite the real autostart entry.
@@ -325,5 +381,33 @@ mod tests {
             .collect();
         list.sort();
         list
+    }
+
+    /// The repair check reads whatever a previous install left in the Run key,
+    /// so the reader must accept the shape `apply_auto_start` writes, an
+    /// unquoted path (an old or hand-edited value), and a quoted path with
+    /// trailing arguments. Empty or unterminated input names no file at all.
+    #[test]
+    fn run_value_path_reads_the_path_from_the_stored_shapes() {
+        assert_eq!(
+            run_value_path(r#""C:\Tools\QuotaTray.exe""#),
+            Some(r"C:\Tools\QuotaTray.exe")
+        );
+        assert_eq!(
+            run_value_path(r#""C:\Tools\QuotaTray.exe" --minimized"#),
+            Some(r"C:\Tools\QuotaTray.exe")
+        );
+        assert_eq!(
+            run_value_path(r"C:\Tools\QuotaTray.exe"),
+            Some(r"C:\Tools\QuotaTray.exe")
+        );
+        assert_eq!(
+            run_value_path(r"C:\Program Files\Quota Tray\QuotaTray.exe"),
+            Some(r"C:\Program Files\Quota Tray\QuotaTray.exe")
+        );
+        assert_eq!(run_value_path(""), None);
+        assert_eq!(run_value_path("   "), None);
+        assert_eq!(run_value_path(r#""""#), None);
+        assert_eq!(run_value_path("\""), None);
     }
 }

@@ -5,6 +5,25 @@ All notable changes to Quota Tray are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each section carries
 the English notes first, then the Chinese mirror.
 
+## [Unreleased]
+
+### Fixed
+
+- A moved or replaced portable exe lost its autostart without a trace: the Run
+  entry keeps the path that was current at the last settings save, and Windows
+  launches nothing when that file is gone. The app now repairs the entry at
+  startup when it is missing, unreadable or names a file that no longer exists;
+  a healthy entry is left alone (running a copy from elsewhere cannot repoint
+  autostart) and `AutoStart: false` never deletes outside an explicit save.
+
+### 中文
+
+- **修复**：portable exe 被移动或替换后，开机自启会静默失效——Run 值里存的是上次保存
+  设置时的路径，目标文件不在了，Windows 登录时就什么都不启动。现在 app 启动时会做一次
+  修复式自愈：Run 值缺失、读不出或指向的文件已不存在时，重写为当前 exe 路径；值健康时
+  不动（从别处试运行副本不会改走自启目标），`AutoStart` 为假时启动不删除（只有显式
+  保存才会删）。
+
 ## [1.0.7] — 2026-12-05
 
 ### Fixed
