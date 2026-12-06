@@ -6,8 +6,8 @@
 # makes (a literal `invoke` with no argument variable, checked 2026-11-29):
 #
 #   main.ts     get_state get_deepseek get_kimi_usage set_active_tab refresh_now
-#               open_settings open_console open_releases finish_hide_panel
-#               quit_app panel_height
+#               open_settings open_console open_releases open_latest_release
+#               finish_hide_panel quit_app panel_height
 #   settings.ts get_state credential_status save_credential clear_credentials
 #               open_login close_settings save_settings check_app_update
 #               open_latest_release settings_height start_drag
@@ -36,6 +36,7 @@ commands.allow = [
   "open_settings",
   "open_console",
   "open_releases",
+  "open_latest_release",
   "finish_hide_panel",
   "quit_app",
   "panel_height"

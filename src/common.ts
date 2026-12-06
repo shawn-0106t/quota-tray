@@ -116,6 +116,8 @@ export interface SettingsDto {
 export interface AppStateDto {
   quota: QuotaResult | null;
   update: UpdateStatus;
+  /** Quota Tray's own version check (PLAN §5.4): drives the panel badge. */
+  appUpdate: AppUpdateStatus;
   settings: SettingsDto;
   theme: string; // effective theme: light | dark
 }

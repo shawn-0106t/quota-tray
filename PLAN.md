@@ -233,6 +233,7 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 - 判定：tag 只接受裸的 `vX.Y.Z` / `X.Y.Z`（去掉前导 `v` 后交给 `update.rs` 的 `parse_semver`）。带 `-` 的预发布、分支名一类读不出来的一律按**检查失败**处理，不当成版本——把 beta 当稳定版推出去比什么都不说更糟。只有**严格大于**编译期版本（`env!("CARGO_PKG_VERSION")`，与 `tauri.conf.json` 由 `check_versions.py` 保证一致）才算有更新。
 - 缓存与节流：一次运行只在**启动后 5 s** 静默查一次（错开 2 s 的首轮抓取），结果缓存在 `AppState`，**只有成功才盖时间戳**（6 h 窗口）。失败的检查不盖，否则一次离线启动会把 `Check failed` 钉在设置窗上一整天。设置窗每次打开问一次（`force: false` 走缓存，30 s 地板内不重复发请求），按钮问一次（`force: true`，不受地板限制）。单飞：后台调用在检查进行中直接返回缓存；强制调用等待在途检查结束，若等待期间已有成功答案就复用它，否则再发一次请求。
 - 失败语义：`check_failed: true` + `latest: None`，静默，不弹对话框（§7）。前端文案 `Check failed — click Check for updates to retry`，次级墨色（§3.5）。
+- 呈现（被动提示，仍不下载不安装）：启动 tick / 设置窗 / 按钮共用同一份 `AppState` 判定——已知新版本时（`update_available` 且 `latest` 存在），托盘 tooltip 在常规三行后加一行 `Update <latest> available`（检查失败不加，§3.5），面板 header 的 wordmark 旁出现 `Update` 徽标（点击调 `open_latest_release`，地址仍是后端常量，只开浏览器）；没有新版本时两者都消失。`get_state` 携带 `appUpdate`，晚到的快照不会丢判定。
 - 「打开 Release 页面」的地址是**后端常量**（`selfupdate::RELEASES_URL` + `/latest`），命令不接受前端传 URL：让 renderer 决定弹哪个地址，等于给它一个任意 URL 的打开能力。
 - 结果不落盘：不进 `settings.json`，也不新增持久字段——它不是一个用户偏好。
 - 为什么不直接上官方插件、为什么不做自动替换：见 §2 决策记录。

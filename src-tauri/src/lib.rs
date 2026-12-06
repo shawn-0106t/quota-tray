@@ -140,6 +140,9 @@ impl From<&SettingsData> for SettingsDto {
 pub struct AppStateDto {
     pub quota: Option<QuotaResult>,
     pub update: UpdateStatus,
+    /// Quota Tray's own version check (PLAN §5.4): the panel badge and the
+    /// tray tooltip read it, so a late `get_state` must not lose the verdict.
+    pub app_update: AppUpdateStatus,
     pub settings: SettingsDto,
     pub theme: String, // effective theme: light | dark
 }
@@ -202,11 +205,13 @@ fn get_state(app: AppHandle) -> AppStateDto {
     let st = app.state::<AppState>();
     let quota = st.last_quota.read().unwrap().clone();
     let update = st.update.read().unwrap().clone();
+    let app_update = st.app_update.read().unwrap().clone();
     let settings = SettingsDto::from(&*st.settings.read().unwrap());
     let theme = st.effective_theme.read().unwrap().clone();
     AppStateDto {
         quota,
         update,
+        app_update,
         settings,
         theme,
     }
@@ -743,6 +748,9 @@ async fn run_app_update_check(app: &AppHandle, force: bool) -> AppUpdateStatus {
         Some(Instant::now())
     };
     *st.app_update.write().unwrap() = status.clone();
+    // The tray tooltip carries the update line (PLAN §5.4) and is rebuilt from
+    // the state this check just refreshed, whichever caller ran it.
+    crate::tray::update_tooltip(app);
     // An open sheet has no other way to learn the answer of a check it did not
     // start (the startup tick, or the request it was waiting on): without this
     // event it sits on the placeholder until the window is reopened.
