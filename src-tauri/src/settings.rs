@@ -201,49 +201,63 @@ pub fn normalize_theme(theme: &str) -> &'static str {
     }
 }
 
+const RUN_KEY: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+const RUN_VALUE: &str = "QuotaTray";
+
 /// Startup self-heal for the Run entry (PLAN §7). A portable exe moves and gets
 /// replaced, while the stored value keeps whatever path was current at the last
 /// save; at boot a value naming a vanished file launches nothing, silently.
-/// When `AutoStart` is on and the entry is missing, unreadable or points at a
-/// file that no longer exists, it is rewritten to the running exe. A healthy
-/// entry is left alone on purpose: running a copy from somewhere else must not
-/// repoint autostart. `AutoStart: false` never deletes here — only an explicit
-/// save owns that transition. Returns whether a write happened (for the log).
-pub fn repair_auto_start(data: &SettingsData) -> bool {
+/// When `AutoStart` is on and the entry is stale, it is rewritten to the
+/// running exe. A healthy entry is left alone on purpose: running a copy from
+/// somewhere else must not repoint autostart. `AutoStart: false` never deletes
+/// here — only an explicit save owns that transition.
+pub fn repair_auto_start(data: &SettingsData) {
     if !data.auto_start {
-        return false;
+        return;
     }
     // A diagnostic/test instance must not rewrite the real autostart entry.
     if crate::app_data_dir_override().is_some() {
-        return false;
+        return;
+    }
+    let registered = read_run_value();
+    if !entry_is_stale(registered.as_deref()) {
+        return;
     }
     let Ok(exe) = std::env::current_exe() else {
-        return false;
+        return;
     };
-    use winreg::enums::HKEY_CURRENT_USER;
-    use winreg::RegKey;
-    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let Ok(key) = hkcu.open_subkey_with_flags(
-        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
-        winreg::enums::KEY_QUERY_VALUE | winreg::enums::KEY_SET_VALUE,
-    ) else {
-        return false;
+    let value = format!("\"{}\"", exe.to_string_lossy());
+    match write_run_value(&value) {
+        Ok(()) => crate::recovery::log(&format!(
+            "autostart: repaired the Run entry (was: {})",
+            registered.as_deref().unwrap_or("<missing>")
+        )),
+        Err(()) => crate::recovery::log("autostart: Run entry stale but the rewrite failed"),
+    }
+}
+
+/// Whether the stored entry needs repair. No entry (or one that names no path)
+/// is stale. A value still carrying `%` is a REG_EXPAND_SZ-style entry read
+/// unexpanded — it cannot be judged, so it is left alone. A filesystem error
+/// (a removable volume with no media, an offline mapped drive) is likewise
+/// "unknown", never "gone": rewriting then would steal autostart from a
+/// healthy copy that merely sits on an unavailable volume.
+fn entry_is_stale(value: Option<&str>) -> bool {
+    let Some(path) = value.and_then(run_value_path) else {
+        return true;
     };
-    let registered: Option<String> = key.get_value("QuotaTray").ok();
-    let healthy = registered
-        .as_deref()
-        .and_then(run_value_path)
-        .map(|path| Path::new(path).is_file())
-        .unwrap_or(false);
-    if healthy {
+    if path.contains('%') {
         return false;
     }
-    let value = format!("\"{}\"", exe.to_string_lossy());
-    key.set_value("QuotaTray", &value).is_ok()
+    match Path::new(path).try_exists() {
+        Ok(exists) => !exists,
+        Err(_) => false,
+    }
 }
 
 /// The Run value the app writes is the quoted exe path. Tolerate an unquoted
-/// value and a quoted path with trailing arguments; empty input has no path.
+/// value (taken verbatim — an unquoted command line cannot be split safely)
+/// and a quoted path with trailing arguments; empty input names no path.
 fn run_value_path(value: &str) -> Option<&str> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
@@ -257,6 +271,27 @@ fn run_value_path(value: &str) -> Option<&str> {
     Some(trimmed)
 }
 
+fn read_run_value() -> Option<String> {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
+    use winreg::RegKey;
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(RUN_KEY, KEY_READ)
+        .ok()?
+        .get_value(RUN_VALUE)
+        .ok()
+}
+
+fn write_run_value(value: &str) -> Result<(), ()> {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
+    use winreg::RegKey;
+    let owned = value.to_string();
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(RUN_KEY, KEY_SET_VALUE)
+        .map_err(|_| ())?
+        .set_value(RUN_VALUE, &owned)
+        .map_err(|_| ())
+}
+
 /// HKCU Run key autostart (per-user, no UAC). All errors silently swallowed.
 pub fn apply_auto_start(data: &SettingsData) {
     // A diagnostic/test instance must not rewrite the real autostart entry.
@@ -266,19 +301,16 @@ pub fn apply_auto_start(data: &SettingsData) {
     use winreg::enums::HKEY_CURRENT_USER;
     use winreg::RegKey;
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let Ok(key) = hkcu.open_subkey_with_flags(
-        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
-        winreg::enums::KEY_SET_VALUE,
-    ) else {
+    let Ok(key) = hkcu.open_subkey_with_flags(RUN_KEY, winreg::enums::KEY_SET_VALUE) else {
         return;
     };
     if data.auto_start {
         if let Ok(exe) = std::env::current_exe() {
             let value = format!("\"{}\"", exe.to_string_lossy());
-            let _ = key.set_value("QuotaTray", &value);
+            let _ = key.set_value(RUN_VALUE, &value);
         }
     } else {
-        let _ = key.delete_value("QuotaTray");
+        let _ = key.delete_value(RUN_VALUE);
     }
 }
 
@@ -409,5 +441,24 @@ mod tests {
         assert_eq!(run_value_path("   "), None);
         assert_eq!(run_value_path(r#""""#), None);
         assert_eq!(run_value_path("\""), None);
+    }
+
+    /// The repair verdict: only a missing entry or one naming a demonstrably
+    /// absent file is stale. A value that cannot be judged (an unexpanded
+    /// REG_EXPAND_SZ-style `%VAR%` path) is left alone, because rewriting it
+    /// would be a guess, and a guess can steal autostart from a healthy copy.
+    #[test]
+    fn a_stale_entry_is_one_that_names_a_demonstrably_gone_file() {
+        assert!(entry_is_stale(None));
+        assert!(entry_is_stale(Some("")));
+        assert!(entry_is_stale(Some(
+            r#""C:\quota-tray-not-here-9f3a\QuotaTray.exe""#
+        )));
+        let self_exe = std::env::current_exe().expect("the test binary has a path");
+        let quoted = format!("\"{}\"", self_exe.display());
+        assert!(!entry_is_stale(Some(&quoted)));
+        assert!(!entry_is_stale(Some(
+            r#""%LOCALAPPDATA%\QuotaTray\QuotaTray.exe""#
+        )));
     }
 }

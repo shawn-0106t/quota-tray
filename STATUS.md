@@ -229,7 +229,7 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 
 - `menu.css` 24px 阴影留白（差 2px，牵动 `panel.rs` 的菜单定位数学）。
 - `menu_height` 上报后不重排（只在冷启动极短窗口期露半截）。
-- 设置文件解析失败会把 `auto_start` 一起重置、启动不对账 HKCU —— AGENTS 明确「不做后台修复」。
+- 设置文件解析失败会把 `auto_start` 一起重置（`load()` 回落默认值，启动自愈看不到 `AutoStart: true`，随后保存会删掉 Run 值）。启动对账 HKCU 已做（PR #48，修复式自愈，PLAN §7）。
 - 「tag 读不出」与「网络失败」仍共用一个 `check_failed`（要新字段和文案，属设计决策）。
 - 两处 6 h 缓存（CLI latest、app 自更新）都用 `Instant`，Windows 上不随睡眠推进（改墙钟要动 state 类型）。
 - gitleaks 的 full history 只靠 `fetch-depth: 0`，未显式 `--all`。

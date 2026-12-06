@@ -71,8 +71,8 @@ run it. It is a single portable exe — no installer, no service, no admin right
     portable mode is not a "leave no trace on the host" claim.
 - **Start with Windows**: *Settings → Launch at Windows startup* writes a value
   under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` — user scope only. The
-  value holds the exe path it was written from, so after moving the folder switch
-  it off and on again.
+  value holds the exe path; after moving the folder, the next start repairs it
+  automatically (a healthy entry is left alone).
 - **Updating**: *Settings → App* shows the version you are running and whether a
   newer release exists; **Open release page** goes straight there. Download the
   new exe and replace the old one — the app checks only, it never downloads or
@@ -235,8 +235,8 @@ Topped up 金额）；每个模型一行，含本月消费、token 份额条、�
     选中的 tab、凭证、缓存都在上面那些文件里——它是浏览器自己的存储（缓存，以及控制台页面
     留在里面的东西），所以便携模式不是「在宿主机上零残留」的承诺。
 - **开机自启**：*Settings → Launch at Windows startup* 只写
-  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，仅当前用户。值里是写入时的 exe
-  路径，目录搬走后请关掉再打开一次。
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，仅当前用户。值里是 exe 路径；
+  目录搬走后，下一次启动会自动修回当前路径（健康的值不动）。
 - **更新**：*Settings → App* 显示当前版本以及是否有新版本，**Open release page**
   直接打开那个 Release。下载新 exe 覆盖旧的即可——本程序只做检查，不会自己下载或打补丁
   （也没有安装器给它跑）。

@@ -794,14 +794,6 @@ fn apply_app_data_dir_override(context: &mut tauri::Context<tauri::Wry>) {
 
 fn build_state() -> AppState {
     let data = settings::load();
-    // A portable exe that moved leaves the Run entry pointing at a vanished
-    // file, and Windows then launches nothing at the next logon without a
-    // trace; repair it before anything else reads the settings. A healthy
-    // entry is left alone and `AutoStart: false` never deletes here — only an
-    // explicit save owns that transition (PLAN §7).
-    if settings::repair_auto_start(&data) {
-        recovery::log("autostart: repaired the Run entry to the current exe");
-    }
     let theme = theme_watch::effective(&data.theme);
     let state = AppState::new(data, theme);
     // Seed from the last successful payload so the pane has numbers before the
@@ -1015,6 +1007,16 @@ pub fn run() {
             });
             let h = app.handle().clone();
             tauri::async_runtime::spawn(async move { theme_watch::watch(h).await });
+            // Repair a stale autostart entry (PLAN §7): a portable exe that
+            // moved leaves the Run value naming a vanished file, and Windows
+            // then launches nothing at the next logon without a trace. Off the
+            // main thread — the filesystem probe can block for an SMB timeout
+            // on an offline network path, and startup must not wait on it.
+            let h = app.handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let data = h.state::<AppState>().settings.read().unwrap().clone();
+                settings::repair_auto_start(&data);
+            });
             Ok(())
         })
         .on_window_event(on_window_event)
