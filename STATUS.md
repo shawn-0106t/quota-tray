@@ -1,13 +1,13 @@
 # STATUS — Quota Tray
 
-> 快照：**2026-12-05**，`main` = `a28def8`（PR #42 squash 合并），**v1.0.7 已发布**（2026-12-05，Latest；tag 指向 `a28def8`，draft 由 `release.yml` 生成、人工 Publish）。测试 **109** 个。七轮复审（五轮证伪 + 两轮中性）共 10 major + 50 minor（其中 3 项来自第二轮后的复核）已处理；剩余 backlog 5 项：`usageBase` 单字段（review-m4）、skills reload、env-note priority、unreadable-root prune、dead `close_login`。
+> 快照：**2026-12-06**，`main` = `11e9d8f`（PR #52 squash 合并），**v1.0.8 已发布**（2026-12-06，Latest；tag 指向 `11e9d8f`，draft 由 `release.yml` 生成、人工 Publish）。测试 **115** 个。v1.0.8 一轮证伪全量 + 一轮中性全量（approve，0 critical/high）均已处理或决策；旧 backlog 5 项仍在，中性审查另留 6 项 deferred polish（见「下一步」）。
 > 本文件是进度快照，不是契约；契约在 `PLAN.md`，代理规则在 `AGENTS.md`。
-> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：本收尾 PR 合并后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.7`）；backlog 5 项仍在。**
+> 用途：换新对话 / 换 agent 时读这一份就能接手。**下一步：本收尾 PR（`docs/release-1.0.8`）合并后无 open PR；重生成 `REVIEW-PACK.md`（`--diff-from v1.0.8`）；deferred polish 与旧 backlog 见文末。**
 
 ## 现在的位置
 
-- `main` = `a28def8`（2026-12-05，PR #42 squash 合并：v1.0.7 定版）；**最新已发布 release = v1.0.7**（2026-12-05；tag 指向 `a28def8`），上一个版本是 v1.0.6（2026-12-03）。
-- **本收尾 PR（`docs/release-1.0.7`）合并后无 open PR**；#42、#38、#39 均已合并。#33（`docs/status-utc-today-finding`）已关闭：它的内容随 #34 的 squash 进了 `main`（`docs/STATUS-archive.md` 逐字节相同），合并只会把旧 STATUS 盖回去——PR 里留了说明。
+- `main` = `11e9d8f`（2026-12-06，PR #52 squash 合并：Tauri JS 包 hold 在 2.12 线）；**最新已发布 release = v1.0.8**（2026-12-06；tag 指向 `11e9d8f`），上一个版本是 v1.0.7（2026-12-05）。
+- **本收尾 PR（`docs/release-1.0.8`）合并后无 open PR**；#48、#49、#50、#51、#52 均已合并，head 分支随合并自动删除。
 - 六个更早的 PR 已 squash 合并，远端 head 分支随合并自动删除：
 
 | PR | 提交 | 内容 |
@@ -19,8 +19,20 @@
 | #35 | `954d403` | REVIEW-REPORT M1–M5 + L5（凭证刷新等待闸门、日志/索引降噪、索引迁到 config_dir、base 用 `Url` 解析、release 只读构建 + 写权限发布） |
 | #36 | `037c1ed` | REVIEW-REPORT L1–L4、L7、L8（表头优先级、`*Live` 守卫、Clear 删缓存、5h 窗口规则、`1000K`、ACL 解析器） |
 
-- 版本载体 **1.0.7**；`CHANGELOG.md` 顶部是 `## [1.0.7] — 2026-12-05`（英中对照），`## [1.0.6] — 2026-12-03` 已发布段在下面。
-- `REVIEW-PACK.md` 是 gitignored 的生成物（`scripts/make_review_pack.py`），给外部 reviewer 用。上一轮按 `--diff-from v1.0.5` 生成（1014 KB / 20700 行）；下一次要用时重生成。
+- 版本载体 **1.0.8**；`CHANGELOG.md` 顶部是 `## [1.0.8] — 2026-12-06`（英中对照），`## [1.0.7] — 2026-12-05` 已发布段在下面。
+- `REVIEW-PACK.md` 是 gitignored 的生成物（`scripts/make_review_pack.py`），给外部 reviewer 用。上一轮按 `--diff-from v1.0.5` 生成（1014 KB / 20700 行）；下一次要用时重生成（`--diff-from v1.0.8`）。
+
+## 这一轮做了什么（v1.0.7 → v1.0.8）
+
+### v1.0.8 发布（2026-12-06）
+
+- 三个功能/修复 PR，均带测试与同提交文档（PLAN/AGENTS/CHANGELOG/README）：
+  - PR #48（`0d61693`）：**autostart 修复式自愈** —— `repair_auto_start` 在启动后的阻塞任务里核对 HKCU Run 值：`AutoStart` 为真且值缺失 / 读不出 / 确定指向不存在的文件时重写为当前 exe；健康值不动（`%VAR%` 与卷根不可达按未知处理，先探卷根防止拔掉的盘符被误判）；`AutoStart: false` 启动不删除。证伪轮后补了卷根探测与两个纯函数测试。
+  - PR #50（`8628962`）：**空闲日 "today" 修复** —— `range_shape` 接受「行带 `buckets` 数组且全为空」的零用量文档（live fixture 的 `deepseek-chat` 行即是）；`buckets` 键缺失 / 改名、或桶里是另一个接口的键仍判漂移。修复前完全空闲的一天会让整轮 usage `Fetch failed` 并整天 30 s 重试。
+  - PR #49（`9fdc60e`）：**更新提示** —— 已知新版本时托盘 tooltip 加第四行、面板 wordmark 旁出现 `Update` 徽标（点开 `open_latest_release`，地址是后端常量）；`get_state` 携带 `appUpdate`；仍然只检查不下载。demo 新增 `?update=1` 预览状态。
+- **审查**：证伪轮（code-reviewer 全量）发现 1 major + 2 minor（混合守卫收紧、卷根探测、title 复位），全部修复；中性轮（code-reviewer 全量）**approve**，0 critical/high，遗留 deferred polish 见「下一步」。
+- **发布过程**：版本五载体 1.0.8 + CHANGELOG 定稿（PR #51，`97a698b`）；首次 tag 触发的 release 构建**失败**——`@tauri-apps/api` 2.13.0（上午 #45 Dependabot 带入）与 Rust `tauri` 2.12.7 版本失配，`npx tauri build` 拒绝构建，而 CI gates 不跑 `tauri build`；PR #52（`11e9d8f`）把 `@tauri-apps/*` hold 回 `~2.12.x`、加 dependabot ignore 与 AGENTS 说明；tag 重打到 `11e9d8f`，workflow 绿，draft 三资产（`QuotaTray.exe` 7,280,640 B、`QuotaTray-v1.0.8.zip` 4,206,420 B、`SHA256SUMS.txt`）与 GitHub digest 逐字一致，人工 Publish，Latest = v1.0.8。
+- 本地验证：115 tests、fmt/clippy/tsc/vite/ACL/contrast 全过；`npx tauri build` + `--test-ui`（四窗口 OK）+ `--test-app-update`（发布前 latest=1.0.7、发布后 1.0.8）+ `--test-deepseek`（正常）通过；`--test-fetch` 返回 `token-expired`（本机 Kimi OAuth 过期，运行时状态）。
 
 ## 这一轮做了什么（v1.0.5 → main / PR #34–#36）
 
@@ -239,8 +251,14 @@ L6 是 `DISCUSS`（`token-expired` 按 failure 30 s 重试），报告明确「�
 
 ## 下一步
 
-1. **发布后收尾**：本 PR 合并后重生成 `REVIEW-PACK.md`（`--diff-from v1.0.7`），并确认 release 的 Latest 标记。
-2. **review 的 5 minor / 3 nit**：`release.yml` 的 `timeout-minutes: 90`、PLAN 里 today 的措辞收窄（review-m2）、range 整体失效与 `token-expired` 无退避（review-m1）、窗口描述符尾部追加风险（review-m3）、四份文档共用 base（review-m4）。
-3. **#34 独立审查的遗留**（与上面 `REVIEW-REPORT` 的编号无关）：today 窗口失败拖垮月合计的行为改法（`UsageInfo` 加 today 错误字段，让月数据单独存活）、`verify_user_token` 顺带探一次 range、cost 的 `data[0].currency` 校验、`data: [{currency}]` 这种空区间变体，以及不可达分支的测试与 DST/负偏移注释。
+1. **发布后收尾**：本 PR（`docs/release-1.0.8`）合并后无 open PR；重生成 `REVIEW-PACK.md`（`--diff-from v1.0.8`）。Latest = v1.0.8 已确认。
+2. **v1.0.8 中性审查的 deferred polish（下一轮 cleanup PR 候选）**：
+   - `range_shape` 混合文档边界：一行 `buckets: []` + 一行改名 `buckets`（有内容）当前会被当成空闲日放行；建议「任一行缺 `buckets` 数组即失败」。
+   - CI（`ci.yml` 三处）与 `scripts/gates.sh` 的 `python` 步骤补 `PYTHONUTF8=1`（`release.yml` 已设）。
+   - PLAN §7 补一句：`AutoStart: true` 时缺失的 Run 值也会在启动时被补写（与任务管理器写入 `StartupApproved` 的禁用情形不同）。
+   - 前端 `renderAppUpdate` / `renderVersion` 无自动化测试（引入 `node --test` 或明示接受）。
+   - `biz_data` 多币种：只读 `data[0]`（账号币种）的已知限制记录。
+   - tray tooltip 的 128 wchar 上限断言。
+3. **旧 backlog（沿用）**：`usageBase` 单字段（review-m4）、skills reload、env-note priority、unreadable-root prune、dead `close_login`；以及此前的 review 5 minor / 3 nit（`release.yml` 的 `timeout-minutes: 90`、PLAN today 措辞、range 整体失效与 `token-expired` 无退避、窗口描述符尾部追加风险、四份文档共用 base）、#34 独立审查遗留（today 失败拖垮月合计的改法、`verify_user_token` 探 range、cost 的 `data[0].currency` 校验等）。
 4. **Slint 分支**：H2 与它无关（那边没有 `check_cached`），仍落后 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时要一起带上。
-5. **main 指针**：`a28def8`（v1.0.7 tag）；本收尾 PR 的 squash 提交见 `git log`。
+5. **main 指针**：`11e9d8f`（v1.0.8 tag）；本收尾 PR 的 squash 提交见 `git log`。
