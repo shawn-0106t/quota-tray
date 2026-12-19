@@ -40,7 +40,7 @@ the English notes first, then the Chinese mirror.
   跨源 fetch/XHR 的请求头在验证前忽略；fetch、Request、XHR 与 localStorage 场景由
   `tests/frontend/login-hook.test.ts` 覆盖。
 - **文档**：新增 `docs/README.md` 文档导航，历史审查归档到 `docs/reviews/`，
-  `HANDOFF.md` 更新为当前未提交状态，并删除过期的生成物 `REVIEW-PACK.md`（需要时
+  `HANDOFF.md` 更新为当前状态，并删除过期的生成物 `REVIEW-PACK.md`（需要时
   再生成）。
 - **工程**：`scripts/release/check_versions.py` 新增 Rust `tauri` crate 与
   `@tauri-apps/api`、`@tauri-apps/cli` 的 major.minor 一致性检查；

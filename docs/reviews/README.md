@@ -5,7 +5,7 @@
 | 日期 | 对象 / 来源 | 当时结论 | 当前状态 | 入口 |
 | --- | --- | --- | --- | --- |
 | 2026-12-03 | 外部六域审查（`fix/six-domain-review`，对应 v1.0.3 前后） | Request Changes；H2、M1–M5、L1–L5、L7、L8 修复；L6 明确不改；H1 记录为既定例外 | 已处理并入历史；L6 仍是明确不修项（见 [HANDOFF.md](../../HANDOFF.md)） | [2026-12-03-six-domain-review.md](2026-12-03-six-domain-review.md) |
-| 2026-12-19 | Tauri v1.0.9 全量审查与 M1/M2/M3 Medium 修复（基线 `581016e`） | 主审 Request Changes（3 Medium、4 Low）；独立审查员对后端 Approve（3 Low） | M1、M2、M3 已在未提交工作区改动中修复；L1–L4 为未处理的 Low；独立审查复核 Approve；详见目录入口 | [2026-12-19-tauri/README.md](2026-12-19-tauri/README.md) |
+| 2026-12-19 | Tauri v1.0.9 全量审查与 M1/M2/M3 Medium 修复（基线 `581016e`） | 主审 Request Changes（3 Medium、4 Low）；独立审查员对后端 Approve（3 Low） | M1、M2、M3 已通过 PR #61 合并（`cb7538f`）修复；L1–L4 为未处理的 Low；独立审查复核 Approve；详见目录入口 | [2026-12-19-tauri/README.md](2026-12-19-tauri/README.md) |
 
 ## 约定
 
