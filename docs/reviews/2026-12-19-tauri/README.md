@@ -1,28 +1,28 @@
 # 2026-12-19 Tauri v1.0.9 全量审查与 Medium 修复
 
-本目录是这一轮审查的唯一入口。**主报告记录修复前的审查快照；M1、M2、M3 已随后在未提交的工作区改动中修复，状态以本页为准。**
+本目录是这一轮审查的唯一入口。**主报告记录修复前的审查快照；M1、M2、M3 已在 PR #61 中修复并合并（merge commit `cb7538f`），状态以本页为准。**
 
 ## 一眼看状态
 
 - 基线：`581016e`（`v1.0.9-2-g581016e`，即 v1.0.9 加两个依赖 lockfile 更新）；版本五载体仍为 `1.0.9`，尚未打新 tag。
 - 主审（修复前）：**Request Changes**，0 Critical / 0 High / **3 Medium / 4 Low**。
 - 独立审查员（单路只读后端与安全边界）：修复前 **Approve**，3 条 Low。
-- 2026-12-19 后续修复：**M1、M2、M3 已全部完成**，位于当前未提交工作区；改动、验证与残余见下。
+- 2026-12-19 后续修复：**M1、M2、M3 已全部完成**，随 PR #61 合并（merge commit `cb7538f`）；改动、验证与残余见下。
 - 独立审查员对修复改动复核：**最终 Approve**。首轮 3 条 Low 中，L1 已修，L3 已补文档，L2 接受为低风险残余。
 
 ## 发现与处置总表
 
 | ID | 级别 | 来源 | 问题 | 当前状态 |
 | --- | --- | --- | --- | --- |
-| M1 | Medium（隐私/契约） | 主审 | 关闭登录窗或 Clear 不清 WebView2 console session；重开可再次读到旧 token；docs 声称关闭即结束会话 | **已修（工作区）**：登录窗改为 InPrivate；旧默认 profile 一次性清理并写 marker；Clear 提示与 AGENTS/PLAN/README/SECURITY/CHANGELOG 已同步；README/PLAN 注明 WebView2 Runtime ≥ 101.0.1210.39 |
-| M2 | Medium（安全边界） | 主审 | 登录 hook 对 console 文档内任意 `fetch`/XHR 的 Bearer 都上报，不检查目标 origin | **已修（工作区）**：仅捕获 `https://platform.deepseek.com` 同源请求；补齐 Request/URL/HeadersInit/XHR 形状；`tests/frontend/login-hook.test.ts` 7 条行为测试；安全/隐私文档已同步 |
-| M3 | Medium（工程风险） | 主审 | CI 不校验 Tauri JS/Rust 兼容；Dependabot 可单边升 `tauri` crate 而 JS 被 hold 在 2.12.x | **已修（工作区）**：`scripts/release/check_versions.py` 新增三方 major.minor 一致性门禁（已被 gates/CI/release 调用）；Dependabot hold cargo `tauri` minor/major；正反例已验证 |
+| M1 | Medium（隐私/契约） | 主审 | 关闭登录窗或 Clear 不清 WebView2 console session；重开可再次读到旧 token；docs 声称关闭即结束会话 | **已修（PR #61 已合并）**：登录窗改为 InPrivate；旧默认 profile 一次性清理并写 marker；Clear 提示与 AGENTS/PLAN/README/SECURITY/CHANGELOG 已同步；README/PLAN 注明 WebView2 Runtime ≥ 101.0.1210.39 |
+| M2 | Medium（安全边界） | 主审 | 登录 hook 对 console 文档内任意 `fetch`/XHR 的 Bearer 都上报，不检查目标 origin | **已修（PR #61 已合并）**：仅捕获 `https://platform.deepseek.com` 同源请求；补齐 Request/URL/HeadersInit/XHR 形状；`tests/frontend/login-hook.test.ts` 7 条行为测试；安全/隐私文档已同步 |
+| M3 | Medium（工程风险） | 主审 | CI 不校验 Tauri JS/Rust 兼容；Dependabot 可单边升 `tauri` crate 而 JS 被 hold 在 2.12.x | **已修（PR #61 已合并）**：`scripts/release/check_versions.py` 新增三方 major.minor 一致性门禁（已被 gates/CI/release 调用）；Dependabot hold cargo `tauri` minor/major；正反例已验证 |
 | L1 | Low | 独立审查员 | CLI 版本检查并发时旧 local 结果晚到可覆盖新结果 | **未修**（保留为后续 Low）；见主报告 L1 |
 | L2 | Low | 独立审查员 | 启动 autostart 自愈按旧快照可把刚关闭的自启写回 | **未修**（保留为后续 Low）；见主报告 L2 |
 | L3 | Low | 独立审查员 | 设置/自启持久化失败完全无声，UI 却显示已保存 | **未修**（保留为后续 Low）；见主报告 L3 |
 | L4 | Low | 主审 | 初始 tab 恢复后未重算 header stamp，极端竞态下 DeepSeek pane 残留 Kimi stamp | **未修**（保留为后续 Low）；见主报告 L4 |
 
-## 修复明细（2026-12-19，未提交）
+## 修复明细（2026-12-19，PR #61）
 
 ### M2 — hook 捕获范围收紧
 

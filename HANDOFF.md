@@ -1,13 +1,13 @@
 # HANDOFF — Quota Tray
 
-> 快照：**2026-12-19（P2 已提 PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61)，待合并；M1 实机验收已通过）**。最新发布仍是 **v1.0.9**（2026-12-06，Latest）；`main` 的 HEAD 为 `e0269bf`（#58–#60 三个依赖 PR 已合并），PR 分支 `fix/tauri-review-2026-12-19` 在其上提交了 **M1/M2/M3 Medium 修复**、文档归档整理与新增测试，尚未合并、未打新 tag。
+> 快照：**2026-12-19（P2 已合并：PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61)，merge commit `cb7538f`；M1 实机验收已通过）**。最新发布仍是 **v1.0.9**（2026-12-06，Latest）；`main` 已包含 #58–#60 三个依赖 PR 与已合并的 #61（**M1/M2/M3 Medium 修复**、文档归档整理与新增测试），尚未打新 tag。
 > 本文件是进度快照，不是契约；契约在 [PLAN.md](PLAN.md)，代理规则在 [AGENTS.md](AGENTS.md)，文档统一入口见 [docs/README.md](docs/README.md)。
 > 不在这里维护 `main` 的 40 位 SHA：需要时用 `git log --oneline -1`，`scripts/check_docs.py` 会拒绝手写 SHA。发布历史见 [CHANGELOG.md](CHANGELOG.md)；更早的交接流水账见 [docs/HANDOFF-archive.md](docs/HANDOFF-archive.md)。本轮审查与修复的完整状态见 [docs/reviews/2026-12-19-tauri/README.md](docs/reviews/2026-12-19-tauri/README.md)。
 
 ## 现在的位置
 
 - 最新发布 **v1.0.9**；五个版本载体仍为 `1.0.9`。`CHANGELOG.md` 顶部现在有 `## [Unreleased]`（M1/M2/M3 修复），发版前需要定版；`v1.0.9` 的已发布记录不变。
-- PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 包含 2026-12-19 Tauri 全量审查的 M1/M2/M3 修复；审查 Low L1–L4 未修；独立审查员已复核 Approve。工作区在 `fix/tauri-review-2026-12-19` 分支，已提交、干净。
+- PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 已 squash merge（merge commit `cb7538f`），包含 2026-12-19 Tauri 全量审查的 M1/M2/M3 修复；审查 Low L1–L4 未修；独立审查员已复核 Approve。`main` 工作区干净；下一步是 P5 发版。
 - 根目录只保留标准项目文档；历史审查在 `docs/reviews/`。`REVIEW-PACK.md` 是可再生的 gitignored 输入包，已删除，不归档；需要外部 reviewer 时用 `python scripts/make_review_pack.py` 重新生成。
 - 当前没有新的发布 tag，也没有自动推送；本轮改动由维护者人工 commit / PR / 发版。
 
@@ -69,11 +69,11 @@
 
 ## 下一步可以做什么（新对话按需选一项）
 
-> 2026-12-19 晚：P1 实机验收已通过、P4 评审稿已出、P2 已提 PR #61（待合并）。工作树在 `fix/tauri-review-2026-12-19` 分支且已提交；`main` 仍 PR-only。先看 `git status` 与本轮 [README](docs/reviews/2026-12-19-tauri/README.md)。建议一个新对话只推进一个 P 项，做完再开下一项。
+> 2026-12-19 晚：P1 实机验收已通过、P4 评审稿已出、P2 已合并（PR #61，`cb7538f`）。`main` 工作区干净；`main` 仍 PR-only。先看 `git status` 与本轮 [README](docs/reviews/2026-12-19-tauri/README.md)。建议一个新对话只推进一个 P 项，做完再开下一项。
 
 ### P1（优先）：实机验收 M1，并收口当前修复
 
-- **状态：已完成（2026-12-19 晚）** — 实机验收通过，记录见 [本轮 README 的实机验收记录](docs/reviews/2026-12-19-tauri/README.md#实机验收记录2026-12-19-晚)；P2 已提 PR #61（待合并）。
+- **状态：已完成（2026-12-19 晚）** — 实机验收通过，记录见 [本轮 README 的实机验收记录](docs/reviews/2026-12-19-tauri/README.md#实机验收记录2026-12-19-晚)；P2 已合并（PR #61）。
 - 目标：确认 InPrivate、旧 profile 一次性清理与 Clear 行为在真实 Windows / DeepSeek 账号上成立。
 - 步骤：
   1. 用当前工作区源码构建（`npx tauri build --no-bundle`），运行 release exe；首次启动等 5 秒以上。
@@ -81,14 +81,14 @@
   3. 登录 DeepSeek → 关闭 `Sign in…` → 重开应回到登录页；点 `Clear` 后重开同样应是干净登录页。
   4. 运行 `--test-login`（访问真实 console，按 AGENTS 说明应输出 `LoginWindow OK` / `LoginWindow capture channel OK`），再做一次正常额度刷新，确认 `Clear` 文案为重新授权。
 - 验收：以上通过后把实机结果记一行到本轮 README 或本文件；失败时保留 `webview.log` 相关行再定位，不进入发版。
-- P1 已通过；P2 已提 PR #61（待合并）。
+- P1 已通过；P2 已合并（PR #61）。
 
-### P2（已提 PR，待合并）：整理待提交内容并提 PR — [#61](https://github.com/shawn-0106t/quota-tray/pull/61)
+### P2（已合并）：整理待提交内容并提 PR — [#61](https://github.com/shawn-0106t/quota-tray/pull/61)
 
-- **状态（2026-12-19 晚）**：分支 `fix/tauri-review-2026-12-19` 已提交并推送，PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 待 CI / review / 合并；待 `bash scripts/gates.sh` 全绿（见“验证状态”）。
+- **状态（2026-12-19 晚）**：PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 已 squash merge（merge commit `cb7538f`），分支已删；本地 `bash scripts/gates.sh` 与 GitHub checks 全绿（Build & test windows-latest、gitleaks、CodeQL），工作区在 `main` 且干净。
 - 原始审查文本按用户决定**脱敏后入库**：仅把本机工作区前缀改为仓库相对链接，正文未改，入口 README 注明。
 - PR 描述已链接本轮审查归档，写明 M1 实机结果、独立审查 Approve，并注明 Low L1–L4 未修。不要在本 PR 顺手改 Low。
-- 合并后进入 P5（发版）。
+- 下一步：P5（发版）。
 
 ### P3（后续 cleanup PR，建议独立提交）：修 Low 与 deferred polish
 
