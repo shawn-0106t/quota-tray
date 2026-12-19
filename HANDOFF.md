@@ -1,17 +1,17 @@
 # HANDOFF — Quota Tray
 
-> 快照：**2026-12-19（P2 进行中：工作区未提交；M1 实机验收已通过）**。最新发布仍是 **v1.0.9**（2026-12-06，Latest）；HEAD 为 `e0269bf`（#58–#60 三个依赖 PR 已合并），工作区在其上包含 **M1/M2/M3 Medium 修复**、文档归档整理与新增测试，尚未 commit、未打新 tag。
+> 快照：**2026-12-19（P2 已提 PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61)，待合并；M1 实机验收已通过）**。最新发布仍是 **v1.0.9**（2026-12-06，Latest）；`main` 的 HEAD 为 `e0269bf`（#58–#60 三个依赖 PR 已合并），PR 分支 `fix/tauri-review-2026-12-19` 在其上提交了 **M1/M2/M3 Medium 修复**、文档归档整理与新增测试，尚未合并、未打新 tag。
 > 本文件是进度快照，不是契约；契约在 [PLAN.md](PLAN.md)，代理规则在 [AGENTS.md](AGENTS.md)，文档统一入口见 [docs/README.md](docs/README.md)。
 > 不在这里维护 `main` 的 40 位 SHA：需要时用 `git log --oneline -1`，`scripts/check_docs.py` 会拒绝手写 SHA。发布历史见 [CHANGELOG.md](CHANGELOG.md)；更早的交接流水账见 [docs/HANDOFF-archive.md](docs/HANDOFF-archive.md)。本轮审查与修复的完整状态见 [docs/reviews/2026-12-19-tauri/README.md](docs/reviews/2026-12-19-tauri/README.md)。
 
 ## 现在的位置
 
 - 最新发布 **v1.0.9**；五个版本载体仍为 `1.0.9`。`CHANGELOG.md` 顶部现在有 `## [Unreleased]`（M1/M2/M3 修复），发版前需要定版；`v1.0.9` 的已发布记录不变。
-- 当前工作区是待提交状态：修复了 2026-12-19 Tauri 全量审查的 M1/M2/M3；审查 Low L1–L4 未修；独立审查员已复核 Approve。
+- PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 包含 2026-12-19 Tauri 全量审查的 M1/M2/M3 修复；审查 Low L1–L4 未修；独立审查员已复核 Approve。工作区在 `fix/tauri-review-2026-12-19` 分支，已提交、干净。
 - 根目录只保留标准项目文档；历史审查在 `docs/reviews/`。`REVIEW-PACK.md` 是可再生的 gitignored 输入包，已删除，不归档；需要外部 reviewer 时用 `python scripts/make_review_pack.py` 重新生成。
 - 当前没有新的发布 tag，也没有自动推送；本轮改动由维护者人工 commit / PR / 发版。
 
-## 本轮未提交改动（2026-12-19）
+## 本轮改动（2026-12-19，PR #61）
 
 - **M2（登录 hook 捕获范围，已修）**：`HOOK_JS` 只把 console 同源请求的 `Authorization: Bearer …` 当候选 token；支持 fetch 的字符串/`URL`/`Request` 输入与 `Headers`/pairs/普通对象三种 HeadersInit 形状，XHR 在 `open` 记录 URL 后过滤，仍保留 `localStorage.userToken` 兜底。新增 `tests/frontend/login-hook.test.ts` 7 条行为测试，直接执行 `login.rs` 的真实注入源码。`SECURITY.md`/README/AGENTS/PLAN 已同步。
 - **M3（Tauri 兼容门禁，已修）**：`scripts/release/check_versions.py` 现在还要求 Rust `tauri` 与 `@tauri-apps/api`、`@tauri-apps/cli` 的 major.minor 一致（gates/CI/release 均已调用）；`.github/dependabot.yml` hold 住 cargo `tauri` 的 minor/major。当前版本 `tauri 2.12.7 / api 2.12.5 / cli 2.12.6` 通过；临时副本将任一方改到 2.13 均按预期失败。
@@ -69,11 +69,11 @@
 
 ## 下一步可以做什么（新对话按需选一项）
 
-> 工作区是真正的待提交成果：不要 `git reset --hard` / `checkout -- .` / `clean -fd`。先看 `git status` 与本轮 [README](docs/reviews/2026-12-19-tauri/README.md)。建议一个新对话只推进一个 P 项，做完再开下一项。
+> 2026-12-19 晚：P1 实机验收已通过、P4 评审稿已出、P2 已提 PR #61（待合并）。工作树在 `fix/tauri-review-2026-12-19` 分支且已提交；`main` 仍 PR-only。先看 `git status` 与本轮 [README](docs/reviews/2026-12-19-tauri/README.md)。建议一个新对话只推进一个 P 项，做完再开下一项。
 
 ### P1（优先）：实机验收 M1，并收口当前修复
 
-- **状态：已完成（2026-12-19 晚）** — 实机验收通过，记录见 [本轮 README 的实机验收记录](docs/reviews/2026-12-19-tauri/README.md#实机验收记录2026-12-19-晚)；下一步是 P2。
+- **状态：已完成（2026-12-19 晚）** — 实机验收通过，记录见 [本轮 README 的实机验收记录](docs/reviews/2026-12-19-tauri/README.md#实机验收记录2026-12-19-晚)；P2 已提 PR #61（待合并）。
 - 目标：确认 InPrivate、旧 profile 一次性清理与 Clear 行为在真实 Windows / DeepSeek 账号上成立。
 - 步骤：
   1. 用当前工作区源码构建（`npx tauri build --no-bundle`），运行 release exe；首次启动等 5 秒以上。
@@ -81,15 +81,14 @@
   3. 登录 DeepSeek → 关闭 `Sign in…` → 重开应回到登录页；点 `Clear` 后重开同样应是干净登录页。
   4. 运行 `--test-login`（访问真实 console，按 AGENTS 说明应输出 `LoginWindow OK` / `LoginWindow capture channel OK`），再做一次正常额度刷新，确认 `Clear` 文案为重新授权。
 - 验收：以上通过后把实机结果记一行到本轮 README 或本文件；失败时保留 `webview.log` 相关行再定位，不进入发版。
-- P1 通过后再做 P2。
+- P1 已通过；P2 已提 PR #61（待合并）。
 
-### P2（P1 通过后）：整理待提交内容并提 PR
+### P2（已提 PR，待合并）：整理待提交内容并提 PR — [#61](https://github.com/shawn-0106t/quota-tray/pull/61)
 
-- **先处理原始审查文本**：`docs/reviews/2026-12-19-tauri/*raw.md` 是原样保存的独立审查消息，含本机绝对路径，**不建议直接 commit 进公开仓库**。建议移出仓库或留在本地/私有位置，并从本轮 README 的文件表移除 raw 链接（或改为脱敏后的归档版本/只保留结论）。若坚持入库，先脱敏并复查；当前它们都是未跟踪文件。
-- 检查 `git diff` 与 `git status --short --untracked-files=all`：预期包含 M2/M3/M1 代码、测试、`CHANGELOG.md` 的 `[Unreleased]`、文档整理、旧 `REVIEW-REPORT.md` 删除与 `docs/reviews/2026-12-03-six-domain-review.md` 新增（是移动而非丢失）。目前全部未暂存。
-- 再跑完整门禁（见上文“验证状态”）、`git diff --check`，并用 `scripts/gates.sh` 或分步命令确认全绿。
-- 按仓库 PR-only 流程建分支、commit、提 PR；PR 描述链接本轮 [审查归档](docs/reviews/2026-12-19-tauri/README.md)，写明 M1 实机结果与独立审查 Approve，并注明仍未修的 Low L1–L4。
-- 不要顺手改未修 Low（另开 PR）或「明确不修」清单。
+- **状态（2026-12-19 晚）**：分支 `fix/tauri-review-2026-12-19` 已提交并推送，PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 待 CI / review / 合并；待 `bash scripts/gates.sh` 全绿（见“验证状态”）。
+- 原始审查文本按用户决定**脱敏后入库**：仅把本机工作区前缀改为仓库相对链接，正文未改，入口 README 注明。
+- PR 描述已链接本轮审查归档，写明 M1 实机结果、独立审查 Approve，并注明 Low L1–L4 未修。不要在本 PR 顺手改 Low。
+- 合并后进入 P5（发版）。
 
 ### P3（后续 cleanup PR，建议独立提交）：修 Low 与 deferred polish
 
