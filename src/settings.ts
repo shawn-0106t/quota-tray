@@ -407,13 +407,12 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   el('btn-clear').addEventListener('click', () => {
     // The statuses refresh through `deepseek-credentials-changed`; this note
-    // explains why a usage token can come back afterwards — signing in stores
-    // the token the console already has, which is the point of that window.
+    // tells the user what Clear does not do: the sign-in window is a fresh
+    // InPrivate session, so a new usage token needs a new sign-in.
     invoke('clear_credentials')
       .then(() => {
         const note = el('ds-note');
-        note.textContent =
-          'Cleared. Signing in again stores the usage token the console already has.';
+        note.textContent = 'Cleared. Sign in again to authorize a new usage token.';
         note.dataset.owner = 'clear';
         note.hidden = false;
         reportHeight();

@@ -22,8 +22,12 @@ use crate::polling;
 use crate::recovery;
 use crate::state::AppState;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use webview2_com::ClearBrowsingDataCompletedHandler;
+use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2Profile2, ICoreWebView2_13};
+use windows::core::Interface;
 
 /// Temporary window label. Not part of the recovery set: it is created on
 /// demand and destroyed when it closes (PLAN §4).
@@ -97,6 +101,11 @@ pub fn open(app: &AppHandle) {
         // the rest of the topmost band.
         .always_on_top(true)
         .focused(true)
+        // The sign-in window is the one place this app touches the console's
+        // browser session. InPrivate keeps its cookies/localStorage out of the
+        // persistent profile, so closing the window or Clear discards the
+        // session instead of leaving a console login behind for the next open.
+        .incognito(true)
         // Runs before every document in this webview, including the console's
         // own navigations, so a reload never loses the capture.
         .initialization_script(&hook)
@@ -127,12 +136,123 @@ pub fn open(app: &AppHandle) {
     hide_settings_soon(app);
 }
 
-/// Close the sign-in window for real: it is recreated on the next open, so a
-/// stale console session cannot outlive a sign-in (PLAN §4).
+/// Close the sign-in window for real: it is recreated on the next open, and its
+/// InPrivate session is discarded with it, so a stale console session cannot
+/// outlive a sign-in (PLAN §4). The app's own verified usage token is stored
+/// separately and is unaffected.
 pub fn close(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.close();
     }
+}
+
+/// Releases before the InPrivate switch ran the sign-in window in the default
+/// persistent WebView2 profile, so a console session could survive closing the
+/// window or `Clear`. The new window never reads that profile, but the old
+/// cookies/localStorage should not stay on disk: on the first launch after this
+/// upgrade, clear the default profile once (all four local windows share it;
+/// the app keeps its own state in files, not in browser storage) and drop a
+/// marker beside it so later launches do not clear the cache again.
+const LEGACY_PROFILE_MARKER: &str = "login-profile-cleanup.v1";
+
+pub fn clear_legacy_profile_once(app: &AppHandle) {
+    let Ok(dir) = app.path().app_local_data_dir() else {
+        recovery::log("login: legacy WebView2 profile cleanup skipped (no local data dir)");
+        return;
+    };
+    let marker = dir.join(LEGACY_PROFILE_MARKER);
+    if marker.exists() {
+        return;
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // Let the startup pollers and first window paint settle before asking
+        // WebView2 to clear the profile shared by the local windows.
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        if marker.exists() {
+            return;
+        }
+        let Some(window) = ["main", "settings", "skills", "menu"]
+            .iter()
+            .find_map(|label| handle.get_webview_window(label))
+        else {
+            recovery::log("login: legacy WebView2 profile cleanup deferred (no window)");
+            return;
+        };
+        let (done_tx, done_rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
+        let done_tx = Arc::new(StdMutex::new(Some(done_tx)));
+        let callback_tx = Arc::clone(&done_tx);
+        let started = window.with_webview(move |platform| {
+            let controller = platform.controller();
+            let Ok(core) = (unsafe { controller.CoreWebView2() }) else {
+                if let Some(tx) = done_tx.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    let _ = tx.send(Err("CoreWebView2 unavailable".to_string()));
+                }
+                return;
+            };
+            // Tauri's clear_all_browsing_data() discards the WebView2 completion
+            // callback, so use the same Profile2::ClearBrowsingDataAll directly
+            // and wait for its callback before pinning the one-shot marker.
+            let profile = (|| -> windows::core::Result<ICoreWebView2Profile2> {
+                let profile = unsafe {
+                    core.cast::<ICoreWebView2_13>()?
+                        .Profile()?
+                        .cast::<ICoreWebView2Profile2>()?
+                };
+                Ok(profile)
+            })();
+            let profile = match profile {
+                Ok(profile) => profile,
+                Err(error) => {
+                    if let Some(tx) = done_tx.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                        let _ = tx.send(Err(format!(
+                            "WebView2 profile/interface unavailable: {error}"
+                        )));
+                    }
+                    return;
+                }
+            };
+            let handler = ClearBrowsingDataCompletedHandler::create(Box::new(move |result| {
+                if let Some(tx) = callback_tx.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    let _ = tx.send(result.map_err(|error| format!("{error}")));
+                }
+                Ok(())
+            }));
+            if let Err(error) = unsafe { profile.ClearBrowsingDataAll(&handler) } {
+                if let Some(tx) = done_tx.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    let _ = tx.send(Err(format!("{error}")));
+                }
+            }
+        });
+        if let Err(error) = started {
+            recovery::log(&format!(
+                "login: legacy WebView2 profile cleanup could not dispatch: {error}"
+            ));
+            return;
+        }
+        match tokio::time::timeout(Duration::from_secs(15), done_rx).await {
+            Ok(Ok(Ok(()))) => {
+                if crate::settings::write_atomic(&marker, "cleared\n") {
+                    recovery::log("login: cleared the legacy WebView2 profile once");
+                } else {
+                    recovery::log(
+                        "login: legacy WebView2 profile cleanup marker could not be written",
+                    );
+                }
+            }
+            Ok(Ok(Err(error))) => {
+                recovery::log(&format!(
+                    "login: legacy WebView2 profile cleanup failed: {error}"
+                ));
+            }
+            Ok(Err(_)) => {
+                recovery::log("login: legacy WebView2 profile cleanup callback was dropped");
+            }
+            Err(_) => {
+                recovery::log("login: legacy WebView2 profile cleanup timed out");
+            }
+        }
+    });
 }
 
 /// Placeholder the per-window nonce is substituted for in `HOOK_JS`.
@@ -470,9 +590,23 @@ const HOOK_JS: &str = r#"
   // per-window nonce the host generated, which a frame cannot read (it lives in
   // this closure, not on `window`) and therefore cannot forge.
   var NONCE = '__QUOTATRAY_NONCE__';
+  var CONSOLE_ORIGIN = 'https://platform.deepseek.com';
+  // A console document can call other origins with their own Authorization
+  // headers. Only values sent to the console's own origin are candidate user
+  // tokens; a third-party Bearer must never be forwarded to DeepSeek for
+  // verification. Resolve relative URLs against the current document and
+  // compare the full origin, never a string prefix.
+  var isConsoleUrl = function (target) {
+    if (target == null || target === '') return false;
+    try {
+      return new URL(String(target), location.href).origin === CONSOLE_ORIGIN;
+    } catch (e) {
+      return false;
+    }
+  };
   window.__quotaTrayCapture = function (payload) {
     try {
-      if (location.origin !== 'https://platform.deepseek.com') return;
+      if (location.origin !== CONSOLE_ORIGIN) return;
       var query = Object.keys(payload).map(function (key) {
         return key + '=' + encodeURIComponent(payload[key]);
       }).join('&');
@@ -488,30 +622,61 @@ const HOOK_JS: &str = r#"
       // EVERY document this window loads, and an SSO / help / ad page carries
       // its own `Authorization: Bearer …`: sending that to DeepSeek would leak
       // a third party's credential and, if it verified, replace the user's.
-      if (location.origin !== 'https://platform.deepseek.com') return;
+      if (location.origin !== CONSOLE_ORIGIN) return;
       var token = value == null ? '' : String(value);
       if (token.length < 20 || token === lastToken) return;
       lastToken = token;
       send({ kind: 'token', token: token });
     } catch (e) {}
   };
-  var fromHeader = function (value) {
-    if (!value) return;
+  var fromHeader = function (value, target) {
+    if (!value || !isConsoleUrl(target)) return;
     var match = /Bearer\s+(\S+)/i.exec(String(value));
     if (match) deliver(match[1]);
   };
+  var captureBearerHeaders = function (headers, target) {
+    if (!headers || !isConsoleUrl(target)) return;
+    // HeadersInit has three standard shapes: Headers (get), a sequence of
+    // [name, value] pairs, or a plain object. Handle all of them so a same-origin
+    // login request is not missed, and compare header names case-insensitively.
+    if (typeof headers.get === 'function') {
+      fromHeader(headers.get('Authorization'), target);
+      return;
+    }
+    if (Array.isArray(headers)) {
+      for (var i = 0; i < headers.length; i += 1) {
+        var pair = headers[i];
+        if (pair && String(pair[0]).toLowerCase() === 'authorization') {
+          fromHeader(pair[1], target);
+        }
+      }
+      return;
+    }
+    if (typeof headers === 'object') {
+      for (var key in headers) {
+        if (
+          Object.prototype.hasOwnProperty.call(headers, key) &&
+          String(key).toLowerCase() === 'authorization'
+        ) {
+          fromHeader(headers[key], target);
+        }
+      }
+    }
+  };
 
-  // 1) The token rides on the console's own requests.
+  // 1) The token rides on the console's own same-origin requests. Headers on
+  //    cross-origin fetches/XHR belong to whatever other service the document
+  //    is calling and are ignored.
   var fetchOriginal = window.fetch;
   if (typeof fetchOriginal === 'function') {
     window.fetch = function (input, init) {
       try {
         var headers = (init && init.headers) || (input && input.headers) || null;
-        var target = typeof input === 'string' ? input : (input && input.url) || '';
-        if (headers) {
-          if (typeof headers.get === 'function') fromHeader(headers.get('Authorization'));
-          else fromHeader(headers.Authorization || headers.authorization);
-        }
+        var target = '';
+        if (typeof input === 'string') target = input;
+        else if (input && typeof input.url === 'string') target = input.url;
+        else if (input != null) target = String(input);
+        if (headers) captureBearerHeaders(headers, target);
         learnUsage(target, headers);
       } catch (e) {}
       return fetchOriginal.apply(this, arguments);
@@ -530,10 +695,20 @@ const HOOK_JS: &str = r#"
   fromStorage();
   [800, 2500, 6000].forEach(function (ms) { setTimeout(fromStorage, ms); });
 
+  var xhrTargets = new WeakMap();
+  var openOriginal = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (method, url) {
+    try {
+      xhrTargets.set(this, url);
+    } catch (e) {}
+    return openOriginal.apply(this, arguments);
+  };
   var setHeader = XMLHttpRequest.prototype.setRequestHeader;
   XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
     try {
-      if (String(name).toLowerCase() === 'authorization') fromHeader(value);
+      if (String(name).toLowerCase() === 'authorization') {
+        fromHeader(value, xhrTargets.get(this));
+      }
     } catch (e) {}
     return setHeader.apply(this, arguments);
   };

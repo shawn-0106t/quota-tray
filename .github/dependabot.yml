@@ -14,6 +14,16 @@ updates:
           - "minor"
           - "patch"
     ignore:
+      # The core tauri crate rides the same major.minor line as
+      # @tauri-apps/api and @tauri-apps/cli. CI and gates.sh do not run
+      # `npx tauri build`, so a standalone minor/major bump could merge green
+      # and only fail the tag-triggered release. Hold it for a coordinated
+      # upgrade (scripts/release/check_versions.py enforces the alignment);
+      # patch releases within 2.12.x are still allowed.
+      - dependency-name: "tauri"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
       # windows 0.101 cannot build against the pinned webview2-com 0.39 / Tauri
       # stack (its COM interfaces keep windows-core 0.62 traits and its own
       # PWSTR type, so .cast() and every PWSTR argument stop matching). Revisit
@@ -36,7 +46,8 @@ updates:
       # major.minor (2.12.x): `npx tauri build` refuses a mismatch, and the
       # CI gates never run `tauri build`, so only the tag-triggered release
       # would catch a bump (2026-12-06, first v1.0.8 attempt). Remove both
-      # entries when the crate is upgraded together with the JS packages.
+      # entries when the crate (held in the cargo block above) is upgraded
+      # together with the JS packages.
       - dependency-name: "@tauri-apps/api"
         versions: [">=2.13.0"]
       - dependency-name: "@tauri-apps/cli"

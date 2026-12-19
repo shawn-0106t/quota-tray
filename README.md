@@ -13,6 +13,8 @@ account of its own, no telemetry.
 
 English | [中文](#中文)
 
+Documentation map: [docs/README.md](docs/README.md) — user docs, current state, contracts, contributor guides and review archive in one place.
+
 | Light | Dark |
 | --- | --- |
 | ![Both panel tabs and the settings window, light theme](docs/screenshot-light.png) | ![Both panel tabs and the settings window, dark theme](docs/screenshot-dark.png) |
@@ -42,7 +44,9 @@ bottom-right corner.
 ## Requirements
 
 - Windows 10 or 11, x64. The WebView2 runtime is required (preinstalled on
-  Windows 11 and current Windows 10).
+  Windows 11 and current Windows 10); the InPrivate sign-in window needs
+  WebView2 Runtime **101.0.1210.39 or newer**, which current Evergreen installs
+  satisfy.
 - **Kimi tab**: the Kimi Code CLI, signed in on the same machine — the app reads
   its OAuth token from `~/.kimi-code/`.
 - **DeepSeek tab**: a DeepSeek API key (for the balance) and/or a signed-in
@@ -65,10 +69,13 @@ run it. It is a single portable exe — no installer, no service, no admin right
     a token) restores them. Kimi's token is not in the folder at all — it stays in
     `~/.kimi-code/`, so the target machine needs the Kimi Code CLI signed in.
   - **The browser profile does not.** The WebView2 profile stays in
-    `%LOCALAPPDATA%\com.shawnqi.quotatray`. Nothing the app reads back lives there —
-    theme, interval, tab, credentials and caches are all in the files above — it is
-    the browser's own store (its cache, plus whatever the console page kept), so
-    portable mode is not a "leave no trace on the host" claim.
+    `%LOCALAPPDATA%\com.shawnqi.quotatray`. The `Sign in…` window runs in an
+    InPrivate session, so closing it or `Clear` discards the console login; the
+    app's own theme, interval, tab, credentials and caches all live in the files
+    above, not in browser storage. The profile still holds the local windows'
+    browser cache, and the first launch after upgrading from a pre-InPrivate build
+    clears the legacy profile once, so portable mode is not a "leave no trace on
+    the host" claim.
 - **Start with Windows**: *Settings → Launch at Windows startup* writes a value
   under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` — user scope only. The
   value holds the exe path; after moving the folder, the next start repairs it
@@ -105,10 +112,13 @@ local to this machine. The Kimi quota API carries no token data at all.
   (or beside the exe in portable mode). Values are encrypted with Windows DPAPI
   and sealed behind a `dpapi:` prefix; key names stay readable. A credential set
   captured by another Windows account does not decrypt, which is intended.
-- The `Sign in…` window loads `platform.deepseek.com` in a temporary WebView2
-  window and gives that page **no** Tauri IPC surface: the only thing leaving it
-  is a cancelled navigation carrying a candidate token, which is verified with a
-  real request before it replaces the stored one.
+- The `Sign in…` window loads `platform.deepseek.com` in a temporary **InPrivate**
+  WebView2 window and gives that page **no** Tauri IPC surface. Only the console's
+  own same-origin `Authorization: Bearer …` values are candidates; closing the
+  window or `Clear` discards the console session. The cancelled capture navigation
+  also carries the sanitized `usage` request URL shape and `x-app-version` value
+  used for endpoint learning — never the raw `Authorization` header. A candidate
+  token is verified with a real request before it replaces the stored one.
 - Nothing is logged beyond local diagnostics: `webview.log` and the Kimi usage
   index record counts and states, never tokens, keys or message content. The app
   talks only to `api.kimi.com`, `api.deepseek.com`, `platform.deepseek.com` and
@@ -169,8 +179,9 @@ One Tauri 2 app: `src/` holds the four pages (vanilla TS/CSS, one entry per
 window), `src-tauri/src/` the Rust backend (credentials, quota, DeepSeek client
 and parser, two pollers, tray, windows, WebView2 recovery), `demo/` the frozen
 design references and the zero-dependency review tooling, `docs/` the inherited
-behaviour spec and the archived progress history. `AGENTS.md` carries the file-by-
-file map — this table used to repeat it and drifted.
+behaviour spec, the [documentation map](docs/README.md), the archived progress
+history and the [review archive](docs/reviews/README.md). `AGENTS.md` carries the
+file-by-file map — this table used to repeat it and drifted.
 
 ## Limitations
 
@@ -196,6 +207,8 @@ MIT — see [LICENSE](LICENSE). Quota Tray merges two earlier MIT projects
 
 ## 中文
 
+文档导航：[docs/README.md](docs/README.md) —— 用户文档、当前状态、契约、开发指南与审查归档的统一入口。
+
 一个托盘图标，两块额度：**Kimi Code** 套餐用量与 **DeepSeek** 余额，收在同一个
 424 px 面板里，用 tab 切换。Windows 10/11，免安装，不自建账号，无遥测。
 
@@ -219,7 +232,9 @@ Topped up 金额）；每个模型一行，含本月消费、token 份额条、�
 
 ### 运行要求
 
-- Windows 10 / 11 x64，需要 WebView2 运行时（Win11 与较新的 Win10 已自带）。
+- Windows 10 / 11 x64，需要 WebView2 运行时（Win11 与较新的 Win10 已自带）；
+  InPrivate 登录窗需要 WebView2 Runtime **101.0.1210.39 或更高版本**（当前
+  Evergreen 安装均满足）。
 - **Kimi 页**：本机装好并已登录 Kimi Code CLI——程序从 `~/.kimi-code/` 读它的
   OAuth token。
 - **DeepSeek 页**：DeepSeek API Key（查余额）和/或已登录的网页会话（查用量）。
@@ -239,9 +254,11 @@ Topped up 金额）；每个模型一行，含本月消费、token 份额条、�
     `Unreadable — re-enter`，重新登录（或粘贴 token）即可恢复。Kimi 的 token 根本不在
     这个目录，它在 `~/.kimi-code/`，所以目标机器仍需已登录 Kimi Code CLI。
   - **浏览器 profile 不跟着走。** WebView2 的 profile 仍在
-    `%LOCALAPPDATA%\com.shawnqi.quotatray`。程序读回来的东西都不在那里——主题、刷新间隔、
-    选中的 tab、凭证、缓存都在上面那些文件里——它是浏览器自己的存储（缓存，以及控制台页面
-    留在里面的东西），所以便携模式不是「在宿主机上零残留」的承诺。
+    `%LOCALAPPDATA%\com.shawnqi.quotatray`。`Sign in…` 窗使用 InPrivate 会话，
+    关闭它或点 `Clear` 后不保留 console 登录态；主题、刷新间隔、选中的 tab、凭证和
+    缓存都在上面那些文件里，不在浏览器存储中。该目录仍保存本机窗口的浏览器缓存；
+    从旧版（登录窗未使用 InPrivate）升级后的首次启动会一次性清理旧 profile，所以
+    便携模式仍不是「在宿主机上零残留」的承诺。
 - **开机自启**：*Settings → Launch at Windows startup* 只写
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，仅当前用户。值里是 exe 路径；
   目录搬走后，下一次启动会自动修回当前路径（健康的值不动）。
@@ -272,9 +289,12 @@ Kimi 的缓存 / 解码是**本机**数字。Kimi 的额度接口本身没有任
 - DeepSeek 凭证存在 `%APPDATA%\QuotaTray\shared\deepseek-credentials.json`（便携模式则在
   exe 同级），值用 Windows DPAPI 加密、以 `dpapi:` 前缀标记，键名保持可读。
   换个 Windows 账号拷过去解不开——这是有意的。
-- `Sign in…` 窗加载 `platform.deepseek.com`，是临时窗口，且**不给该页面任何 Tauri
-  IPC 命令面**：离开页面的只有一次被取消的导航，携带候选 token，且必须先通过一次
-  真实请求验证才会替换已存凭证。
+- `Sign in…` 窗加载 `platform.deepseek.com`，是临时 **InPrivate** WebView2 窗，且
+  **不给该页面任何 Tauri IPC 命令面**；只捕获 console 自己同源请求的
+  `Authorization: Bearer …` 作为候选 token，关闭窗口或 `Clear` 会结束该 console
+  会话。被取消的捕获导航还会携带脱敏后的 `usage` 请求 URL 形状与 `x-app-version`
+  用于端点学习，但不会带出原始 `Authorization` 头。候选 token 必须先通过一次真实
+  请求验证才会替换已存凭证。
 - 不记录 token、密钥、对话内容：`webview.log` 与本机用量索引只有计数与状态，
   里面没有它们，`--test-*` 也只打印状态。
   程序只访问 `api.kimi.com`、`api.deepseek.com`、`platform.deepseek.com` 与

@@ -1,5 +1,7 @@
 # Code Review Report: Quota Tray (fix/six-domain-review)
 
+> **归档说明（2026-12-19 移入 `docs/reviews/`）**：这是历史审查报告的快照，不是现行契约。其提出的 H2、M1–M5、L1–L5、L7、L8 已在后续版本处理，L6 明确不改，H1 记录为既定例外；处置见 [CHANGELOG.md](../../CHANGELOG.md) 与 [HANDOFF.md](../../HANDOFF.md)。文首 `Source: REVIEW-PACK.md` 是生成时使用的输入包名（gitignored，不归档，需要时用 `scripts/make_review_pack.py` 重新生成）。
+
 - Source: `REVIEW-PACK.md`
 - Verdict: **Request Changes**
 - Severity scale: High / Medium / Low（沿用 pack 内定义）

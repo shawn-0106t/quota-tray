@@ -962,6 +962,10 @@ pub fn run() {
             // failure during startup is still queued for the coordinator.
             recovery::install_all(&handle);
             recovery::start(&handle);
+            // InPrivate replaced the sign-in window's old shared profile; wipe
+            // that legacy profile once so a pre-upgrade console session cannot
+            // stay on disk (see login::clear_legacy_profile_once).
+            login::clear_legacy_profile_once(&handle);
             // A tray icon is this app's only entry point, but a shell that is
             // still starting (an Explorer restart, a session that has not
             // finished logging in) must not abort the process: swallow the
