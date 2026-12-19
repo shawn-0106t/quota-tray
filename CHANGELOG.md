@@ -5,6 +5,48 @@ All notable changes to Quota Tray are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each section carries
 the English notes first, then the Chinese mirror.
 
+## [Unreleased]
+
+### Changed
+
+- The DeepSeek sign-in window now runs in a WebView2 **InPrivate** session, so
+  closing it or `Clear` discards the console session. On the first launch after
+  upgrading from a pre-InPrivate build, the app clears the legacy shared WebView2
+  profile once (`login-profile-cleanup.v1` marker). The Clear confirmation now
+  asks the user to sign in again for a new usage token.
+- The sign-in hook captures `Authorization: Bearer …` only from same-origin
+  console requests; cross-origin fetch/XHR headers are ignored before
+  verification. Fetch (including `URL`, `Request` and `HeadersInit` shapes), XHR
+  and localStorage cases are pinned in `tests/frontend/login-hook.test.ts`.
+- Documentation is consolidated: `docs/README.md` is the map, review snapshots
+  live under `docs/reviews/`, `HANDOFF.md` records the current uncommitted state,
+  and the stale generated `REVIEW-PACK.md` was removed (regenerate on demand).
+
+### Fixed
+
+- `scripts/release/check_versions.py` now also requires the Rust `tauri` crate and
+  `@tauri-apps/api` / `@tauri-apps/cli` to share one major.minor line;
+  `.github/dependabot.yml` holds cargo `tauri` minor/major for coordinated
+  upgrades so a standalone bump cannot pass CI and fail only the tag-triggered
+  release build.
+
+### 中文
+
+- **调整**：DeepSeek 登录窗改用 WebView2 **InPrivate** 会话，关闭窗口或 `Clear`
+  即丢弃 console 登录态；从旧版（登录窗未使用 InPrivate）升级后的首次启动会一次性
+  清理旧的共享 WebView2 profile（`login-profile-cleanup.v1` marker）。Clear 成功
+  提示改为要求重新登录以授权新的 usage token。
+- **修复**：登录 hook 只捕获 console 自己同源请求的 `Authorization: Bearer …`，
+  跨源 fetch/XHR 的请求头在验证前忽略；fetch、Request、XHR 与 localStorage 场景由
+  `tests/frontend/login-hook.test.ts` 覆盖。
+- **文档**：新增 `docs/README.md` 文档导航，历史审查归档到 `docs/reviews/`，
+  `HANDOFF.md` 更新为当前未提交状态，并删除过期的生成物 `REVIEW-PACK.md`（需要时
+  再生成）。
+- **工程**：`scripts/release/check_versions.py` 新增 Rust `tauri` crate 与
+  `@tauri-apps/api`、`@tauri-apps/cli` 的 major.minor 一致性检查；
+  `.github/dependabot.yml` hold 住 cargo `tauri` 的 minor/major，避免单独 bump
+  通过 CI 却只在 tag 发版构建失败。
+
 ## [1.0.9] — 2026-12-06
 
 ### Added

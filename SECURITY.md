@@ -29,12 +29,16 @@ The threat model is small on purpose; these are the boundaries worth checking.
   with Windows DPAPI (`dpapi:` prefix, keys readable). They are sent only to
   `api.deepseek.com` and `platform.deepseek.com`. A DPAPI blob does not decrypt under
   another Windows account — that is intentional.
-- **The DeepSeek sign-in window** loads `platform.deepseek.com` and is given **no** Tauri
-  IPC surface: the only thing that leaves that page is a cancelled navigation carrying a
-  candidate token. Two gates hold that channel: the sender checks the document's own
-  origin (an SSO or help page's `Bearer` header is ignored, and so is a call to the
-  exposed sender from such a frame), and every capture must carry the per-window nonce
-  the host injected — it lives in the hook's closure, not on `window`, so a frame that
+- **The DeepSeek sign-in window** loads `platform.deepseek.com` in a temporary
+  **InPrivate** WebView2 session and is given **no** Tauri IPC surface. Closing the
+  window or `Clear` discards that console session; the first launch after upgrading
+  from a pre-InPrivate build clears the legacy shared profile once. Only the console
+  document's own same-origin `Authorization: Bearer …` headers are candidates — a
+  `Bearer` header on a fetch/XHR to any other origin is ignored before verification.
+  The cancelled capture navigation also carries the sanitized `usage` request URL
+  shape and `x-app-version` needed for endpoint learning, never the raw
+  `Authorization` header. Every capture must carry the per-window nonce the host
+  injected — it lives in the hook's closure, not on `window`, so a frame that
   navigates to the scheme on its own cannot produce it. The token is verified with a
   real request before it replaces the stored one.
 - **The four app windows** (panel, settings, skills, tray menu) are local pages and each
@@ -100,9 +104,15 @@ visual problems (a normal issue is fine).
 - **DeepSeek 凭证**存在 `shared_dir()/deepseek-credentials.json`（`%APPDATA%\QuotaTray\shared`；便携模式则是 exe 目录），值经 Windows DPAPI
   加密（`dpapi:` 前缀，键名明文），只发往 `api.deepseek.com` 与
   `platform.deepseek.com`。DPAPI 密文换一个 Windows 账号解不开——这是有意的。
-- **DeepSeek 登录窗**加载 `platform.deepseek.com`，且**不给**该页面任何 Tauri IPC
-  命令面：离开页面的只有一次被取消的导航，携带候选 token，且必须先通过一次真实请求
-  验证才会替换已存凭证。
+- **DeepSeek 登录窗**加载 `platform.deepseek.com`，使用临时 **InPrivate** WebView2
+  会话，且**不给**该页面任何 Tauri IPC 命令面；关闭窗口或 `Clear` 会丢弃该 console
+  会话，从旧版（登录窗未使用 InPrivate）升级后的首次启动会一次性清理旧的默认
+  profile。只把 console 文档自己同源请求的 `Authorization: Bearer …` 当作候选
+  token——发往其他 origin 的 fetch/XHR 的 `Bearer` 会在验证前被忽略。被取消的捕获
+  导航还会携带脱敏后的 `usage` 请求 URL 形状与 `x-app-version` 用于端点学习，但不会
+  带出原始 `Authorization` 头。每次捕获还必须携带宿主注入的 per-window nonce（保存在
+  hook 的闭包里而不是 `window` 上，非注入帧自行导航到该 scheme 无法伪造）。候选 token
+  必须先通过一次真实请求验证才会替换已存凭证。
 - **没有遥测，也没有任何自动安装**。程序做两次互不相干的版本检查，各自都是一次匿名 GET，
   不带任何用户或本机信息：一次比较本机 Kimi CLI 版本与它自己的最新 release，另一次比较
   Quota Tray 自身的构建版本与本仓库最新已发布的 release。两者都不下载、不执行——有新版本

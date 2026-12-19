@@ -9,4 +9,5 @@
 // Add new test files to the imports below.
 
 import './format.test.ts';
+import './login-hook.test.ts';
 import './view.test.ts';

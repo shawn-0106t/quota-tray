@@ -105,6 +105,9 @@ This project keeps both languages in one file rather than a `.zh-CN` companion:
 - `PLAN.md` / `HANDOFF.md` are in Chinese; `AGENTS.md` is in English; `docs/SPEC.md` is the
   inherited Chinese spec (the English mirror was dropped; one copy keeps the
   chapter numbers honest).
+- `docs/README.md` is the documentation map (current state, contracts, guides and
+  archive); `docs/reviews/` holds historical review snapshots — never a contract, and
+  each review directory's `README.md` is its status entry point.
 
 A behaviour change updates `PLAN.md` (the contract), `AGENTS.md` (the traps worth
 remembering) and `CHANGELOG.md` in the same PR.
@@ -227,6 +230,8 @@ PYTHONUTF8=1 python demo/check_contrast.py    # 读 theme.css；所有对必须�
 - `CHANGELOG.md` —— 每个 release 一节，英文在前、中文镜像在后。
 - `PLAN.md` / `HANDOFF.md` 为中文，`AGENTS.md` 为英文；`docs/SPEC.md` 是继承来的中文
   规格（英文镜像已删除：两份 720 行的副本只会互相漂）。
+- `docs/README.md` 是文档导航（当前状态、契约、指南与归档的统一入口）；
+  `docs/reviews/` 只存历史审查快照（不是契约），每轮审查以该目录的 `README.md` 为状态入口。
 
 行为变更要在同一个 PR 里同时更新 `PLAN.md`（契约）、`AGENTS.md`（值得记的坑）与
 `CHANGELOG.md`。
