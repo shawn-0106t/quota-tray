@@ -1,6 +1,6 @@
 # HANDOFF — Quota Tray
 
-> 快照：**2026-12-19（P2 已合并：PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61)，merge commit `cb7538f`；M1 实机验收已通过）**。最新发布仍是 **v1.0.9**（2026-12-06，Latest）；`main` 的 HEAD 为 `cb7538f`，包含 #58–#60 三个依赖 PR 与已合并的 #61（**M1/M2/M3 Medium 修复**、文档归档整理与新增测试），尚未打新 tag。
+> 快照：**2026-12-19（P2 已合并：PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61)，merge commit `cb7538f`；M1 实机验收已通过）**。最新发布仍是 **v1.0.9**（2026-12-06，Latest）；`main` 已包含 #58–#60 三个依赖 PR 与已合并的 #61（**M1/M2/M3 Medium 修复**、文档归档整理与新增测试），尚未打新 tag。
 > 本文件是进度快照，不是契约；契约在 [PLAN.md](PLAN.md)，代理规则在 [AGENTS.md](AGENTS.md)，文档统一入口见 [docs/README.md](docs/README.md)。
 > 不在这里维护 `main` 的 40 位 SHA：需要时用 `git log --oneline -1`，`scripts/check_docs.py` 会拒绝手写 SHA。发布历史见 [CHANGELOG.md](CHANGELOG.md)；更早的交接流水账见 [docs/HANDOFF-archive.md](docs/HANDOFF-archive.md)。本轮审查与修复的完整状态见 [docs/reviews/2026-12-19-tauri/README.md](docs/reviews/2026-12-19-tauri/README.md)。
 
