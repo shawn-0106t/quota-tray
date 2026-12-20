@@ -22,6 +22,8 @@
 
 ## 2. 决策记录（已定，不再讨论）
 
+> 2026-12-20 起，**新的**已定决定用 [docs/adr/README.md](docs/adr/README.md) 的 ADR 记录；本表保留历史决策索引，不迁移、不再追加。
+
 | 决策 | 结论 | 理由 |
 |---|---|---|
 | 技术栈 | Tauri 2 + Rust 后端 + vanilla TS/HTML/CSS | kimi 的体验（滑入动画、失焦隐藏、DPI 规则、WebView2 recovery）只存在于其 `rust/` 版；单 exe ~6MB，WebView2 系统自带，DeepSeek 的登录捕获本来也依赖它 |

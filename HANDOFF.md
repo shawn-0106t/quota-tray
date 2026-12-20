@@ -1,6 +1,6 @@
 # HANDOFF — Quota Tray
 
-> 快照：**2026-12-20 晚（v1.0.10 已发版；`main` 已含 PR #61 的 M1/M2/M3 修复与 PR #63 的 review 归档；4 条 Low 已接受不修）**。最新发布 **v1.0.10**（2026-12-20，Latest）；上一版 v1.0.9（2026-12-06）。[本轮全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
+> 快照：**2026-12-20 晚（v1.0.10 已发版；`main` 已含 PR #61 的 M1/M2/M3 修复与 PR #63 的 review 归档；P4 文档拆分完成；4 条 Low 已接受不修）**。最新发布 **v1.0.10**（2026-12-20，Latest）；上一版 v1.0.9（2026-12-06）。[本轮全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
 > 本文件是进度快照，不是契约；契约在 [PLAN.md](PLAN.md)，代理规则在 [AGENTS.md](AGENTS.md)，文档统一入口见 [docs/README.md](docs/README.md)。
 > 不在这里维护 `main` 的 40 位 SHA：需要时用 `git log --oneline -1`，`scripts/check_docs.py` 会拒绝手写 SHA。发布历史见 [CHANGELOG.md](CHANGELOG.md)；更早的交接流水账见 [docs/HANDOFF-archive.md](docs/HANDOFF-archive.md)。最新全量 review 见 [docs/reviews/2026-12-20-full-review/README.md](docs/reviews/2026-12-20-full-review/README.md)；2026-12-19 的 Tauri 全量审查与修复见 [docs/reviews/2026-12-19-tauri/README.md](docs/reviews/2026-12-19-tauri/README.md)。
 
@@ -54,7 +54,7 @@
 ## 下一轮待办（2026-12-20 更新）
 
 - **Low 已接受不修（2026-12-20 用户决定）**：IR-01..IR-04 与旧 L1–L4 均列入 known accepted，不再作为待办。审查证据与修复建议保留在 [本轮 README](docs/reviews/2026-12-20-full-review/README.md)。
-- v1.0.10 已于 2026-12-20 正式发布（Latest；tag 已推送、三资产已核对、维护者已 Publish）。下一步可选 **P4 文档拆分**，无其它必做项。
+- v1.0.10 已于 2026-12-20 正式发布（Latest；tag 已推送、三资产已核对、维护者已 Publish）。P4 文档拆分也已完成（见下方 P4 段）；无其它必做项。
 
 ## 剩余项
 
@@ -96,7 +96,7 @@
 
 ## 下一步可以做什么（新对话按需选一项）
 
-> 2026-12-20：颜色回退（`242be79`）、重新发起的全量 review 与 **v1.0.10 发版**均已完成；4 条 Low 经用户决定不修，接受为已知遗留。下一步可选 P4 文档拆分；下方旧 P1–P5 记录保留为历史。
+> 2026-12-20：颜色回退（`242be79`）、重新发起的全量 review、**v1.0.10 发版**与 P4 文档拆分均已完成；4 条 Low 经用户决定不修，接受为已知遗留。无其它必做项；下方旧 P1–P5 记录保留为历史。
 
 ### P1（优先）：实机验收 M1，并收口当前修复
 
@@ -128,12 +128,10 @@
 - **deferred**：修 `range_shape` 混合文档边界（建议任一行缺 `buckets` 数组即失败并补 fixture 测试）；补 `biz_data` 多币种限制记录；补 tray tooltip 128 wchar 上限断言。
 - 验收：每项要有“去掉修复会红”的测试，或写明只能手工验证的原因；不要动“明确不修”和已接受的 L2 残余。
 
-### P4（可选，doc 再整理）：拆分过长的 PLAN / AGENTS
+### P4（已完成 2026-12-20）：拆分过长的 PLAN / AGENTS
 
-- **评审稿（2026-12-19，待评审）**：[docs/proposals/2026-12-19-plan-agents-split.md](docs/proposals/2026-12-19-plan-agents-split.md)（只出方案，尚未改现有正文；建议等 P2 合并后再开始 Phase 1）。
-- 现状：设计与规则文档各有约 64 KB，契约与 traps 很长；代码注释、脚本 gate 与大量 `PLAN §…` 引用依赖现有章节，**不能直接推倒重编号**。
-- 建议路线：先加目录/摘要；把**新增**决策用短 ADR 放进 `docs/adr/`（日期 + 编号），旧 PLAN 章节保持链接稳定；逐步把纯历史、背景和长 trap 拆到专题文档，AGENTS 只留入口、最高风险规则与链接。先出拆分方案评审，再分小 PR 实施；每步跑 `python scripts/check_docs.py`。
-- 同时处理审查原文：公开仓库只保留脱敏后的结论/证据摘要，原始对话留在私有位置（同 P2）。
+- **状态**：已按[提案](docs/proposals/2026-12-19-plan-agents-split.md)的默认值完成 Phase 1–4：PLAN 顶部「怎么读」+ 目录、[docs/traps/README.md](docs/traps/README.md) 六领域承接 41 条 trap 原文（AGENTS 只留粗体标题 + 一句话底线 + T 编号链接，约 65 KB → 39 KB）、PLAN §8 流水与 §9 已决条目在 [docs/history/](docs/history/)、[docs/adr/README.md](docs/adr/README.md) 与模板启用（PLAN §2 指向新决定走 ADR）；编号不变。
+- 验证：41/41 trap 正文逐字迁出，PLAN 11 个 `##` 标题不变、`PLAN §` 引用数不减，`check_docs.py` 覆盖 `docs/` 下全部 Markdown 链接；四个阶段逐项 PR 合并（#67–#69 与本轮 Phase 4 PR）。
 
 ### P5（已完成 2026-12-20）：发版 v1.0.10
 
