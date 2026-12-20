@@ -11,6 +11,8 @@
 ## 约定
 
 - 新增审查按 `YYYY-MM-DD-<主题>/` 建目录，目录内 `README.md` 是**唯一入口**：状态总览、已修/未修、验证、残余和文件索引。
-- 原始独立审查消息、原始报告如需保留原样，用 `*-raw.md` 或 `REVIEW-*.md` 命名并在 `README.md` 索引；原始文本的正文不做改动——若生成时带本机绝对路径，可只把路径前缀重写为仓库相对链接（路径脱敏）并在入口注明。
+- 原始独立审查消息、原始报告如需保留原样，用 `*-raw.md` 或 `REVIEW-*.md` 命名并在 `README.md` 索引；原始文本的正文不做改动——若生成时带本机绝对路径，可只把路径前缀重写为仓库相对链接（路径脱敏）并在入口注明。2026-12-20 起所有 Markdown 文档文末统一带 dsh badge；raw 文件里的 badge 行是归档后的模板追加，不算原文改动。
 - `REVIEW-PACK.md` 是 `scripts/make_review_pack.py` 生成的 gitignored 输入包，不归档、不提交；需要时再生成。
 - 已修复内容以 `CHANGELOG.md` 的 `[Unreleased]` 或发布段为准；当前状态与下一步看 `HANDOFF.md`。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

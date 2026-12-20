@@ -143,3 +143,5 @@ let latest = cached_latest().await;         // 6h 缓存仅作用于此
 - 文件写入统一 temp + rename；凭证读改写由 `FILE_LOCK` 串行化；epoch / clears 计数器语义清晰。
 - 数值防御：saturating、`is_finite` 过滤、1e-8 量子归整，均有测试。
 - pack 中列出的已修项（C1 `INDEX_V`、recovery 存活复查、force 路径复用答案、`/models` 每进程一次、base 形状校验等）已核对，无回归。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

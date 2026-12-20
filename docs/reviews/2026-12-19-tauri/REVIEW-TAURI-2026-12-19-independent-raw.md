@@ -57,3 +57,5 @@
 `token-expired` 30 s 重试（明确不改）；login `pending/verifying` 微时序；recovery generation 先 bump 后 destroy；settings 解析失败重置 `auto_start`；`clear_cache`/`save_cache` 微秒级残留与换号缓存门、month amount/cost 共享形状、range 混合行、`usageBase` 单字段、tooltip 128 wchar、app-update 6 h `Instant` 缓存等 PLAN/HANDOFF 已记残余；`skills` 窗口 reload 后停在 Loading 属旧 backlog（未升级为高影响，仅关闭/重开即可恢复）；不弹对话框的「静默吞错」基线与纯风格问题。
 
 - from dsh
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

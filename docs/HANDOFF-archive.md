@@ -409,3 +409,5 @@
 > 状态：**v1.0.3 已定版并合进 `main`（`4150e19`），tag 未推**，所以 Latest 仍是 v1.0.2（2026-11-19 16:07 UTC）。远端 0 个 open PR；两个 Dependabot PR 已合。发版前对 `v1.0.2..main` 的 delta 做了独立只读审查，4 条真问题已修并补了「去掉修复就变红」的测试；CHANGELOG 漏报的两条用户可见修复（`--ink-3`、毫秒 `expires_at`）已补。Slint 线按用户决定走**测试版**通道，不接 v2.0.0 发布线（`spike/HANDOFF.md` §9.2）。`main` 现为 PR-only（管理员也不能直推）。
 >
 > 用户已拍板：只发便携 exe（无安装包）；托盘图标保持纯紫双条；设置窗维持「工作区 90% 上限 + 标题固定、只有 pane 内滚动」；`main` 只接受 PR；**Slint 只作为测试版**。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

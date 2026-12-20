@@ -85,3 +85,5 @@
 | --- | --- | --- |
 | [README.md](README.md) | 本页：状态入口、主审复核、验证、边界 | — |
 | [REVIEW-FULL-2026-12-20-independent-raw.md](REVIEW-FULL-2026-12-20-independent-raw.md) | 独立只读审查员 `full-reviewer-r2` 的完整 closing message：4 Low、4 个 advisories 的可达性、验证与残余 | 正文原样 |
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

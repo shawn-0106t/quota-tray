@@ -358,3 +358,5 @@ PYTHONUTF8=1 python demo/make_readme_shots.py  # 生成上面的截图
 MIT，见 [LICENSE](LICENSE)。Quota Tray 合并了两个此前的 MIT 项目
 （`kimi-planbar-tray` 与 `deepseek-planbar`），完整归属链见 [NOTICE](NOTICE)。
 非官方工具，与 Kimi（月之暗面）和 DeepSeek 均无关联。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

@@ -138,3 +138,5 @@ with a hairline above them, never a box around them.
 - **不要带截图**：仓库里的截图含真实账户数字（余额、模型费用）。本文件是纯文字，
   与现有 case 的格式一致。
 - 来源写 `Quota Tray (MIT, local repo)`，暂无 URL；等仓库公开后可补。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
