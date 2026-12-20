@@ -1,6 +1,6 @@
 # P4 方案（评审稿）：拆分 PLAN.md 与 AGENTS.md
 
-> 日期：2026-12-19。状态：**待评审**。本文只是方案，不是契约，也还没有移动或改写任何现有正文。
+> 日期：2026-12-19。状态：**已接受（2026-12-20）**，按 §7 的建议默认值分阶段实施（`docs/traps/`、6 个领域文件、PLAN §2 留原地、从 Phase 1 开始）。本文只是方案，不是契约。
 > 关联：[HANDOFF.md](../../HANDOFF.md) 的 P4、[docs/README.md](../README.md)、[本轮审查 README](../reviews/2026-12-19-tauri/README.md)。
 
 ## 1. 现状（测量）
@@ -104,5 +104,9 @@ docs/
 2. traps 的粒度：先分 6 个领域文件、每个 ≤ ~8 KB，是否合适？
 3. PLAN §2 的旧决策表：保持原地（建议），还是将来也转成 ADR？
 4. 实施时机：**P2 已合并（PR #61）**，可以从 Phase 1 开始（撰写时 `PLAN.md` / `AGENTS.md` 的 M1/M2/M3 未提交改动已随 PR #61 合并，原先的冲突已消失）——是否同意？
+
+## 8. 实施记录
+
+- 2026-12-20：用户确认继续，按 §7 的建议默认值实施。阶段进度见 [HANDOFF.md](../../HANDOFF.md) 的 P4 段。
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

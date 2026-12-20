@@ -27,6 +27,16 @@ This repository is the merge of two earlier first-party projects: `kimi-planbar-
 
 If code and plan disagree, the plan wins until it is deliberately amended — change `PLAN.md` in the same commit as the behaviour change.
 
+## 按任务读哪里
+
+| 要做的事 | 先读 | 再查 |
+|---|---|---|
+| 接手进度 / 看还剩什么 | `HANDOFF.md` | `docs/README.md`、`git log` |
+| 改 UI、设计或颜色 | `PLAN.md` §3、`demo/ui-demo.html` | `src/theme.css`、`demo/check_contrast.py` |
+| 改行为、数据口径或平台约定 | `PLAN.md` §4–§7 | 上方 `Source of truth` 与下方 `Critical behavioural traps` |
+| 查历史决定、审查与已接受的遗留 | `HANDOFF.md` | `docs/reviews/README.md`、`CHANGELOG.md` |
+| 跑测试、门禁或发版 | `CONTRIBUTING.md`、`PLAN.md` §8 | `scripts/gates.sh`、`.github/workflows/release.yml` |
+
 ## Repository layout
 
 ```

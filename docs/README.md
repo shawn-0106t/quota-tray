@@ -15,9 +15,10 @@
 ## 文档分层
 
 - **现行契约**：[PLAN.md](../PLAN.md)（设计、行为、阶段验收）、[AGENTS.md](../AGENTS.md)（文件地图、代码规范、不可回归 traps）、[SECURITY.md](../SECURITY.md)（威胁模型与边界）。
+- **怎么读**：契约先看 [PLAN.md](../PLAN.md) 顶部的「怎么读」与目录；按任务找入口见 [AGENTS.md](../AGENTS.md) 的「按任务读哪里」。
 - **当前状态**：[HANDOFF.md](../HANDOFF.md) 是快照，只保留现在的位置、当前改动与验证、剩余项与下一步；历史流水账在 [HANDOFF-archive.md](HANDOFF-archive.md)。
 - **长期参考**：[docs/SPEC.md](SPEC.md) 是继承自 Kimi 的原始行为规格（已被 PLAN 取代的部分以 PLAN 为准）；[case-quota-tray-panel.md](case-quota-tray-panel.md) 是设计案例草稿，不是产品契约。
-- **待评审提案**：[proposals/2026-12-19-plan-agents-split.md](proposals/2026-12-19-plan-agents-split.md) 是 PLAN / AGENTS 的拆分方案评审稿（不是契约；是否实施待定）。
+- **已接受的提案**：[proposals/2026-12-19-plan-agents-split.md](proposals/2026-12-19-plan-agents-split.md) 是 PLAN / AGENTS 的拆分方案，2026-12-20 按建议默认值接受并分阶段实施中（不是契约）。
 - **历史存档**：[CHANGELOG.md](../CHANGELOG.md) 记录每个发布版本（`[Unreleased]` 是当前未发布改动）；[reviews/README.md](reviews/README.md) 归档历史审查快照，**不是**现行契约。
 - **生成物**：UI 总览 `demo/ui-demo.html` 由 `demo/build_ui_demo.py` 生成；README 截图由 `demo/make_readme_shots.py` 生成；`REVIEW-PACK.md` 由 `scripts/make_review_pack.py` 按需生成，均不手改（`REVIEW-PACK.md` 不提交、不归档）。
 
