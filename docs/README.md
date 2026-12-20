@@ -9,6 +9,7 @@
 | 第一次使用、安装、升级或查隐私说明 | [README.md](../README.md) | [SECURITY.md](../SECURITY.md) |
 | 接手开发、需要知道现在做到哪一步 | [HANDOFF.md](../HANDOFF.md) | [AGENTS.md](../AGENTS.md) |
 | 要改行为、UI 或数据口径 | [PLAN.md](../PLAN.md) | [AGENTS.md](../AGENTS.md) 的 traps；继承行为看 [SPEC.md](SPEC.md) |
+| 想知道“这条为什么不能改” | [traps/README.md](traps/README.md) | [AGENTS.md](../AGENTS.md) 的 Critical behavioural traps 一句话底线 |
 | 要跑测试、发版或提 PR | [CONTRIBUTING.md](../CONTRIBUTING.md) | [PLAN.md](../PLAN.md) §8、`scripts/gates.sh` |
 | 想回看历史审查结论与修复记录 | [reviews/README.md](reviews/README.md) | 最近一轮：[2026-12-20 全量 review](reviews/2026-12-20-full-review/README.md)；上一轮修复：[2026-12-19 Tauri 全量审查与修复](reviews/2026-12-19-tauri/README.md) |
 
@@ -18,6 +19,7 @@
 - **怎么读**：契约先看 [PLAN.md](../PLAN.md) 顶部的「怎么读」与目录；按任务找入口见 [AGENTS.md](../AGENTS.md) 的「按任务读哪里」。
 - **当前状态**：[HANDOFF.md](../HANDOFF.md) 是快照，只保留现在的位置、当前改动与验证、剩余项与下一步；历史流水账在 [HANDOFF-archive.md](HANDOFF-archive.md)。
 - **长期参考**：[docs/SPEC.md](SPEC.md) 是继承自 Kimi 的原始行为规格（已被 PLAN 取代的部分以 PLAN 为准）；[case-quota-tray-panel.md](case-quota-tray-panel.md) 是设计案例草稿，不是产品契约。
+- **行为陷阱专题**：[docs/traps/README.md](traps/README.md) 是 AGENTS.md 的 Critical behavioural traps 的完整正文（六领域、T01–T41）；每条一句话底线仍在 [AGENTS.md](../AGENTS.md)。
 - **已接受的提案**：[proposals/2026-12-19-plan-agents-split.md](proposals/2026-12-19-plan-agents-split.md) 是 PLAN / AGENTS 的拆分方案，2026-12-20 按建议默认值接受并分阶段实施中（不是契约）。
 - **历史存档**：[CHANGELOG.md](../CHANGELOG.md) 记录每个发布版本（`[Unreleased]` 是当前未发布改动）；[reviews/README.md](reviews/README.md) 归档历史审查快照，**不是**现行契约。
 - **生成物**：UI 总览 `demo/ui-demo.html` 由 `demo/build_ui_demo.py` 生成；README 截图由 `demo/make_readme_shots.py` 生成；`REVIEW-PACK.md` 由 `scripts/make_review_pack.py` 按需生成，均不手改（`REVIEW-PACK.md` 不提交、不归档）。
