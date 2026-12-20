@@ -7,6 +7,8 @@ the English notes first, then the Chinese mirror.
 
 ## [Unreleased]
 
+## [1.0.10] — 2026-12-20
+
 ### Changed
 
 - The DeepSeek sign-in window now runs in a WebView2 **InPrivate** session, so

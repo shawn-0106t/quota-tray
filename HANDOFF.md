@@ -1,23 +1,23 @@
 # HANDOFF — Quota Tray
 
-> 快照：**2026-12-20（本地分支 `feat/kimi-blue-accent`，UI 与图标已改回静紫；全量 review 已完成，4 条 Low 已接受不修；未推送）**。最新发布仍是 **v1.0.9**（2026-12-06，Latest）；`main` 包含已合并的 PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61)（M1/M2/M3 修复）。该分支 2026-12-19 的 Kimi App 蓝改版已回退为静紫，尚未开 PR；[本轮全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
+> 快照：**2026-12-20 晚（v1.0.10 已发版；`main` 已含 PR #61 的 M1/M2/M3 修复与 PR #63 的 review 归档；4 条 Low 已接受不修）**。最新发布 **v1.0.10**（2026-12-20，Latest）；上一版 v1.0.9（2026-12-06）。[本轮全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
 > 本文件是进度快照，不是契约；契约在 [PLAN.md](PLAN.md)，代理规则在 [AGENTS.md](AGENTS.md)，文档统一入口见 [docs/README.md](docs/README.md)。
 > 不在这里维护 `main` 的 40 位 SHA：需要时用 `git log --oneline -1`，`scripts/check_docs.py` 会拒绝手写 SHA。发布历史见 [CHANGELOG.md](CHANGELOG.md)；更早的交接流水账见 [docs/HANDOFF-archive.md](docs/HANDOFF-archive.md)。最新全量 review 见 [docs/reviews/2026-12-20-full-review/README.md](docs/reviews/2026-12-20-full-review/README.md)；2026-12-19 的 Tauri 全量审查与修复见 [docs/reviews/2026-12-19-tauri/README.md](docs/reviews/2026-12-19-tauri/README.md)。
 
 ## 现在的位置
 
-- 最新发布 **v1.0.9**；五个版本载体仍为 `1.0.9`。`CHANGELOG.md` 顶部有 `## [Unreleased]`（PR #61 的 M1/M2/M3 修复），发版前需要定版；`v1.0.9` 的已发布记录不变。
-- PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 已 squash merge（merge commit `cb7538f`），包含 2026-12-19 Tauri 全量审查的 M1/M2/M3 修复；审查 Low L1–L4 未修（已接受为已知遗留，不修）。其后本地分支 `feat/kimi-blue-accent` 有一笔 Kimi App 蓝改版（`664dd5d`）及 2026-12-20 的回退提交，尚未 push；`main` 仍 PR-only。
+- 最新发布 **v1.0.10**（2026-12-20，Latest）；上一版 v1.0.9（2026-12-06）。五个版本载体都是 `1.0.10`；`CHANGELOG.md` 顶部已有 `## [1.0.10] — 2026-12-20` 定稿段，`## [Unreleased]` 为空。
+- PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 已 squash merge（merge commit `cb7538f`），包含 2026-12-19 Tauri 全量审查的 M1/M2/M3 修复；审查 Low L1–L4 未修（已接受为已知遗留，不修）。PR [#63](https://github.com/shawn-0106t/quota-tray/pull/63) 已把 2026-12-20 全量 review 归档合入 `main`（`f19aaec`）；`main` 仍 PR-only。
 - 2026-12-20 重新发起的全量 review 已完成并归档：[2026-12-20 全量 review](docs/reviews/2026-12-20-full-review/README.md)。独立审查员 + 主审结论 **Approve**，0 Critical / 0 High / 0 Medium，**4 Low（IR-01..IR-04）已由用户决定不修，接受为已知遗留**；旧 L1–L4 也接受为已知遗留、不修。
 - 根目录只保留标准项目文档；历史审查在 `docs/reviews/`。`REVIEW-PACK.md` 是可再生的 gitignored 输入包，本轮审查后已删除，不归档；需要外部 reviewer 时用 `python scripts/make_review_pack.py` 重新生成。
-- 当前没有新的发布 tag，也没有自动推送；本轮改动保留在本地提交，尚未 push。
+- v1.0.10 tag 已推送并触发 Draft Release；三资产与 `SHA256SUMS.txt` 核对后，Publish 由维护者人工确认（不要手建 release）。
 
 ## 2026-12-20 颜色回退（本地分支 `feat/kimi-blue-accent`）
 
 - 按用户要求把 UI 与图标改回静紫，撤销 2026-12-19 的 Kimi App 蓝改版（`664dd5d`）。`src/theme.css` 恢复浅色 `--accent #8c74b1`、`--accent-bar #7d61a6`、`--accent-ink #6c5293`、`--tint #8c74b12e`、`--seg-ring #7d61a6`；深色 `--accent #9d88bc`、`--accent-bar #9d88bc`、`--accent-ink #b5abc4`、`--tint #9d88bc26`、`--seg-ring #9d88bc`（18% / 15%）。布局、颜色语义与其余 token 不变。
 - 托盘 / exe 图标恢复固定静紫 `#8c74b1`：`demo/make_icon.py` 的 PNG / ICO / 48px 托盘图标与 `src-tauri/src/tray.rs` 的 Rust fallback 同值；`demo/icon-demo.html`、`demo/ui-demo.html`、`docs/screenshot-{light,dark}.png` 由生成器重新生成，release exe 已重建。
 - `PLAN.md`、`AGENTS.md`、设计案例与 `CHANGELOG.md` 回到静紫契约（`CHANGELOG.md` 的 `[Unreleased]` 不再包含蓝改版条目）。原“深色主题蓝色改 `#00A1FF`”的待办随蓝改版一并取消。
-- 验证：`python demo/check_contrast.py` 20/20；`npx tsc --noEmit`、`npx tsc -p tsconfig.test.json`、`npx tsc -p tsconfig.node.json`、`npm run build`、`npm run test:frontend`（30 passed）；`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked`（120 passed）；`check_versions.py`、`check_command_acl.py`、`check_docs.py`、`runtime_smoke.py` 与 `npx tauri build --no-bundle` 全部通过（2026-12-20）。亮 / 暗主题 demo 截图已目视对比为静紫；改动尚未 push。
+- 验证：`python demo/check_contrast.py` 20/20；`npx tsc --noEmit`、`npx tsc -p tsconfig.test.json`、`npx tsc -p tsconfig.node.json`、`npm run build`、`npm run test:frontend`（30 passed）；`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked`（120 passed）；`check_versions.py`、`check_command_acl.py`、`check_docs.py`、`runtime_smoke.py` 与 `npx tauri build --no-bundle` 全部通过（2026-12-20）。亮 / 暗主题 demo 截图已目视对比为静紫；这些改动随后由 PR #63 的干净分支接替并随 v1.0.10 发布。
 
 ## 2026-12-20 全量 review（重新发起，完成）
 
@@ -54,7 +54,7 @@
 ## 下一轮待办（2026-12-20 更新）
 
 - **Low 已接受不修（2026-12-20 用户决定）**：IR-01..IR-04 与旧 L1–L4 均列入 known accepted，不再作为待办。审查证据与修复建议保留在 [本轮 README](docs/reviews/2026-12-20-full-review/README.md)。
-- 下一步可选：**P5 发版 v1.0.10**（推荐；`[Unreleased]` 已有 M1–M3 修复）或 **P4 文档拆分**；若发版，按下方 P5 清单执行并先确定版本号。
+- v1.0.10 已于 2026-12-20 发版（tag 已推送，draft release 已核对，Publish 待维护者确认）。下一步可选 **P4 文档拆分**，无其它必做项。
 
 ## 剩余项
 
@@ -96,7 +96,7 @@
 
 ## 下一步可以做什么（新对话按需选一项）
 
-> 2026-12-20：颜色回退（`242be79`）与重新发起的全量 review 已完成；4 条 Low 经用户决定不修，接受为已知遗留。下一步可选 **P5 发版 v1.0.10**（推荐）或 P4 文档拆分；下方旧 P1–P5 记录保留为历史。
+> 2026-12-20：颜色回退（`242be79`）、重新发起的全量 review 与 **v1.0.10 发版**均已完成；4 条 Low 经用户决定不修，接受为已知遗留。下一步可选 P4 文档拆分；下方旧 P1–P5 记录保留为历史。
 
 ### P1（优先）：实机验收 M1，并收口当前修复
 
@@ -135,7 +135,9 @@
 - 建议路线：先加目录/摘要；把**新增**决策用短 ADR 放进 `docs/adr/`（日期 + 编号），旧 PLAN 章节保持链接稳定；逐步把纯历史、背景和长 trap 拆到专题文档，AGENTS 只留入口、最高风险规则与链接。先出拆分方案评审，再分小 PR 实施；每步跑 `python scripts/check_docs.py`。
 - 同时处理审查原文：公开仓库只保留脱敏后的结论/证据摘要，原始对话留在私有位置（同 P2）。
 
-### P5（P1/P2 合并后）：发版
+### P5（已完成 2026-12-20）：发版 v1.0.10
+
+- **状态（2026-12-20）**：v1.0.10 已发版；tag 已推送、draft release 已核对三资产，等待维护者人工 Publish。以下为发版流程的留档。
 
 - 当前 `[Unreleased]` 包含 M1/M2/M3 + 文档整理；先决定版本号（安全/行为修复可走下一个 patch，如 1.0.10；若视为 minor 则 1.1.0），把 CHANGELOG 段定版写日期。
 - 按五个版本载体 bump：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`，再用 `npm install --package-lock-only` 与 `cargo build`（或 `cargo update -p quota-tray --precise`）更新两个 lockfile；`python scripts/release/check_versions.py` 必须通过（同时校验 Tauri 2.12 对齐）。
