@@ -10,7 +10,7 @@
 - PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 已 squash merge（merge commit `cb7538f`），包含 2026-12-19 Tauri 全量审查的 M1/M2/M3 修复；审查 Low L1–L4 未修（已接受为已知遗留，不修）。PR [#63](https://github.com/shawn-0106t/quota-tray/pull/63) 已把 2026-12-20 全量 review 归档合入 `main`（`f19aaec`）；`main` 仍 PR-only。
 - 2026-12-20 重新发起的全量 review 已完成并归档：[2026-12-20 全量 review](docs/reviews/2026-12-20-full-review/README.md)。独立审查员 + 主审结论 **Approve**，0 Critical / 0 High / 0 Medium，**4 Low（IR-01..IR-04）已由用户决定不修，接受为已知遗留**；旧 L1–L4 也接受为已知遗留、不修。
 - 根目录只保留标准项目文档；历史审查在 `docs/reviews/`。`REVIEW-PACK.md` 是可再生的 gitignored 输入包，本轮审查后已删除，不归档；需要外部 reviewer 时用 `python scripts/make_review_pack.py` 重新生成。
-- v1.0.10 tag 已推送并触发 Draft Release；三资产与 `SHA256SUMS.txt` 核对后，Publish 由维护者人工确认（不要手建 release）。
+- v1.0.10 已 Published 为 Latest（2026-12-20 17:51:54 +08:00，维护者人工 Publish）；[release](https://github.com/shawn-0106t/quota-tray/releases/tag/v1.0.10) 由 tag `v1.0.10` 的 workflow 创建，三资产与 `SHA256SUMS.txt` 发布前已核对。
 
 ## 2026-12-20 颜色回退（本地分支 `feat/kimi-blue-accent`）
 
@@ -54,7 +54,7 @@
 ## 下一轮待办（2026-12-20 更新）
 
 - **Low 已接受不修（2026-12-20 用户决定）**：IR-01..IR-04 与旧 L1–L4 均列入 known accepted，不再作为待办。审查证据与修复建议保留在 [本轮 README](docs/reviews/2026-12-20-full-review/README.md)。
-- v1.0.10 已于 2026-12-20 发版（tag 已推送，draft release 已核对，Publish 待维护者确认）。下一步可选 **P4 文档拆分**，无其它必做项。
+- v1.0.10 已于 2026-12-20 正式发布（Latest；tag 已推送、三资产已核对、维护者已 Publish）。下一步可选 **P4 文档拆分**，无其它必做项。
 
 ## 剩余项
 
@@ -137,7 +137,7 @@
 
 ### P5（已完成 2026-12-20）：发版 v1.0.10
 
-- **状态（2026-12-20）**：v1.0.10 已发版；tag 已推送、draft release 已核对三资产，等待维护者人工 Publish。以下为发版流程的留档。
+- **状态（2026-12-20）**：v1.0.10 已 Published 为 Latest（维护者人工 Publish；三资产与 `SHA256SUMS.txt` 发布前已核对）。以下为发版流程的留档。
 
 - 当前 `[Unreleased]` 包含 M1/M2/M3 + 文档整理；先决定版本号（安全/行为修复可走下一个 patch，如 1.0.10；若视为 minor 则 1.1.0），把 CHANGELOG 段定版写日期。
 - 按五个版本载体 bump：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`，再用 `npm install --package-lock-only` 与 `cargo build`（或 `cargo update -p quota-tray --precise`）更新两个 lockfile；`python scripts/release/check_versions.py` 必须通过（同时校验 Tauri 2.12 对齐）。
