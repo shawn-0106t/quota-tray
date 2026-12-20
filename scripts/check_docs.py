@@ -116,7 +116,15 @@ def check_status_length(errors: list[str]) -> None:
 
 
 def check_links(errors: list[str]) -> None:
-    for name in LINK_DOCS:
+    # The split docs (docs/traps/, docs/history/, docs/adr/, ...) must not drift
+    # out of the link gate just because they are new. Check every Markdown file
+    # under docs/ in addition to the fixed entry points; archived files are fine
+    # as long as their relative links still resolve.
+    names = list(LINK_DOCS) + sorted(
+        {path.relative_to(ROOT).as_posix() for path in (ROOT / "docs").rglob("*.md")}
+    )
+    for name in names:
+        base = (ROOT / name).parent
         for match in MD_LINK.finditer(read(name)):
             target = match.group(1)
             if target.startswith(("http://", "https://", "#", "mailto:")):
@@ -124,7 +132,7 @@ def check_links(errors: list[str]) -> None:
             target = target.split("#", 1)[0].split("?", 1)[0]
             if not target.endswith(".md"):
                 continue
-            if not (ROOT / target).is_file():
+            if not (base / target).is_file():
                 errors.append(f"{name}: relative link target does not exist: {target}")
 
 
