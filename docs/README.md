@@ -10,7 +10,7 @@
 | 接手开发、需要知道现在做到哪一步 | [HANDOFF.md](../HANDOFF.md) | [AGENTS.md](../AGENTS.md) |
 | 要改行为、UI 或数据口径 | [PLAN.md](../PLAN.md) | [AGENTS.md](../AGENTS.md) 的 traps；继承行为看 [SPEC.md](SPEC.md) |
 | 要跑测试、发版或提 PR | [CONTRIBUTING.md](../CONTRIBUTING.md) | [PLAN.md](../PLAN.md) §8、`scripts/gates.sh` |
-| 想回看历史审查结论与修复记录 | [reviews/README.md](reviews/README.md) | 最近一轮：[2026-12-19 Tauri 全量审查与修复](reviews/2026-12-19-tauri/README.md) |
+| 想回看历史审查结论与修复记录 | [reviews/README.md](reviews/README.md) | 最近一轮：[2026-12-20 全量 review](reviews/2026-12-20-full-review/README.md)；上一轮修复：[2026-12-19 Tauri 全量审查与修复](reviews/2026-12-19-tauri/README.md) |
 
 ## 文档分层
 

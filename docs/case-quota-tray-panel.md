@@ -26,12 +26,12 @@ gets its own set instead of one shared ladder.
 | paper | `#fbfaf9` | `#181817` | Card ground (the only opaque surface) |
 | ink-1 | `#000000e6` | `#ffffffd6` | Values, headings |
 | ink-2 | `#00000099` | `#ffffff8f` | Labels, captions, units |
-| ink-3 | `#0000004d` | `#ffffff42` | Icons and decoration only (never text); disabled text uses ink-2 |
+| ink-3 | `#00000070` | `#ffffff5c` | Hovered scrollbar thumb only (never text); disabled text uses ink-2 |
 | hair | `#00000021` | `#ffffff1f` | Row rules, control borders |
 | hair-soft | `#00000012` | `#ffffff12` | Bar tracks |
 | accent | `#8c74b1` | `#9d88bc` | The one hue (see roles below) |
 | accent-bar | `#7d61a6` | `#9d88bc` | Bar fills — 4.17 / 4.68 against the track; a focus ring in this colour measures 4.87 / 5.65 against the paper |
-| accent-ink | `#6c5293` | `#b5abc4` | Chip text (5.04 / 6.55 on tint) |
+| accent-ink | `#6c5293` | `#b5abc4` | Chip text (5.04 / 6.56 on tint) |
 | tint | `#8c74b12e` | `#9d88bc26` | Chip fill, 18% / 15% |
 | seg-track | `#f1f0ec` | `#262624` | Segmented-control track |
 | seg-on | `#ffffff` | `#3a3a37` | Active cell fill |
