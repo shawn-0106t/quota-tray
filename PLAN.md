@@ -331,3 +331,5 @@ PYTHONUTF8=1 python demo/check_contrast.py # token 对的 WCAG 比值
 | Kimi 本地用量索引 | `config_dir()/kimi-usage.json`（每个会话文件的已读字节 + 按天小计，只留 30 天；**不共享**，见 §5.1） |
 | 日志 | `config_dir()/webview.log` |
 | Release 资产 | `QuotaTray.exe`（便携）、`QuotaTray-v<ver>.zip`（源码 + 便携 exe）、`SHA256SUMS.txt`（不含安装包，2026-11-14 决定） |
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

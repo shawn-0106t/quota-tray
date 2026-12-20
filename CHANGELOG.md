@@ -1479,3 +1479,5 @@ CodeQL, Dependabot) and the dependency set current.
 - **变更**：只发便携 exe——`bundle.targets` 置空、构建走 `--no-bundle`，不再提供
   NSIS 安装包与开始菜单快捷方式；草稿 Release 只有 `QuotaTray.exe`、
   `QuotaTray-v0.1.0.zip` 与 `SHA256SUMS.txt` 三件，打包脚本也只认这一个 exe。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

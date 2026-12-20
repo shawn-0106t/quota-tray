@@ -94,3 +94,5 @@
 | [REVIEW-TAURI-2026-12-19-FIXES-independent-raw.md](REVIEW-TAURI-2026-12-19-FIXES-independent-raw.md) | 修复审查员两轮关闭消息（首轮 3 Low；增量复核 Approve） | 正文原样；仅路径脱敏 |
 
 > 两份原始审查消息的正文未改；其中的 Markdown 链接原为审查员按其生成时的工作区根目录写出的本机绝对路径，建档时只把路径前缀重写为仓库相对链接（路径脱敏），未改正文。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

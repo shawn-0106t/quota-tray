@@ -252,3 +252,5 @@ HANDOFF/AGENTS 引用的 Rust 测试数必须等于 `cargo test --lib -- --list`
    `feat:`、`fix:`、`docs:`、`chore(deps):`。
 3. 用模板开 pull request，填齐每个适用小节。不要绕过 required checks——修根因。
 4. 依赖与 CI action 的升级由 Dependabot 管理，请不要开竞争的升级 PR。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

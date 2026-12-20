@@ -147,3 +147,5 @@
 4. 真实 DeepSeek 私有控制台接口、Kimi CLI 日志格式与 GitHub API 仍可漂移，这是设计上持续监控/降级的残余风险，不是本轮新缺陷。
 
 -from dsh
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

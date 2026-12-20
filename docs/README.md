@@ -26,4 +26,7 @@
 - 发布与文档漂移由 `scripts/check_docs.py` 检查：手写文档不出现 40 位 SHA、最新 dated CHANGELOG 与 HANDOFF 的最新发布和构建版本一致、HANDOFF 不超过 170 行、相对 `.md` 链接存在、HANDOFF/AGENTS 的 Rust 测试数与实际一致。
 - 行为变化在同一改动里更新 `PLAN.md`、`AGENTS.md`、`CHANGELOG.md`（`[Unreleased]` 或对应发布段）；用户可见说明同步 `README.md`；安全边界变化同步 `SECURITY.md`。
 - 新增审查按 `docs/reviews/README.md` 的约定建目录：`docs/reviews/YYYY-MM-DD-<主题>/README.md` 为状态入口，原始独立审查文本用 `*-raw.md` 原样保存。
+- 所有 Markdown 文档文末统一带 dsh badge（`powered_by-dsh`，链接到 deepseek-harness 仓库；2026-12-20 起）；新建文档沿用现有文末行，归档 raw 的 badge 行为归档后追加，不计入原文。
 - 当前已发布的版本号、分支状态与下一步只写在 `HANDOFF.md`/`CHANGELOG.md`/`git` 中；其他文档不重复维护易过期的事实（测试数仅由 `HANDOFF.md`/`AGENTS.md` 的 Rust 数字门禁约束）。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

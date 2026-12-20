@@ -129,3 +129,5 @@ visual problems (a normal issue is fine).
 - 提权企图，或写到 HKCU / 配置目录之外。
 
 不在范围内：上游依赖自身的漏洞（请报给上游）；纯视觉问题（开普通 issue 即可）。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

@@ -110,3 +110,5 @@
 - 本轮全程只读，复核前后 `git status` 仍为 11 个已修改 + 3 个未跟踪条目，未修改任何文件。
 
 -from dsh
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

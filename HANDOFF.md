@@ -155,3 +155,5 @@
   - “读 `HANDOFF.md`，做 P4：先给 PLAN/AGENTS 拆分方案，不直接改文件。”
   - “读 `HANDOFF.md`，做 P5：M1/M2/M3 已合并，准备发版。”
 - Slint 分支：H2 与它无关，仍落后当前 `main` 40+ 提交，v2.0.0 的七条切点未动；today 的 UTC 缺陷那边同样存在（同一份解析逻辑），移植时一起带上。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

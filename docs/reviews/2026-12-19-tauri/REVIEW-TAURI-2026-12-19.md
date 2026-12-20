@@ -215,3 +215,5 @@
 ## 附录 A — 独立审查员原始结论（原样转交，仅路径脱敏）
 
 独立审查员 `tauri-reviewer`（provider `dsh-opencode-go`，model `deepseek-v4.1-flash`，reasoning effort `max`）的完整 closing message 保存在单独文件 `REVIEW-TAURI-2026-12-19-independent-raw.md`，**正文未修改**（仅把审查员按工作区生成的本机绝对路径 Markdown 链接改为仓库相对链接）。关键结论：**Verdict Approve；3 条 Low（L-A 并发 CLI 版本检查乱序写、L-B 启动 autostart 自愈旧快照、L-C 设置/自启持久化失败无声）；并确认了 Rust 侧若干关键测试盲区与已排除项**。主审复核了这三条 Low 的源码路径，均成立；主审另发现 M1、M2、M3、L4，原因见正文。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

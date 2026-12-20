@@ -718,3 +718,5 @@ QuotaResult  { five_hour: Option<QuotaSegment>, week: Option<QuotaSegment>,
 - 正常退出后尝试删除本轮目录（WebView2 子进程释放文件可能延迟约 10s，删除带重试；失败则保留用于诊断，下次启动清理超过 10 分钟的陈旧目录）。
 - 诊断/测试钩子：设置 `KPT_APP_DATA_DIR`（必须是绝对路径）可把正式 GUI 的 app data 根目录整体重定向到指定目录——含 WebView2 数据目录、`settings.json` 与 `webview.log`，并跳过 HKCU 自启写入——用于在隔离环境中跑第二实例或复现验证；未设置时行为不变。
 - 四条 OK 行输出与退出时长保持不变（SPEC 19）。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
