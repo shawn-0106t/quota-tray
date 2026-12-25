@@ -38,21 +38,12 @@
            while the outgoing pane is lifted out of flow (PLAN §3.6). -->
       <div class="panes">
         <section class="pane" id="pane-kimi">
-          <!-- Two bare readout columns -->
-          <div class="quota">
-            <div class="field">
-              <div class="label">Weekly</div>
-              <div class="num"><b id="week-pct">--</b><span class="unit">%</span></div>
-              <div class="bar"><i id="week-fill"></i></div>
-              <div class="note" id="week-reset"></div>
-            </div>
-            <div class="field">
-              <div class="label">5-hour</div>
-              <div class="num"><b id="five-pct">--</b><span class="unit">%</span></div>
-              <div class="bar"><i id="five-fill"></i></div>
-              <div class="note" id="five-reset"></div>
-            </div>
-          </div>
+          <!-- Quota readout cards. `main.ts` fills this host from the response's
+               `windows` list using `quotaLayout()` in view.ts: a Monthly plan
+               shows 5-hour + Monthly on the top row and, only when the response
+               still carries it, a compact full-width Weekly card below. With
+               no window at all the host holds one neutral `--` placeholder. -->
+          <div class="quota" id="quota-windows"></div>
 
           <!-- Cache / decode block (PLAN §5.1, demo/ui-demo.html): read from the
                local CLI session logs, so it is labelled `local` and appears only

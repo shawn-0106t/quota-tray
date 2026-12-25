@@ -20,14 +20,13 @@ SHOT = ROOT / ".shots" / "readme"
 OUT = ROOT / "docs"
 
 # The demo's window grid, in page pixels at 2x: the three top cards with a ~30 px
-# margin of empty stage around them. Derived from the live DOM (`.win` boxes via
-# getBoundingClientRect, in CSS px — main 26..450, deepseek 480..904, settings
-# 934..1338 wide, all 267..1023 tall, the settings sheet being the tallest and so
-# setting the height; doubled for the 2x canvas) plus the shadow spill below (ink
-# reaches y≈2086) and the empty band before the second row (y≈2090, the next
-# caption at y≈2190). Re-measure with the same probe after any stage-padding or
-# layout change; the border check is the alarm.
-CROP = (30, 500, 2682, 2110)
+# margin of empty stage around them. Measured on the regenerated page after the
+# Kimi Monthly copy added a line to the header: top-row ink spans x 84..2659 and
+# y 557..2137 on the 2960x3000 canvas; the next row's captions start at y≈2221.
+# The clean crop window between those bands is (30, 530, 2690, 2180). Re-measure
+# (or just rely on the border check) after any stage-padding, header or layout
+# change.
+CROP = (30, 530, 2690, 2180)
 EXPECT_SIZE = (2960, 3000)  # 1480x1500 CSS at scale 2, as shot.sh renders it
 WIDTH = 1200
 

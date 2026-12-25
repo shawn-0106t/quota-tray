@@ -37,7 +37,9 @@ def find_browser() -> str:
 
 
 def dump_dom(browser: str, page: Path, query: str, size: str | None = None) -> str:
-    with tempfile.TemporaryDirectory() as profile_dir:
+    # Edge can leave a Crashpad file behind for a moment after --dump-dom has
+    # already returned; that async cleanup race is not a layout failure.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile_dir:
         args = [
             browser, "--headless=new", "--disable-gpu", "--no-first-run",
             "--virtual-time-budget=3000", f"--user-data-dir={profile_dir}",
@@ -63,7 +65,7 @@ def measure(browser: str, page: Path, query: str) -> tuple[int, int]:
     return int(card.group(1)), int(win.group(1))
 
 
-PRODUCT_ROWS = ("main-kimi", "main-deepseek", "settings", "skills", "menu")
+PRODUCT_ROWS = ("main-kimi", "main-kimi-legacy", "main-deepseek", "settings", "skills", "menu")
 # The same stage size demo/make_readme_shots.py renders at; the settings card is
 # `100vh`-capped, so a smaller viewport would report the cap, not the content.
 PRODUCT_VIEWPORT = "1480,1500"

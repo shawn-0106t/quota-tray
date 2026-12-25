@@ -15,9 +15,18 @@ use crate::credentials;
 
 const USAGES_URL: &str = "https://api.kimi.com/coding/v1/usages";
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum QuotaWindowKind {
+    FiveHour,
+    Weekly,
+    Monthly,
+}
+
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct QuotaSegment {
+pub struct QuotaWindow {
+    pub kind: QuotaWindowKind,
     pub percent: f64,
     pub reset_at: Option<DateTime<Local>>,
 }
@@ -42,8 +51,7 @@ pub struct ExtraInfo {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QuotaResult {
-    pub five_hour: Option<QuotaSegment>,
-    pub week: Option<QuotaSegment>,
+    pub windows: Vec<QuotaWindow>,
     pub extra: Option<ExtraInfo>,
     pub fetched_at: DateTime<Local>,
     pub error: Option<String>,
@@ -52,8 +60,7 @@ pub struct QuotaResult {
 impl QuotaResult {
     fn failed(kind: &str) -> Self {
         QuotaResult {
-            five_hour: None,
-            week: None,
+            windows: Vec::new(),
             extra: None,
             fetched_at: Local::now(),
             error: Some(kind.to_string()),
@@ -68,28 +75,18 @@ impl QuotaResult {
         self.error.as_deref().is_some_and(|e| e != "no-token")
     }
 
-    /// On failure keep last-known-good data: fill null fields from `last`
-    /// (SPEC 16.5 step 2; the UI only shows the failure hint in the status line).
+    /// On a real failure keep the last-known-good snapshot as a whole: windows,
+    /// extra and the timestamp come from `last`, while this result's error code
+    /// stays. A successful response is never merged with the previous one, so a
+    /// window the new plan no longer reports (for example Weekly) disappears on
+    /// the first success instead of lingering beside the new list.
     pub fn fill_missing_from(&mut self, last: &QuotaResult) {
-        let mut refilled = 0;
-        if self.five_hour.is_none() {
-            self.five_hour = last.five_hour.clone();
-            refilled += 1;
+        if !self.is_failure() {
+            return;
         }
-        if self.week.is_none() {
-            self.week = last.week.clone();
-            refilled += 1;
-        }
-        if self.extra.is_none() {
-            self.extra = last.extra.clone();
-            refilled += 1;
-        }
-        // Nothing was fetched: keep the last good timestamp with the data, so a
-        // failure cannot make yesterday's numbers look freshly fetched (PLAN
-        // §3.1 / §5.2).
-        if refilled == 3 {
-            self.fetched_at = last.fetched_at;
-        }
+        self.windows = last.windows.clone();
+        self.extra = last.extra.clone();
+        self.fetched_at = last.fetched_at;
     }
 }
 
@@ -250,26 +247,81 @@ fn wallet_is_usable(wallet: &Value) -> bool {
                 .is_some())
 }
 
-/// The payload -> card model. A 200 whose keys nothing recognised is a *failed
-/// fetch*, not an empty account: returning an empty success here would print
-/// `--` on both cards and "Not activated" on Extra while the header says
-/// `Updated HH:MM`, and `safe_refresh` would overwrite the last-good numbers
-/// with it (PLAN §5.3).
-fn quota_from_root(root: &Value) -> QuotaResult {
-    let five_hour = parse_five_hour(root);
-    let week = parse_week(root);
-    // A body whose keys nothing recognised is a *failed fetch*, not an empty
-    // account: returning an empty success here would print `--` on both cards
-    // and "Not activated" on Extra while the header says `Updated HH:MM`, and
-    // `safe_refresh` would overwrite the last-good numbers with it (PLAN §5.3).
-    //
-    // Presence *with usable content*, not parse success: a brand-new account
-    // can legitimately answer with an empty `limits` array, and that is still a
-    // real answer. A wrong-typed key (`"limits": "oops"`) or an array/object
-    // that carries nothing a card can read is not: a proxy or error page would
-    // otherwise read as an empty success and overwrite the last-good numbers
-    // (PLAN §5.3).
-    let recognised = root.get("limits").is_some_and(has_limits_content)
+/// The managed `usages` shape names its windows instead of relying on one
+/// weekly `usage` block. `limit_5h` and `limit_month_total` are the two keys
+/// that switch the parser to this mode. `limit_7d` may still ride along on a
+/// plan that has a weekly window, but the always-present legacy top-level
+/// `usage`/`limits` fields must never bring a weekly card back by themselves.
+fn managed_usages(root: &Value) -> Option<&serde_json::Map<String, Value>> {
+    let usages = root.get("usages")?.as_object()?;
+    (usages.contains_key("limit_5h") || usages.contains_key("limit_month_total")).then_some(usages)
+}
+
+/// A window that is present must be complete: a finite fraction in 0..=1.
+/// Missing optional windows are simply absent, but a present one whose ratio is
+/// out of range, non-finite, non-numeric or unreadable fails the whole parse so
+/// a card can never disappear silently. This validates the managed windows and
+/// a present legacy `usages.limit_7d`. A missing or unparseable `reset_time`
+/// only drops the countdown.
+fn ratio_window(raw: &Value, kind: QuotaWindowKind) -> Result<QuotaWindow, ()> {
+    let map = raw.as_object().ok_or(())?;
+    let ratio = readable_number(map.get("used_ratio").ok_or(())?).ok_or(())?;
+    if !(0.0..=1.0).contains(&ratio) {
+        return Err(());
+    }
+    let percent = ratio * 100.0;
+    if !percent.is_finite() {
+        return Err(());
+    }
+    let reset_at = map
+        .get("reset_time")
+        .and_then(Value::as_str)
+        .and_then(parse_reset_time);
+    Ok(QuotaWindow {
+        kind,
+        percent,
+        reset_at,
+    })
+}
+
+/// Windows from the managed shape, in canonical five-hour → weekly → monthly
+/// order. Weekly and Monthly come only from their `usages` keys; Weekly is
+/// absent unless `usages.limit_7d` is really there. `limit_month_code` is a
+/// sub-item of the monthly total and is deliberately never read as a window.
+///
+/// Only a missing `limit_5h` may borrow the legacy descriptor: an explicit
+/// 300-minute (18,000-second) entry in the top-level `limits[]`. The old
+/// positional `limits[0]` guess is reserved for legacy mode, and legacy fields
+/// never override a managed value.
+fn managed_windows(
+    usages: &serde_json::Map<String, Value>,
+    root: &Value,
+) -> Result<Vec<QuotaWindow>, ()> {
+    let mut windows = Vec::new();
+    match usages.get("limit_5h") {
+        Some(raw) => windows.push(ratio_window(raw, QuotaWindowKind::FiveHour)?),
+        None => {
+            if let Some(five) = parse_described_five_hour(root) {
+                windows.push(five);
+            }
+        }
+    }
+    if let Some(raw) = usages.get("limit_7d") {
+        windows.push(ratio_window(raw, QuotaWindowKind::Weekly)?);
+    }
+    if let Some(raw) = usages.get("limit_month_total") {
+        windows.push(ratio_window(raw, QuotaWindowKind::Monthly)?);
+    }
+    Ok(windows)
+}
+
+/// Recognition guard for the legacy shape (no managed `limit_5h` /
+/// `limit_month_total` keys). Presence *with usable content*, not parse
+/// success: a brand-new account can legitimately answer with an empty `limits`
+/// array. A wrong-typed key or content nothing can read is a failed fetch, not
+/// an empty success that would overwrite last-good (PLAN §5.3).
+fn legacy_payload_is_recognised(root: &Value) -> bool {
+    root.get("limits").is_some_and(has_limits_content)
         || root.get("usage").is_some_and(has_usage_content)
         || root.get("usages").is_some_and(|usages| {
             usages
@@ -279,44 +331,74 @@ fn quota_from_root(root: &Value) -> QuotaResult {
                 .is_some()
         })
         || root.get("booster_wallet").is_some_and(wallet_is_usable)
-        || root.get("boosterWallet").is_some_and(wallet_is_usable);
-    if !recognised {
-        return QuotaResult::failed("parse-error");
-    }
+        || root.get("boosterWallet").is_some_and(wallet_is_usable)
+}
+
+/// The payload -> window list. A 200 whose keys nothing recognised is a *failed
+/// fetch*, not an empty account: returning an empty success here would replace
+/// the last-good numbers with `--` while the header says `Updated HH:MM`
+/// (PLAN §5.3).
+fn quota_from_root(root: &Value) -> QuotaResult {
+    let windows = if let Some(usages) = managed_usages(root) {
+        match managed_windows(usages, root) {
+            Ok(windows) => windows,
+            Err(()) => return QuotaResult::failed("parse-error"),
+        }
+    } else {
+        if !legacy_payload_is_recognised(root) {
+            return QuotaResult::failed("parse-error");
+        }
+        // A `usages.limit_7d` that is present is still a supported window in
+        // legacy mode: a malformed ratio fails the whole parse rather than
+        // falling back to the integer `usage` counts (PLAN §5.1, bad values).
+        if let Some(raw) = root.get("usages").and_then(|usages| usages.get("limit_7d")) {
+            if ratio_window(raw, QuotaWindowKind::Weekly).is_err() {
+                return QuotaResult::failed("parse-error");
+            }
+        }
+        let mut windows = Vec::new();
+        if let Some(five) = parse_five_hour(root) {
+            windows.push(five);
+        }
+        if let Some(week) = parse_week(root) {
+            windows.push(week);
+        }
+        windows
+    };
     QuotaResult {
-        five_hour,
-        week,
+        windows,
         extra: Some(parse_extra_from_root(root)),
         fetched_at: Local::now(),
         error: None,
     }
 }
 
-/// 5-hour window (PLAN §5.1).
+/// The old `limits[]` detail -> 5-hour window, only when its numbers are usable.
+fn five_hour_detail(entry: &Value) -> Option<QuotaWindow> {
+    entry
+        .get("detail")
+        .filter(|d| has_percentage_inputs(d))
+        .map(|d| parse_segment(d, QuotaWindowKind::FiveHour))
+}
+
+/// Legacy-mode 5-hour window (PLAN §5.1).
 ///
 /// The payloads seen so far carry no window identifier, so `limits[0]` is the
 /// 5-hour card. When a `window` descriptor *is* present, pick by it instead: an
 /// array reorder would otherwise silently swap the 5-hour and weekly cards,
-/// which is the failure this fallback exists for. The descriptor form is
-/// `{"window": {"duration": 300, "timeUnit": "UNIT_MINUTE"}}` per the public
-/// proto. Descriptors that name other windows only (none of them 5-hour) are a
-/// redefinition, not an unreadable payload: they yield no 5-hour card rather than
-/// a guess at `limits[0]` (REVIEW-REPORT L4).
-fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
+/// which is the failure this fallback exists for. Descriptors that name other
+/// windows only (none of them 5-hour) are a redefinition, not an unreadable
+/// payload: they yield no 5-hour card rather than a guess at `limits[0]`
+/// (REVIEW-REPORT L4).
+fn parse_five_hour(root: &Value) -> Option<QuotaWindow> {
     let limits = root.get("limits")?.as_array()?;
-    let detail = |entry: &Value| {
-        entry
-            .get("detail")
-            .filter(|d| has_percentage_inputs(d))
-            .map(parse_segment)
-    };
     // A descriptor hit without a usable `detail` returns no card: falling back
     // to `limits.first()` would draw the weekly window under the five-hour
     // heading, the same mistake the no-descriptor branch refuses (REVIEW-REPORT
     // L4). The payload is still a success, so the empty card is what the fresh
     // timestamp describes.
     if let Some(entry) = limits.iter().find(|entry| is_five_hour_window(entry)) {
-        return detail(entry);
+        return five_hour_detail(entry);
     }
     // No 5-hour descriptor. That is fallback territory only when *no* entry
     // carries a descriptor at all — the shape every payload seen so far has, and
@@ -327,7 +409,18 @@ fn parse_five_hour(root: &Value) -> Option<QuotaSegment> {
     if limits.iter().any(has_window_descriptor) {
         return None;
     }
-    limits.first().and_then(detail)
+    limits.first().and_then(five_hour_detail)
+}
+
+/// Managed-mode fallback only: a missing `usages.limit_5h` may borrow only an
+/// explicitly described 5-hour entry from the legacy `limits[]`. The
+/// positional `limits[0]` guess is never used here: a descriptor is mandatory.
+fn parse_described_five_hour(root: &Value) -> Option<QuotaWindow> {
+    root.get("limits")?
+        .as_array()?
+        .iter()
+        .filter(|entry| is_five_hour_window(entry))
+        .find_map(five_hour_detail)
 }
 
 /// Does the entry name its window? A `window: null` is not a descriptor, and
@@ -342,20 +435,30 @@ fn has_window_descriptor(entry: &Value) -> bool {
 /// `duration` 300 in minutes (the proto also allows seconds, so accept 18000).
 /// Read through `get_i64`: PLAN §5.1 models payload numbers as strings with a
 /// numeric fallback, so a `"300"` must not drop the five-hour card.
+///
+/// The upstream enum has appeared under both spellings (`UNIT_*` and the older
+/// `TIME_UNIT_*`). Both minute spellings and both second spellings are accepted;
+/// any other unit is not guessed from the bare duration. A missing `timeUnit`
+/// keeps the historical "duration is minutes" reading.
 fn is_five_hour_window(entry: &Value) -> bool {
     let Some(window) = entry.get("window") else {
         return false;
     };
     let duration = window.get("duration").and_then(get_i64);
-    let unit = window.get("timeUnit").and_then(|u| u.as_str());
-    matches!(
-        (duration, unit),
-        (Some(300), None | Some("UNIT_MINUTE")) | (Some(18_000), Some("UNIT_SECOND"))
-    )
+    match (duration, window.get("timeUnit")) {
+        (Some(300), None) => true,
+        (Some(300), Some(Value::String(unit))) => {
+            matches!(unit.as_str(), "UNIT_MINUTE" | "TIME_UNIT_MINUTE")
+        }
+        (Some(18_000), Some(Value::String(unit))) => {
+            matches!(unit.as_str(), "UNIT_SECOND" | "TIME_UNIT_SECOND")
+        }
+        _ => false,
+    }
 }
 
-/// Weekly window. The percentage has three possible sources, in order of
-/// authority (PLAN §5.1; payload shape verified 2026-11-19):
+/// Legacy Weekly window. Used only when the managed keys are absent. The
+/// percentage has three possible sources, in order of authority (PLAN §5.1):
 ///  1. `usages.limit_7d.used_ratio` — a fraction (0.0013 = 0.13 %), the
 ///     console's own number;
 ///  2. `usage.used` / `usage.limit` — the older shape;
@@ -364,7 +467,7 @@ fn is_five_hour_window(entry: &Value) -> bool {
 ///
 /// `usage` also carries `resetTime`; a payload with only the ratio still yields
 /// a segment (without a reset time) rather than dropping the card.
-fn parse_week(root: &Value) -> Option<QuotaSegment> {
+fn parse_week(root: &Value) -> Option<QuotaWindow> {
     let ratio = root
         .get("usages")
         .and_then(|v| v.get("limit_7d"))
@@ -380,16 +483,19 @@ fn parse_week(root: &Value) -> Option<QuotaSegment> {
         // The console's own ratio is authoritative; a numberless `usage` only
         // contributes resetTime.
         (Some(usage), Some(percent)) => {
-            let mut seg = parse_segment(usage);
+            let mut seg = parse_segment(usage, QuotaWindowKind::Weekly);
             seg.percent = percent;
             Some(seg)
         }
         // Without the ratio, the block must be able to produce a percentage:
         // a readable `limit` plus `used` or `remaining`. An empty object used to
         // draw a confident 0 % beside a fresh five-hour card.
-        (Some(usage), None) if has_percentage_inputs(usage) => Some(parse_segment(usage)),
+        (Some(usage), None) if has_percentage_inputs(usage) => {
+            Some(parse_segment(usage, QuotaWindowKind::Weekly))
+        }
         (Some(_), None) => None,
-        (None, Some(percent)) => Some(QuotaSegment {
+        (None, Some(percent)) => Some(QuotaWindow {
+            kind: QuotaWindowKind::Weekly,
             percent,
             reset_at: None,
         }),
@@ -469,7 +575,7 @@ fn parse_reset_time(s: &str) -> Option<DateTime<Local>> {
     None
 }
 
-fn parse_segment(v: &Value) -> QuotaSegment {
+fn parse_segment(v: &Value, kind: QuotaWindowKind) -> QuotaWindow {
     // `used` when the payload has it; otherwise the live shape's integer pair.
     // Without this the weekly bar reads 0 forever — see `parse_week`.
     // `used` when the payload actually carries a number; otherwise the live
@@ -493,7 +599,8 @@ fn parse_segment(v: &Value) -> QuotaSegment {
     // `number` can yield inf/NaN from hostile strings ("1e999", "NaN"); keep
     // percent finite so serialization never emits a non-finite double
     let percent = used / limit * 100.0;
-    QuotaSegment {
+    QuotaWindow {
+        kind,
         percent: if percent.is_finite() { percent } else { 0.0 },
         reset_at,
     }
@@ -572,6 +679,15 @@ fn parse_extra(wallet: Option<&Value>, live_shape: bool) -> ExtraInfo {
 mod tests {
     use super::*;
     use serde_json::json;
+    use QuotaWindowKind::{FiveHour, Monthly, Weekly};
+
+    fn window(result: &QuotaResult, kind: QuotaWindowKind) -> Option<&QuotaWindow> {
+        result.windows.iter().find(|window| window.kind == kind)
+    }
+
+    fn kinds(result: &QuotaResult) -> Vec<QuotaWindowKind> {
+        result.windows.iter().map(|window| window.kind).collect()
+    }
 
     // Shape of the live payload (2026-11-19) with placeholder numbers: the
     // top-level key is snake_case while the wallet's own fields are camelCase.
@@ -847,7 +963,7 @@ mod tests {
             result.error.is_none(),
             "the readable window descriptor still recognises the payload"
         );
-        assert!(result.five_hour.is_none());
+        assert!(window(&result, QuotaWindowKind::FiveHour).is_none());
     }
 
     #[test]
@@ -860,18 +976,55 @@ mod tests {
     }
 
     #[test]
-    fn an_overflowing_used_ratio_is_dropped_not_infinite() {
-        // 1e307 is finite, so the input filter passes it; the product is not.
-        // An infinite percent serialises as null (a 0-width bar) and the tray
-        // saturates it to i64::MAX, so the ratio has to be dropped and the
-        // integer pair left in charge.
-        let root = json!({
-            "usages": { "limit_7d": { "used_ratio": 1e307 } },
+    fn a_bad_legacy_used_ratio_fails_the_whole_parse() {
+        // A `usages.limit_7d` that is present is a supported window even in
+        // legacy mode. A bad ratio must not fall back to the integer `usage`
+        // counts or leak a 110 % / infinite card: the whole parse fails and the
+        // caller keeps the last-good snapshot.
+        let bad_values = [
+            json!(1e307),
+            json!(1.01),
+            json!(-0.01),
+            json!("NaN"),
+            json!("inf"),
+            json!("oops"),
+            json!(true),
+            json!(null),
+            json!({}),
+            json!([]),
+        ];
+        for bad in &bad_values {
+            let root = json!({
+                "usages": { "limit_7d": { "used_ratio": bad } },
+                "usage": { "used": "10", "limit": "20" }
+            });
+            let result = quota_from_root(&root);
+            assert_eq!(
+                result.error.as_deref(),
+                Some("parse-error"),
+                "legacy ratio {bad}"
+            );
+            assert!(result.windows.is_empty(), "legacy ratio {bad}");
+        }
+        // A null/missing entry is also a present-but-unreadable window, not an
+        // invitation to fall back to `usage`.
+        for entry in [json!(null), json!({}), json!("oops")] {
+            let root = json!({
+                "usages": { "limit_7d": entry },
+                "usage": { "used": "10", "limit": "20" }
+            });
+            assert_eq!(quota_from_root(&root).error.as_deref(), Some("parse-error"));
+        }
+        // The valid legacy ratio still wins and stays finite.
+        let good = json!({
+            "usages": { "limit_7d": { "used_ratio": 0.25 } },
             "usage": { "used": "10", "limit": "20" }
         });
-        let week = parse_week(&root).expect("week");
-        assert!(week.percent.is_finite(), "got {}", week.percent);
-        assert!((week.percent - 50.0).abs() < 1e-9, "got {}", week.percent);
+        let week = parse_week(&good).expect("valid legacy week");
+        assert_eq!(week.percent, 25.0);
+        let result = quota_from_root(&good);
+        assert!(result.error.is_none());
+        assert_eq!(kinds(&result), vec![Weekly]);
     }
 
     #[test]
@@ -882,12 +1035,12 @@ mod tests {
         let result = quota_from_root(&json!({ "unexpected": true }));
         assert_eq!(result.error.as_deref(), Some("parse-error"));
         assert!(result.is_failure());
-        assert!(result.five_hour.is_none() && result.week.is_none());
+        assert!(result.windows.is_empty());
         // An empty but recognised payload is still an answer: a new account
         // can carry `limits: []`, and that must not read as a broken fetch.
         let empty = quota_from_root(&json!({ "limits": [] }));
         assert!(empty.error.is_none());
-        assert!(empty.five_hour.is_none());
+        assert!(empty.windows.is_empty());
         // A recognised key with the wrong type is not an answer either: a
         // proxy/error page answering `{"limits":"oops"}` must keep last-good.
         let wrong_type = quota_from_root(&json!({ "limits": "oops" }));
@@ -929,7 +1082,7 @@ mod tests {
         // The older week shape is still a real answer.
         let older = quota_from_root(&json!({ "usage": { "used": "50", "limit": "100" } }));
         assert!(older.error.is_none());
-        assert!(older.week.is_some());
+        assert!(window(&older, QuotaWindowKind::Weekly).is_some());
     }
 
     /// The card guard is per card, not per payload: a readable five-hour card
@@ -942,14 +1095,17 @@ mod tests {
         });
         let result = quota_from_root(&root);
         assert!(result.error.is_none());
-        assert!(result.five_hour.is_some());
-        assert!(result.week.is_none(), "no 0 % week from an empty usage");
+        assert!(window(&result, QuotaWindowKind::FiveHour).is_some());
+        assert!(
+            window(&result, QuotaWindowKind::Weekly).is_none(),
+            "no 0 % week from an empty usage"
+        );
 
         let nan = json!({
             "limits": [{ "detail": { "used": "5", "limit": "100" } }],
             "usage": { "used": "NaN" }
         });
-        assert!(quota_from_root(&nan).week.is_none());
+        assert!(window(&quota_from_root(&nan), QuotaWindowKind::Weekly).is_none());
 
         // The console's own ratio still wins, even when `usage` is numberless.
         let ratio = json!({
@@ -957,7 +1113,8 @@ mod tests {
             "usages": { "limit_7d": { "used_ratio": 0.5 } },
             "usage": {}
         });
-        let week = quota_from_root(&ratio).week.expect("the ratio is a card");
+        let ratio_result = quota_from_root(&ratio);
+        let week = window(&ratio_result, QuotaWindowKind::Weekly).expect("the ratio is a card");
         assert!((week.percent - 50.0).abs() < 1e-9, "got {}", week.percent);
     }
 
@@ -1004,5 +1161,401 @@ mod tests {
         assert_eq!(no_token_error(true), "token-expired");
         let failed = QuotaResult::failed("no-token");
         assert_eq!(failed.error.as_deref(), Some("no-token"));
+    }
+
+    const MIXED_FIXTURE: &str = include_str!("../tests/fixtures/kimi_usages_managed_mixed.json");
+
+    /// The current live shape keeps top-level `usage` and `limits` beside the
+    /// managed `usages` block. It has only 5-hour and Monthly windows (plus the
+    /// `limit_month_code` sub-item); the legacy fields must not resurrect Weekly.
+    #[test]
+    fn the_mixed_live_shape_is_managed_and_has_no_weekly() {
+        let root: Value = serde_json::from_str(MIXED_FIXTURE).expect("fixture JSON");
+        let result = quota_from_root(&root);
+        assert!(
+            result.error.is_none(),
+            "fixture must parse: {:?}",
+            result.error
+        );
+        assert_eq!(kinds(&result), vec![FiveHour, Monthly]);
+        let five = window(&result, FiveHour).expect("five-hour window");
+        assert!((five.percent - 31.0).abs() < 1e-9, "got {}", five.percent);
+        assert!(five.reset_at.is_some());
+        let month = window(&result, Monthly).expect("monthly window");
+        assert!((month.percent - 12.0).abs() < 1e-9, "got {}", month.percent);
+        assert!(month.reset_at.is_some());
+        // limit_month_code (93 %) is a monthly sub-item, never the monthly card.
+        assert!(window(&result, Weekly).is_none());
+        let extra = result.extra.as_ref().expect("wallet");
+        assert!(matches!(extra.state, ExtraState::Ready));
+        assert_eq!(extra.balance_cents, Some(1000));
+        assert_eq!(extra.monthly_used_cents, Some(1200));
+        assert_eq!(extra.monthly_limit_cents, Some(10000));
+    }
+
+    /// The IPC / --test-fetch shape: a `windows` list of kind-labelled cards,
+    /// never the old fiveHour/week fields.
+    #[test]
+    fn the_wire_shape_uses_kinds_and_has_no_legacy_window_fields() {
+        let root: Value = serde_json::from_str(MIXED_FIXTURE).unwrap();
+        let wire = serde_json::to_value(quota_from_root(&root)).unwrap();
+        assert!(wire.get("fiveHour").is_none());
+        assert!(wire.get("week").is_none());
+        assert_eq!(wire["windows"][0]["kind"], "five_hour");
+        assert_eq!(wire["windows"][1]["kind"], "monthly");
+        assert!(wire["windows"][0].get("resetAt").is_some());
+        let failed = serde_json::to_value(QuotaResult::failed("no-token")).unwrap();
+        assert_eq!(failed["windows"], json!([]));
+        assert!(failed.get("fiveHour").is_none());
+        assert!(failed.get("week").is_none());
+    }
+
+    #[test]
+    fn pure_managed_ratios_become_cards_in_canonical_order() {
+        let root = json!({"usages": {
+            "limit_5h": {"used_ratio": "0.05"},
+            "limit_month_total": {"used_ratio": 0.02}
+        }});
+        let result = quota_from_root(&root);
+        assert!(result.error.is_none());
+        assert_eq!(kinds(&result), vec![FiveHour, Monthly]);
+        assert!((window(&result, FiveHour).unwrap().percent - 5.0).abs() < 1e-9);
+        assert!((window(&result, Monthly).unwrap().percent - 2.0).abs() < 1e-9);
+        assert!(result.windows.iter().all(|w| w.reset_at.is_none()));
+    }
+
+    #[test]
+    fn a_managed_response_may_carry_all_three_windows() {
+        let root = json!({"usages": {
+            "limit_month_total": {"used_ratio": 0.3},
+            "limit_7d": {"used_ratio": 0.2, "reset_time": "2026-12-31T00:00:00Z"},
+            "limit_5h": {"used_ratio": 0.1}
+        }});
+        let result = quota_from_root(&root);
+        assert!(result.error.is_none());
+        assert_eq!(kinds(&result), vec![FiveHour, Weekly, Monthly]);
+        assert!((window(&result, FiveHour).unwrap().percent - 10.0).abs() < 1e-9);
+        assert!((window(&result, Weekly).unwrap().percent - 20.0).abs() < 1e-9);
+        assert!(window(&result, Weekly).unwrap().reset_at.is_some());
+        assert!((window(&result, Monthly).unwrap().percent - 30.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn limit_month_code_never_stands_in_for_the_monthly_total() {
+        let without_total = json!({"usages": {
+            "limit_5h": {"used_ratio": 0.4},
+            "limit_month_code": {"used_ratio": 0.9, "reset_time": "2026-12-31T00:00:00Z"}
+        }});
+        let result = quota_from_root(&without_total);
+        assert!(result.error.is_none());
+        assert_eq!(kinds(&result), vec![FiveHour]);
+
+        // The code slice is ignored even when its own shape is junk, and when a
+        // real monthly total is present the total's ratio wins.
+        let with_total = json!({"usages": {
+            "limit_month_total": {"used_ratio": 0.2},
+            "limit_month_code": {"used_ratio": 7}
+        }});
+        let result = quota_from_root(&with_total);
+        assert!(result.error.is_none());
+        assert_eq!(kinds(&result), vec![Monthly]);
+        assert!((window(&result, Monthly).unwrap().percent - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_bad_managed_ratio_fails_the_whole_parse() {
+        let bad_values = [
+            json!(-0.01),
+            json!(1.01),
+            json!("NaN"),
+            json!("inf"),
+            json!("oops"),
+            json!(true),
+            json!(null),
+            json!({}),
+            json!([0.5]),
+            json!(1e307),
+        ];
+        for key in ["limit_5h", "limit_7d", "limit_month_total"] {
+            for bad in &bad_values {
+                let mut usages = json!({
+                    "limit_5h": {"used_ratio": 0.1},
+                    "limit_month_total": {"used_ratio": 0.2}
+                });
+                usages[key] = json!({"used_ratio": bad});
+                let result = quota_from_root(&json!({"usages": usages}));
+                assert_eq!(
+                    result.error.as_deref(),
+                    Some("parse-error"),
+                    "key {key}, ratio {bad}"
+                );
+                assert!(result.windows.is_empty(), "key {key}, ratio {bad}");
+                assert!(result.extra.is_none());
+            }
+        }
+        for bad_entry in [
+            json!(null),
+            json!("oops"),
+            json!([]),
+            json!({}),
+            json!({"used_ratio": null}),
+        ] {
+            let mut usages = json!({
+                "limit_5h": {"used_ratio": 0.1},
+                "limit_month_total": {"used_ratio": 0.2}
+            });
+            usages["limit_month_total"] = bad_entry.clone();
+            let result = quota_from_root(&json!({"usages": usages}));
+            assert_eq!(
+                result.error.as_deref(),
+                Some("parse-error"),
+                "entry {bad_entry}"
+            );
+            assert!(result.windows.is_empty());
+        }
+    }
+
+    #[test]
+    fn ratio_boundaries_zero_and_one_are_valid() {
+        let root = json!({"usages": {
+            "limit_5h": {"used_ratio": 0},
+            "limit_month_total": {"used_ratio": 1}
+        }});
+        let result = quota_from_root(&root);
+        assert!(result.error.is_none());
+        assert_eq!(kinds(&result), vec![FiveHour, Monthly]);
+        assert_eq!(window(&result, FiveHour).unwrap().percent, 0.0);
+        assert_eq!(window(&result, Monthly).unwrap().percent, 100.0);
+    }
+
+    #[test]
+    fn a_missing_or_bad_reset_time_only_drops_the_countdown() {
+        for reset in [None, Some(json!("not a date")), Some(json!(12))] {
+            let mut entry = serde_json::Map::new();
+            entry.insert("used_ratio".to_string(), json!(0.4));
+            if let Some(reset) = reset.clone() {
+                entry.insert("reset_time".to_string(), reset);
+            }
+            let root = json!({"usages": {"limit_5h": Value::Object(entry)}});
+            let result = quota_from_root(&root);
+            assert!(result.error.is_none(), "reset {reset:?}");
+            let five = window(&result, FiveHour).expect("five-hour card survives");
+            assert!((five.percent - 40.0).abs() < 1e-9);
+            assert!(five.reset_at.is_none());
+        }
+        let root = json!({"usages": {
+            "limit_5h": {"used_ratio": 0.4, "reset_time": "2026-12-25T10:11:14Z"}
+        }});
+        assert!(window(&quota_from_root(&root), FiveHour)
+            .unwrap()
+            .reset_at
+            .is_some());
+    }
+
+    #[test]
+    fn managed_values_ignore_legacy_overrides_and_legacy_reset_time() {
+        let root = json!({
+            "usage": {
+                "limit": "100", "remaining": "1", "resetTime": "2026-12-31T20:11:15Z"
+            },
+            "limits": [{
+                "window": {"duration": 300, "timeUnit": "UNIT_MINUTE"},
+                "detail": {"used": "99", "limit": "100", "resetTime": "2026-12-25T18:00:00Z"}
+            }],
+            "usages": {
+                "limit_5h": {"used_ratio": 0.25},
+                "limit_month_total": {"used_ratio": 0.3}
+            }
+        });
+        let result = quota_from_root(&root);
+        assert!(result.error.is_none());
+        assert_eq!(kinds(&result), vec![FiveHour, Monthly]);
+        let five = window(&result, FiveHour).unwrap();
+        assert!((five.percent - 25.0).abs() < 1e-9);
+        assert!(
+            five.reset_at.is_none(),
+            "legacy limits resetTime must not fill a managed card"
+        );
+        let month = window(&result, Monthly).unwrap();
+        assert!((month.percent - 30.0).abs() < 1e-9);
+        assert!(
+            month.reset_at.is_none(),
+            "usage.resetTime must not fill a managed card"
+        );
+        assert!(window(&result, Weekly).is_none());
+    }
+
+    #[test]
+    fn managed_five_hour_falls_back_only_to_a_described_legacy_window() {
+        // No descriptor: limits[0] is a legacy guess and must not be borrowed.
+        let unnamed = json!({
+            "limits": [{"detail": {"used": "90", "limit": "100"}}],
+            "usages": {"limit_month_total": {"used_ratio": 0.2}}
+        });
+        let result = quota_from_root(&unnamed);
+        assert!(result.error.is_none());
+        assert_eq!(kinds(&result), vec![Monthly]);
+
+        let described = json!({
+            "limits": [
+                {
+                    "window": {"duration": 90, "timeUnit": "TIME_UNIT_MINUTE"},
+                    "detail": {"used": "70", "limit": "100"}
+                },
+                {
+                    "window": {"duration": 300, "timeUnit": "TIME_UNIT_MINUTE"},
+                    "detail": {"used": "42", "limit": "100"}
+                }
+            ],
+            "usages": {"limit_month_total": {"used_ratio": 0.2}}
+        });
+        let result = quota_from_root(&described);
+        assert!(result.error.is_none());
+        assert_eq!(kinds(&result), vec![FiveHour, Monthly]);
+        assert!((window(&result, FiveHour).unwrap().percent - 42.0).abs() < 1e-9);
+        assert!((window(&result, Monthly).unwrap().percent - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn five_hour_descriptors_accept_both_unit_spellings_and_reject_guesses() {
+        let valid = [
+            json!({"duration": 300, "timeUnit": "UNIT_MINUTE"}),
+            json!({"duration": 300, "timeUnit": "TIME_UNIT_MINUTE"}),
+            json!({"duration": 18000, "timeUnit": "UNIT_SECOND"}),
+            json!({"duration": 18000, "timeUnit": "TIME_UNIT_SECOND"}),
+            json!({"duration": 300}),
+        ];
+        for window in &valid {
+            let entry = json!({"window": window, "detail": {"used": "1", "limit": "100"}});
+            assert!(is_five_hour_window(&entry), "descriptor {window}");
+            let legacy = quota_from_root(&json!({"limits": [entry.clone()]}));
+            assert_eq!(kinds(&legacy), vec![FiveHour], "legacy {window}");
+            assert!((window_of(&legacy, FiveHour).percent - 1.0).abs() < 1e-9);
+            let managed = quota_from_root(&json!({
+                "limits": [entry],
+                "usages": {"limit_month_total": {"used_ratio": 0.2}}
+            }));
+            assert_eq!(kinds(&managed), vec![FiveHour, Monthly], "managed {window}");
+        }
+        let unknown = [
+            json!({"duration": 300, "timeUnit": "UNIT_HOUR"}),
+            json!({"duration": 300, "timeUnit": "TIME_UNIT_HOUR"}),
+            json!({"duration": 18000, "timeUnit": "UNIT_MINUTE"}),
+            json!({"duration": 300, "timeUnit": "UNIT_SECOND"}),
+            json!({"duration": 18000, "timeUnit": "TIME_UNIT_MINUTE"}),
+            json!({"duration": 300, "timeUnit": 5}),
+            json!({"duration": 300, "timeUnit": null}),
+        ];
+        for window in &unknown {
+            let entry = json!({"window": window, "detail": {"used": "1", "limit": "100"}});
+            assert!(!is_five_hour_window(&entry), "descriptor {window}");
+            // A descriptor naming another/unknown unit still suppresses limits[0].
+            let legacy = quota_from_root(&json!({"limits": [entry.clone()]}));
+            assert!(legacy.error.is_none());
+            assert!(legacy.windows.is_empty(), "legacy {window}");
+            let managed = quota_from_root(&json!({
+                "limits": [entry],
+                "usages": {"limit_month_total": {"used_ratio": 0.2}}
+            }));
+            assert_eq!(kinds(&managed), vec![Monthly], "managed {window}");
+        }
+    }
+
+    #[test]
+    fn a_legacy_response_still_yields_five_hour_and_weekly() {
+        let root = json!({
+            "limits": [{
+                "detail": {"used": "5", "limit": "100", "resetTime": "2026-12-25T18:00:00Z"}
+            }],
+            "usage": {
+                "limit": "40", "remaining": "30", "resetTime": "2026-12-31T20:11:15Z"
+            }
+        });
+        let result = quota_from_root(&root);
+        assert!(result.error.is_none());
+        assert_eq!(kinds(&result), vec![FiveHour, Weekly]);
+        assert!((window(&result, FiveHour).unwrap().percent - 5.0).abs() < 1e-9);
+        assert!(window(&result, FiveHour).unwrap().reset_at.is_some());
+        assert!((window(&result, Weekly).unwrap().percent - 25.0).abs() < 1e-9);
+        assert!(window(&result, Weekly).unwrap().reset_at.is_some());
+    }
+
+    #[test]
+    fn a_failure_copies_the_whole_last_snapshot_and_a_success_replaces_it() {
+        let old_root = json!({"usages": {
+            "limit_5h": {"used_ratio": 0.1, "reset_time": "2026-12-25T18:00:00Z"},
+            "limit_7d": {"used_ratio": 0.2, "reset_time": "2026-12-31T00:00:00Z"},
+            "limit_month_total": {"used_ratio": 0.3}
+        }});
+        let old = quota_from_root(&old_root);
+        assert_eq!(kinds(&old), vec![FiveHour, Weekly, Monthly]);
+        let old_windows = serde_json::to_value(&old.windows).unwrap();
+        let old_extra = serde_json::to_value(&old.extra).unwrap();
+        let old_fetched = old.fetched_at;
+
+        let mut failed = QuotaResult::failed("HttpRequestException");
+        assert!(failed.windows.is_empty());
+        failed.fill_missing_from(&old);
+        assert_eq!(serde_json::to_value(&failed.windows).unwrap(), old_windows);
+        assert_eq!(serde_json::to_value(&failed.extra).unwrap(), old_extra);
+        assert_eq!(failed.fetched_at, old_fetched);
+        assert_eq!(failed.error.as_deref(), Some("HttpRequestException"));
+        assert!(failed.is_failure());
+
+        // A successful response replaces the list: the absent Weekly is gone.
+        let next_root = json!({"usages": {
+            "limit_5h": {"used_ratio": 0.4},
+            "limit_month_total": {"used_ratio": 0.5}
+        }});
+        let next = quota_from_root(&next_root);
+        assert_eq!(kinds(&next), vec![FiveHour, Monthly]);
+        let mut merged = next.clone();
+        let next_fetched = merged.fetched_at;
+        merged.fill_missing_from(&old);
+        assert_eq!(
+            kinds(&merged),
+            vec![FiveHour, Monthly],
+            "a success never borrows the old list"
+        );
+        assert_eq!(merged.fetched_at, next_fetched);
+        assert!((window(&merged, FiveHour).unwrap().percent - 40.0).abs() < 1e-9);
+
+        // A later failure resurrects only the last good list (no stale Weekly).
+        let mut later_failed = QuotaResult::failed("TaskCanceledException");
+        later_failed.fill_missing_from(&merged);
+        assert_eq!(kinds(&later_failed), vec![FiveHour, Monthly]);
+        assert!(later_failed.is_failure());
+        assert_eq!(later_failed.fetched_at, next_fetched);
+        assert_eq!(
+            serde_json::to_value(&later_failed.windows).unwrap(),
+            serde_json::to_value(&merged.windows).unwrap()
+        );
+    }
+
+    #[test]
+    fn managed_five_hour_fallback_skips_an_unusable_duplicate_descriptor() {
+        // A first 5h-described entry with an empty detail must not hide a later
+        // described entry whose detail is readable.
+        let root = json!({
+            "limits": [
+                {
+                    "window": {"duration": 300, "timeUnit": "UNIT_MINUTE"},
+                    "detail": {}
+                },
+                {
+                    "window": {"duration": 300, "timeUnit": "UNIT_MINUTE"},
+                    "detail": {"used": "10", "limit": "100"}
+                }
+            ],
+            "usages": {"limit_month_total": {"used_ratio": 0.2}}
+        });
+        let result = quota_from_root(&root);
+        assert!(result.error.is_none());
+        assert_eq!(kinds(&result), vec![FiveHour, Monthly]);
+        assert!((window(&result, FiveHour).unwrap().percent - 10.0).abs() < 1e-9);
+    }
+
+    fn window_of(result: &QuotaResult, kind: QuotaWindowKind) -> &QuotaWindow {
+        window(result, kind).unwrap_or_else(|| panic!("missing {kind:?} window"))
     }
 }

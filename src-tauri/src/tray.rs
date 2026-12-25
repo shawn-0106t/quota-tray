@@ -5,7 +5,7 @@
 use crate::deepseek::DeepseekResult;
 use crate::panel;
 use crate::polling;
-use crate::quota::{QuotaResult, QuotaSegment};
+use crate::quota::{QuotaResult, QuotaWindow, QuotaWindowKind};
 use crate::selfupdate::AppUpdateStatus;
 use crate::state::AppState;
 use std::time::{Duration, Instant};
@@ -158,7 +158,25 @@ fn kimi_line(last: Option<&QuotaResult>) -> String {
     match last {
         None => "Kimi --".to_string(),
         Some(l) => {
-            let mut text = format!("Kimi 5h {} · week {}", pct(&l.five_hour), pct(&l.week));
+            // Only windows the provider actually returned are named, in the
+            // fixed order five-hour → week → month (PLAN §5.1). A managed
+            // response has no Weekly, so the old hardcoded pair would have
+            // printed a made-up week percentage.
+            let mut parts = Vec::new();
+            for kind in [
+                QuotaWindowKind::FiveHour,
+                QuotaWindowKind::Weekly,
+                QuotaWindowKind::Monthly,
+            ] {
+                if let Some(window) = l.windows.iter().find(|window| window.kind == kind) {
+                    parts.push(format!("{} {}", window_label(kind), pct(window)));
+                }
+            }
+            let mut text = if parts.is_empty() {
+                "Kimi --".to_string()
+            } else {
+                format!("Kimi {}", parts.join(" · "))
+            };
             if l.is_failure() {
                 text.push_str(" (fetch failed)");
             }
@@ -194,16 +212,39 @@ fn money(amount: f64, currency: &str) -> String {
     format!("{symbol}{cents:.2}")
 }
 
-fn pct(seg: &Option<QuotaSegment>) -> String {
-    match seg {
-        Some(s) => format!("{}%", s.percent.round() as i64),
-        None => "?".to_string(),
+fn window_label(kind: QuotaWindowKind) -> &'static str {
+    match kind {
+        QuotaWindowKind::FiveHour => "5h",
+        QuotaWindowKind::Weekly => "week",
+        QuotaWindowKind::Monthly => "month",
     }
+}
+
+fn pct(window: &QuotaWindow) -> String {
+    format!("{}%", window.percent.round() as i64)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Local;
+
+    fn window(kind: QuotaWindowKind, percent: f64) -> QuotaWindow {
+        QuotaWindow {
+            kind,
+            percent,
+            reset_at: None,
+        }
+    }
+
+    fn quota(windows: Vec<QuotaWindow>, error: Option<&str>) -> QuotaResult {
+        QuotaResult {
+            windows,
+            extra: None,
+            fetched_at: Local::now(),
+            error: error.map(str::to_string),
+        }
+    }
 
     fn status(update_available: bool, latest: Option<&str>, check_failed: bool) -> AppUpdateStatus {
         AppUpdateStatus {
@@ -230,15 +271,81 @@ mod tests {
 
         assert_eq!(
             compose_tooltip(
-                "Kimi 5h 10% · week 20%",
+                "Kimi 5h 5% · month 2%",
                 "DeepSeek ¥3.00",
                 Some("Update 1.0.8 available")
             ),
-            "Quota Tray\nKimi 5h 10% · week 20%\nDeepSeek ¥3.00\nUpdate 1.0.8 available"
+            "Quota Tray\nKimi 5h 5% · month 2%\nDeepSeek ¥3.00\nUpdate 1.0.8 available"
         );
         assert_eq!(
             compose_tooltip("Kimi --", "DeepSeek --", None),
             "Quota Tray\nKimi --\nDeepSeek --"
+        );
+    }
+
+    #[test]
+    fn managed_tooltip_names_only_the_windows_that_exist() {
+        let current = quota(
+            vec![
+                window(QuotaWindowKind::FiveHour, 5.0),
+                window(QuotaWindowKind::Monthly, 2.0),
+            ],
+            None,
+        );
+        assert_eq!(kimi_line(Some(&current)), "Kimi 5h 5% · month 2%");
+
+        let monthly_only = quota(vec![window(QuotaWindowKind::Monthly, 2.0)], None);
+        assert_eq!(kimi_line(Some(&monthly_only)), "Kimi month 2%");
+
+        let five_only = quota(vec![window(QuotaWindowKind::FiveHour, 31.0)], None);
+        assert_eq!(kimi_line(Some(&five_only)), "Kimi 5h 31%");
+    }
+
+    #[test]
+    fn an_old_plan_can_show_three_windows_in_fixed_order() {
+        // Deliberately out of order: the tray still prints 5h → week → month.
+        let old = quota(
+            vec![
+                window(QuotaWindowKind::Monthly, 3.0),
+                window(QuotaWindowKind::Weekly, 20.0),
+                window(QuotaWindowKind::FiveHour, 10.0),
+            ],
+            None,
+        );
+        assert_eq!(kimi_line(Some(&old)), "Kimi 5h 10% · week 20% · month 3%");
+
+        let legacy = quota(
+            vec![
+                window(QuotaWindowKind::Weekly, 20.0),
+                window(QuotaWindowKind::FiveHour, 10.0),
+            ],
+            None,
+        );
+        assert_eq!(kimi_line(Some(&legacy)), "Kimi 5h 10% · week 20%");
+    }
+
+    #[test]
+    fn empty_or_failed_kimi_lines_keep_the_placeholder_and_suffix() {
+        assert_eq!(kimi_line(None), "Kimi --");
+        assert_eq!(kimi_line(Some(&quota(Vec::new(), None))), "Kimi --");
+        assert_eq!(
+            kimi_line(Some(&quota(Vec::new(), Some("parse-error")))),
+            "Kimi -- (fetch failed)"
+        );
+        assert_eq!(
+            kimi_line(Some(&quota(Vec::new(), Some("no-token")))),
+            "Kimi --"
+        );
+        let stale = quota(
+            vec![
+                window(QuotaWindowKind::FiveHour, 5.0),
+                window(QuotaWindowKind::Monthly, 2.0),
+            ],
+            Some("HttpRequestException"),
+        );
+        assert_eq!(
+            kimi_line(Some(&stale)),
+            "Kimi 5h 5% · month 2% (fetch failed)"
         );
     }
 }

@@ -13,8 +13,10 @@ import {
   KimiCacheWindow,
   KimiUsage,
   ProviderTab,
+  QuotaCard,
   QuotaResult,
-  QuotaSegment,
+  QuotaWindow,
+  QuotaWindowKind,
   SHADOW_ROOM,
   UpdateStatus,
   clampPercent,
@@ -32,6 +34,7 @@ import {
   isLowBalance,
   isLowCacheHit,
   panelUpdateBadge,
+  quotaLayout,
 } from './common';
 
 function el<T extends HTMLElement>(id: string): T {
@@ -49,23 +52,107 @@ let deepseek: DeepseekResult | null = null;
 let lastCurrency = 'CNY';
 let kimiUsage: KimiUsage | null = null;
 
-// ---- Rendering: Kimi (mirrors MainWindow.xaml.cs Render/SetCard/RenderExtra) ----
+// ---- Rendering: Kimi (quota windows, Extra Usage, cache) ----
 
-function setCard(prefix: string, seg: QuotaSegment | null | undefined): void {
-  const pct = el(`${prefix}-pct`);
-  const fill = el(`${prefix}-fill`);
-  const reset = el(`${prefix}-reset`);
-  if (!seg) {
-    pct.textContent = '--';
-    fill.style.width = '0%';
-    reset.textContent = '';
-    return;
-  }
+interface QuotaCardNodes {
+  pct: HTMLElement;
+  fill: HTMLElement;
+  reset: HTMLElement;
+}
+
+/** One readout card. Labels are the fixed strings from `quotaLayout()`; every
+    value is written with textContent (PLAN §5.1). */
+function buildQuotaCard(card: QuotaCard, secondary: boolean): { root: HTMLElement; nodes: QuotaCardNodes } {
+  const root = document.createElement('div');
+  root.className = secondary ? 'field secondary' : 'field';
+  root.dataset.kind = card.kind;
+  const label = document.createElement('div');
+  label.className = 'label';
+  label.textContent = card.label;
+  const num = document.createElement('div');
+  num.className = 'num';
+  const pct = document.createElement('b');
+  const unit = document.createElement('span');
+  unit.className = 'unit';
+  unit.textContent = '%';
+  num.append(pct, unit);
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  const fill = document.createElement('i');
+  bar.append(fill);
+  const reset = document.createElement('div');
+  reset.className = 'note';
+  root.append(label, num, bar, reset);
+  return { root, nodes: { pct, fill, reset } };
+}
+
+function fillQuotaCard(nodes: QuotaCardNodes, seg: QuotaWindow): void {
   // The unit lives in the markup next to the number (D layout), so only the
   // rounded value is written here.
-  pct.textContent = String(Math.round(seg.percent));
-  fill.style.width = `${clampPercent(seg.percent)}%`;
-  reset.textContent = seg.resetAt ? formatReset(seg.resetAt) : '';
+  nodes.pct.textContent = String(Math.round(seg.percent));
+  nodes.fill.style.width = `${clampPercent(seg.percent)}%`;
+  nodes.reset.textContent = seg.resetAt ? formatReset(seg.resetAt) : '';
+}
+
+// The same window list updates the existing card nodes so the 200ms bar
+// transition still runs on every poll. `quotaCardOrder` changes only when the
+// set/order of cards changes (including entering or leaving the placeholder).
+const quotaCards = new Map<QuotaWindowKind, QuotaCardNodes>();
+let quotaCardOrder = '';
+
+/** Draw exactly the cards `quotaLayout()` names for the windows this response
+    actually carried. The host is the one `.quota` grid in index.html; a
+    secondary row is a compact, full-width Weekly card below the top pair. */
+function renderQuotaWindows(windows: QuotaWindow[] | null | undefined): void {
+  const host = el('quota-windows');
+  const layout = quotaLayout(windows);
+  host.classList.toggle('has-secondary', layout.rows.length > 1);
+  if (layout.placeholder) {
+    quotaCards.clear();
+    quotaCardOrder = '';
+    if (host.children.length === 1 && host.firstElementChild?.classList.contains('placeholder')) {
+      return;
+    }
+    const field = document.createElement('div');
+    field.className = 'field placeholder';
+    const num = document.createElement('div');
+    num.className = 'num';
+    const dash = document.createElement('b');
+    dash.textContent = '--';
+    num.append(dash);
+    field.append(num);
+    host.replaceChildren(field);
+    return;
+  }
+  const byKind = new Map<QuotaWindowKind, QuotaWindow>();
+  for (const seg of windows ?? []) {
+    if (!byKind.has(seg.kind)) byKind.set(seg.kind, seg);
+  }
+  const order = layout.rows.map((row) => row.map((card) => card.kind).join(',')).join('|');
+  if (order === quotaCardOrder) {
+    for (const row of layout.rows) {
+      for (const card of row) {
+        const nodes = quotaCards.get(card.kind);
+        const seg = byKind.get(card.kind);
+        if (nodes && seg) fillQuotaCard(nodes, seg);
+      }
+    }
+    return;
+  }
+  quotaCards.clear();
+  const fragment = document.createDocumentFragment();
+  layout.rows.forEach((row, rowIndex) => {
+    for (const card of row) {
+      const seg = byKind.get(card.kind);
+      if (!seg) continue;
+      const { root, nodes } = buildQuotaCard(card, rowIndex > 0);
+      fillQuotaCard(nodes, seg);
+      quotaCards.set(card.kind, nodes);
+      fragment.append(root);
+    }
+  });
+  host.replaceChildren(fragment);
+  quotaCardOrder = order;
 }
 
 function renderExtra(extra: ExtraInfo | null | undefined): void {
@@ -96,8 +183,7 @@ function renderExtra(extra: ExtraInfo | null | undefined): void {
 
 function renderQuota(r: QuotaResult | null): void {
   quota = r;
-  setCard('week', r?.week);
-  setCard('five', r?.fiveHour);
+  renderQuotaWindows(r?.windows);
   renderExtra(r?.extra);
   renderStamp();
   reportHeight();
@@ -801,10 +887,12 @@ window.addEventListener('DOMContentLoaded', async () => {
     tab = state.settings.activeTab === 'deepseek' ? 'deepseek' : 'kimi';
   }
   applyTab();
+  // Same rule as the theme in `initTheme`: `get_state` is a round trip, and an
+  // event that landed while it was in flight is newer than the snapshot. A
+  // rejected `get_state` (state === null) still paints the neutral `--`
+  // placeholder instead of leaving the quota area blank until an event arrives.
+  if (!quotaLive) renderQuota(state ? state.quota : null);
   if (state) {
-    // Same rule as the theme in `initTheme`: `get_state` is a round trip, and an
-    // event that landed while it was in flight is newer than the snapshot.
-    if (!quotaLive) renderQuota(state.quota);
     if (!updateLive) renderVersion(state.update);
     if (!appUpdateLive) renderAppUpdate(state.appUpdate);
   }

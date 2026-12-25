@@ -24,12 +24,16 @@ Screenshots are generated from the shipped markup and stylesheets by
 
 ## What it shows
 
-**Kimi** — the two plan windows (`weekly`, `5-hour`) with a percentage, a
-progress bar and a reset countdown (`Resets in 2d 18h`); the Extra Usage wallet
-(`Not activated` when the plan reports `isEnabled: false`); the Kimi Code CLI
-version with an `Update` badge when a newer release exists; and a local
-cache/decode block: cache hit rate for the last 7 days and for today, request
-counts, decode speed and mean time to first token.
+**Kimi** — the plan windows the account actually returns: `5-hour` (left) and
+`Monthly` (right) on the current plan, with a percentage, a progress bar and a
+reset countdown (`Resets in 3h 33m`). A legacy response may still include
+`Weekly`; when it arrives beside `Monthly` it is shown as a compact full-width
+row below the pair. Windows the API did not return are not drawn. Below them:
+the Extra Usage wallet (`Not activated` when the plan reports
+`isEnabled: false`); the Kimi Code CLI version with an `Update` badge when a
+newer release exists; and a local cache/decode block: cache hit rate for the
+last 7 days and for today, request counts, decode speed and mean time to first
+token.
 
 **DeepSeek** — account balance (`Available` / `Insufficient balance`, granted
 and topped-up amounts), one row per model with this month's cost, a token-share
@@ -217,8 +221,10 @@ MIT — see [LICENSE](LICENSE). Quota Tray merges two earlier MIT projects
 
 ### 显示内容
 
-**Kimi** —— 套餐的两个窗口（`weekly` / `5-hour`）：百分比、进度条、重置倒计时
-（`Resets in 2d 18h`）；Extra Usage 钱包（套餐报 `isEnabled: false` 时显示
+**Kimi** —— 接口实际返回的套餐窗口：当前套餐是 `5-hour`（左）+ `Monthly`（右），
+带百分比、进度条和重置倒计时（`Resets in 3h 33m`）。旧套餐仍可能带 `Weekly`；
+它与 `Monthly` 同时出现时，会以顶行下方一条紧凑的整行副卡显示。接口没返回的窗口
+不会画出来。其下是 Extra Usage 钱包（套餐报 `isEnabled: false` 时显示
 `Not activated`）；Kimi Code CLI 版本，有新版本时带 `Update` 标记；以及一块本机
 缓存 / 解码读数：最近 7 天与今天的缓存命中率、请求数、解码速度、平均首 token 耗时。
 

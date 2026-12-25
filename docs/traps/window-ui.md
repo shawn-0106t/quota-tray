@@ -30,7 +30,7 @@
 <a id="t33"></a>
 ## T33 — Tray tooltip is three lines by default, one per provider
 
-- **Tray tooltip is three lines by default, one per provider** (`Quota Tray` / `Kimi 5h … · week …` / `DeepSeek ¥…`), each provider carrying its own ` (fetch failed)`; a fourth line `Update <version> available` appears while a newer release is known (PLAN §5.4, cleared when no newer release is known or the check failed). Both pollers call `tray::update_tooltip`, so a DeepSeek-only refresh must not drop the Kimi line or vice versa, and the app-update check refreshes the tooltip too. DeepSeek money is formatted here too (two decimals, `$` for USD) — keep it identical to `fmtMoney` in `format.ts` (re-exported by `common.ts`).
+- **Tray tooltip is three lines by default, one per provider** (`Quota Tray` / `Kimi 5h 5% · month 2%` / `DeepSeek ¥…`; the Kimi line joins only the windows that actually exist, in fixed order `5h → week → month`, and an empty list is `Kimi --`), each provider carrying its own ` (fetch failed)`; a fourth line `Update <version> available` appears while a newer release is known (PLAN §5.4, cleared when no newer release is known or the check failed). Both pollers call `tray::update_tooltip`, so a DeepSeek-only refresh must not drop the Kimi line or vice versa, and the app-update check refreshes the tooltip too. DeepSeek money is formatted here too (two decimals, `$` for USD) — keep it identical to `fmtMoney` in `format.ts` (re-exported by `common.ts`).
 
 <a id="t34"></a>
 ## T34 — The tray / exe icon is generated, not drawn by hand

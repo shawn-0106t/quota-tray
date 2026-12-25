@@ -414,6 +414,59 @@ button.badge {
 .win-main .panes > .pane{
   display: flow-root;
 }
+.win-main .quota.has-secondary{
+  row-gap: 0;
+}
+.win-main .quota .field.placeholder{
+  grid-column: 1 / -1;
+  padding: 10px 0 11px;
+}
+.win-main .field.placeholder .num{
+  margin-top: 0;
+  color: var(--ink-2);
+}
+.win-main .field.placeholder .num b{
+  font-weight: 500;
+}
+.win-main .quota .field.secondary{
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  column-gap: 10px;
+  padding: 9px 0 10px;
+  border-top: 1px solid var(--hair);
+}
+.win-main .field.secondary .label{
+  grid-column: 1;
+  grid-row: 1;
+}
+.win-main .field.secondary .num{
+  grid-column: 2;
+  grid-row: 1;
+  margin-top: 0;
+  gap: 1px;
+}
+.win-main .field.secondary .num b{
+  font-size: 16px;
+  line-height: 1.2;
+}
+.win-main .field.secondary .num .unit{
+  font-size: 11px;
+}
+.win-main .field.secondary .bar{
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-top: 7px;
+}
+.win-main .field.secondary .note{
+  grid-column: 3;
+  grid-row: 1;
+  margin-top: 0;
+  justify-self: end;
+  text-align: right;
+  white-space: nowrap;
+}
 .win-main .quota.rule{
   border-top: 1px solid var(--hair);
 }
@@ -977,7 +1030,9 @@ button.badge {
       Generated from the shipped markup and stylesheets by
       <code>demo/build_ui_demo.py</code>. Both panel tabs, the settings sheet, the
       skills window, the tray menu and the sign-in window's title bar, at real
-      size. Values are a snapshot (16:42 on 2026-11-14); the windows are otherwise the
+      size. The Kimi panel is shown with the current 5-hour + Monthly layout, and
+      a legacy three-window response (Weekly beside Monthly) is drawn below it.
+      Values are a snapshot (16:42 on 2026-11-14); the windows are otherwise the
       product's own DOM.
     </p>
     <div class="theme-switch">
@@ -990,7 +1045,7 @@ button.badge {
     
       <section class="card">
         <h2>Main panel - Kimi</h2>
-        <p>Provider tab on Kimi: quota readout, the local cache/decode block, Extra usage and the CLI row.</p>
+        <p>Provider tab on Kimi with the current 5-hour + Monthly readout, the local cache/decode block, Extra usage and the CLI row.</p>
         <div class="win win-main win-kimi" style="width: 424px"><div class="root">
       <!-- Header (PLAN §3.1): wordmark + last-updated stamp, then the provider
            tab. The control is the shared .seg component from theme.css — the
@@ -1023,21 +1078,12 @@ button.badge {
            while the outgoing pane is lifted out of flow (PLAN §3.6). -->
       <div class="panes">
         <section class="pane" id="pane-kimi">
-          <!-- Two bare readout columns -->
-          <div class="quota">
-            <div class="field">
-              <div class="label">Weekly</div>
-              <div class="num"><b id="week-pct">--</b><span class="unit">%</span></div>
-              <div class="bar"><i id="week-fill"></i></div>
-              <div class="note" id="week-reset"></div>
-            </div>
-            <div class="field">
-              <div class="label">5-hour</div>
-              <div class="num"><b id="five-pct">--</b><span class="unit">%</span></div>
-              <div class="bar"><i id="five-fill"></i></div>
-              <div class="note" id="five-reset"></div>
-            </div>
-          </div>
+          <!-- Quota readout cards. `main.ts` fills this host from the response's
+               `windows` list using `quotaLayout()` in view.ts: a Monthly plan
+               shows 5-hour + Monthly on the top row and, only when the response
+               still carries it, a compact full-width Weekly card below. With
+               no window at all the host holds one neutral `--` placeholder. -->
+          <div class="quota" id="quota-windows"></div>
 
           <!-- Cache / decode block (PLAN §5.1, demo/ui-demo.html): read from the
                local CLI session logs, so it is labelled `local` and appears only
@@ -1169,21 +1215,12 @@ button.badge {
            while the outgoing pane is lifted out of flow (PLAN §3.6). -->
       <div class="panes">
         <section class="pane" id="pane-kimi" hidden>
-          <!-- Two bare readout columns -->
-          <div class="quota">
-            <div class="field">
-              <div class="label">Weekly</div>
-              <div class="num"><b id="week-pct">--</b><span class="unit">%</span></div>
-              <div class="bar"><i id="week-fill"></i></div>
-              <div class="note" id="week-reset"></div>
-            </div>
-            <div class="field">
-              <div class="label">5-hour</div>
-              <div class="num"><b id="five-pct">--</b><span class="unit">%</span></div>
-              <div class="bar"><i id="five-fill"></i></div>
-              <div class="note" id="five-reset"></div>
-            </div>
-          </div>
+          <!-- Quota readout cards. `main.ts` fills this host from the response's
+               `windows` list using `quotaLayout()` in view.ts: a Monthly plan
+               shows 5-hour + Monthly on the top row and, only when the response
+               still carries it, a compact full-width Weekly card below. With
+               no window at all the host holds one neutral `--` placeholder. -->
+          <div class="quota" id="quota-windows"></div>
 
           <!-- Cache / decode block (PLAN §5.1, demo/ui-demo.html): read from the
                local CLI session logs, so it is labelled `local` and appears only
@@ -1428,6 +1465,143 @@ button.badge {
       </div>
     </div></div>
       </section>
+
+      <section class="card">
+        <h2>Main panel - Kimi (legacy three-window)</h2>
+        <p>An older plan that still returns Weekly beside Monthly: 5-hour + Monthly stay on the top row and Weekly becomes a compact full-width card below.</p>
+        <div class="win win-main win-kimi-legacy" style="width: 424px"><div class="root">
+      <!-- Header (PLAN §3.1): wordmark + last-updated stamp, then the provider
+           tab. The control is the shared .seg component from theme.css — the
+           same one the settings window uses, so the accent ring appears here
+           for free (PLAN §3.4). -->
+      <div class="hdr">
+        <div class="hdr-top">
+          <span class="brand-group">
+            <span class="brand">Quota Tray</span>
+            <!-- Quota Tray's own update (PLAN §5.4): shown while a newer
+                 release is known; clicking opens the latest release page. -->
+            <button class="badge" id="app-badge" type="button" hidden>Update</button>
+          </span>
+          <span class="stamp" id="last-updated"></span>
+        </div>
+        <div class="seg provider" role="radiogroup" aria-label="Provider">
+          <label>
+            <input type="radio" name="provider-kimi-legacy" value="kimi" checked />
+            <span class="seg-item">Kimi</span>
+          </label>
+          <label>
+            <input type="radio" name="provider-kimi-legacy" value="deepseek" />
+            <span class="seg-item">DeepSeek</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Both provider panes share one relatively positioned cell, so only the
+           tab on screen decides the card's height; main.ts animates that cell
+           while the outgoing pane is lifted out of flow (PLAN §3.6). -->
+      <div class="panes">
+        <section class="pane" id="pane-kimi">
+          <!-- Quota readout cards. `main.ts` fills this host from the response's
+               `windows` list using `quotaLayout()` in view.ts: a Monthly plan
+               shows 5-hour + Monthly on the top row and, only when the response
+               still carries it, a compact full-width Weekly card below. With
+               no window at all the host holds one neutral `--` placeholder. -->
+          <div class="quota" id="quota-windows"></div>
+
+          <!-- Cache / decode block (PLAN §5.1, demo/ui-demo.html): read from the
+               local CLI session logs, so it is labelled `local` and appears only
+               once the first scan has numbers. -->
+          <div class="quota rule" id="kimi-cache" hidden>
+            <div class="field">
+              <div class="label">Cache 7d · local</div>
+              <div class="num" id="cache-week-num"><b id="cache-week">--</b><span class="unit">%</span></div>
+              <div class="bar"><i id="cache-week-fill"></i></div>
+              <div class="note" id="cache-week-note"></div>
+            </div>
+            <div class="field">
+              <div class="label">Cache today</div>
+              <div class="num" id="cache-today-num"><b id="cache-today">--</b><span class="unit">%</span></div>
+              <div class="bar"><i id="cache-today-fill"></i></div>
+              <div class="note" id="cache-today-note"></div>
+            </div>
+          </div>
+
+          <div class="row" id="kimi-speed" hidden>
+            <div class="row-main">
+              <span class="row-label">Decode</span>
+              <span class="row-value muted" id="speed-value">--</span>
+            </div>
+            <div class="note tight" id="speed-note"></div>
+          </div>
+
+          <!-- Extra usage row -->
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Extra usage</span>
+              <span class="row-value muted" id="extra-balance">--</span>
+            </div>
+            <div class="extra-meta" id="extra-monthly" hidden>
+              <div class="bar"><i id="extra-fill"></i></div>
+              <div class="extra-note" id="extra-monthly-text"></div>
+            </div>
+          </div>
+
+          <!-- CLI version row: a button, not a div with a click handler — every
+               other action in the panel is reachable by keyboard (PLAN §3.4). -->
+          <button class="row" id="version-row" type="button" title="View Kimi Code releases">
+            <span class="row-main">
+              <span class="row-label">Kimi Code CLI</span>
+              <span class="row-side">
+                <span class="row-value muted" id="cli-version">--</span>
+                <span class="badge" id="badge" hidden>Update</span>
+              </span>
+            </span>
+          </button>
+        </section>
+
+        <!-- DeepSeek tab (PLAN §3.1): balance block, one row per model, total row.
+             The model list arrives already filtered and capped at four, so this
+             pane draws `byModel` as-is. A usage failure replaces the rows with a
+             hint line; the balance block keeps its own status either way. -->
+        <section class="pane" id="pane-deepseek" hidden>
+          <div class="balance">
+            <div class="row-main">
+              <span class="label">Balance</span>
+              <span class="status" id="ds-status"></span>
+            </div>
+            <div class="num" id="ds-total-num"><b id="ds-total">--</b></div>
+            <div class="note" id="ds-detail" hidden></div>
+          </div>
+          <div class="mrows" id="ds-models"></div>
+          <div class="hint" id="ds-drift" hidden></div>
+          <div class="total" id="ds-summary" hidden>
+            <span id="ds-sum"></span>
+            <span id="ds-sum-today"></span>
+          </div>
+        </section>
+      </div>
+
+      <!-- Footer: four ghost actions -->
+      <footer class="actions">
+        <button class="act" id="btn-console" title="Open Kimi Code Console">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.3994 12.4863C12.396 10.8789 14.2659 9.99419 15.5068 11.0156L21.3887 15.8594C22.6251 16.8787 22.1145 18.8522 20.5918 19.1816L20.4404 19.207L17.6953 19.5889C17.6853 19.5903 17.675 19.5934 17.666 19.5977L17.6416 19.6143L15.6055 21.4961L15.4902 21.5957C14.3092 22.5333 12.5401 21.7604 12.4238 20.2568L12.417 20.1045L12.3994 12.4863ZM14.2568 12.3916C14.2298 12.4044 14.2145 12.4205 14.209 12.4287C14.2068 12.4321 14.2055 12.4358 14.2041 12.4404C14.2028 12.4447 14.1992 12.4578 14.1992 12.4824L14.2168 20.0996L14.2227 20.1445C14.2241 20.149 14.2254 20.1522 14.2275 20.1553C14.2329 20.1629 14.2486 20.1788 14.2773 20.1914C14.3063 20.204 14.329 20.2044 14.3379 20.2031C14.3414 20.2026 14.3446 20.2011 14.3486 20.1992C14.3527 20.1972 14.3649 20.1912 14.3838 20.1738L16.4199 18.292L16.5156 18.2041L16.623 18.1299L16.6475 18.1133L16.7646 18.0342L16.8916 17.9727C17.104 17.8715 17.3 17.827 17.4443 17.8066H17.4473L20.1475 17.4307L20.2217 17.417C20.231 17.4143 20.2373 17.4141 20.2393 17.4131C20.2419 17.4115 20.2448 17.4086 20.248 17.4053C20.2562 17.3968 20.27 17.378 20.2773 17.3486C20.2846 17.3193 20.2817 17.298 20.2793 17.29C20.2783 17.2869 20.2761 17.2833 20.2734 17.2793C20.2707 17.2752 20.2631 17.2637 20.2441 17.248V17.249L14.3623 12.4053C14.3434 12.3898 14.3313 12.3836 14.3271 12.3818C14.323 12.3802 14.3192 12.3793 14.3154 12.3789C14.3054 12.378 14.2834 12.3791 14.2568 12.3916ZM18.6797 2.00488C20.5292 2.09842 22 3.62727 22 5.5L21.9951 13H20.2002V9H3.7998V16C3.7998 16.9389 4.56112 17.7002 5.5 17.7002H11V19.5H5.5L5.32031 19.4951C3.53035 19.4046 2.09541 17.9697 2.00488 16.1797L2 16V5.5C2 3.62727 3.47083 2.09842 5.32031 2.00488L5.5 2H18.5L18.6797 2.00488ZM5.5 3.7998C4.61979 3.7998 3.89565 4.46893 3.80859 5.32617L3.7998 5.5V7.2002H20.2002V5.5C20.2002 4.61979 19.5311 3.89565 18.6738 3.80859L18.5 3.7998H5.5ZM7.3916 4.60449C7.84564 4.65038 8.2002 5.03386 8.2002 5.5C8.2002 5.96614 7.84564 6.34962 7.3916 6.39551L7.2998 6.40039H5.5C5.00294 6.40039 4.59961 5.99706 4.59961 5.5C4.59961 5.00294 5.00294 4.59961 5.5 4.59961H7.2998L7.3916 4.60449Z" fill="currentColor"/></svg>
+          <span>Console</span>
+        </button>
+        <button class="act" id="btn-refresh">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.88048 6.89231C9.69226 4.08054 14.251 4.08054 17.0628 6.89231L16.2364 7.71871C15.7324 8.22268 16.0894 9.0844 16.8021 9.0844H19.7276C20.1694 9.0844 20.5276 8.72623 20.5276 8.2844V5.35891C20.5276 4.64619 19.6659 4.28926 19.1619 4.79323L18.3356 5.61952C14.8209 2.1048 9.12241 2.1048 5.60769 5.61952C2.09297 9.13424 2.09297 14.8327 5.60769 18.3474C9.12241 21.8622 14.8209 21.8622 18.3356 18.3474C19.4929 17.1902 20.2703 15.7937 20.6655 14.3163C20.7939 13.8361 20.5087 13.3428 20.0285 13.2143C19.5483 13.0859 19.055 13.3711 18.9266 13.8513C18.611 15.0314 17.9906 16.1469 17.0628 17.0746C14.251 19.8864 9.69226 19.8864 6.88048 17.0746C4.06871 14.2629 4.06871 9.70409 6.88048 6.89231Z" fill="currentColor"/></svg>
+          <span>Refresh</span>
+        </button>
+        <button class="act" id="btn-settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.0404 12C16.0404 9.76874 14.2313 7.9596 12.0001 7.9596C9.76883 7.9596 7.95972 9.76874 7.95972 12C7.95972 14.2313 9.76883 16.0404 12.0001 16.0404C14.2313 16.0404 16.0404 14.2313 16.0404 12ZM14.2222 12C14.2222 13.2271 13.2271 14.2222 12 14.2222C10.7729 14.2222 9.77783 13.2271 9.77783 12C9.77783 10.7729 10.7729 9.77778 12 9.77778C13.2271 9.77778 14.2222 10.7729 14.2222 12Z" fill="currentColor"/><path d="M9.91145 21.8009C9.29001 21.6797 8.76914 21.2612 8.50632 20.6922L8.07372 19.7556C7.88838 19.3544 7.43553 19.1048 6.95371 19.1549L5.89572 19.2647C5.2733 19.3293 4.64823 19.114 4.22298 18.6611C3.74343 18.1504 3.32454 17.6037 2.97033 17.0181C2.61571 16.4318 2.32839 15.8106 2.10407 15.1566C1.89769 14.5549 2.02148 13.8954 2.4089 13.3902L3.0376 12.5704C3.30043 12.2277 3.30042 11.7722 3.03758 11.4295L2.40413 10.6035C2.01474 10.0958 1.891 9.43198 2.10208 8.82826C2.55037 7.54612 3.27017 6.35997 4.22 5.34259C4.64518 4.8872 5.27275 4.67067 5.89701 4.73544L6.95383 4.84514C7.43561 4.89515 7.88844 4.6456 8.07377 4.24441L8.50266 3.31593C8.76494 2.74818 9.28448 2.33019 9.90423 2.20761C11.2916 1.9332 12.7148 1.93127 14.0885 2.19913C14.7099 2.32029 15.2308 2.73881 15.4937 3.3078L15.9263 4.24441C16.1116 4.6456 16.5644 4.89514 17.0462 4.84514L18.1043 4.73532C18.7267 4.67072 19.3518 4.88603 19.777 5.33886C20.2566 5.84953 20.6755 6.3963 21.0297 6.98193C21.3843 7.56823 21.6716 8.18942 21.8959 8.84339C22.1023 9.44509 21.9785 10.1046 21.5911 10.6098L20.9624 11.4295C20.6996 11.7722 20.6996 12.2278 20.9624 12.5705L21.5959 13.3964C21.9853 13.9042 22.109 14.568 21.8979 15.1717C21.4497 16.4538 20.7299 17.6399 19.7801 18.6573C19.3549 19.1128 18.7273 19.3294 18.103 19.2646L17.0462 19.1549C16.5645 19.1049 16.1116 19.3544 15.9263 19.7556L15.4974 20.6841C15.2351 21.2518 14.7156 21.6698 14.0958 21.7924C12.7083 22.0668 11.2852 22.0687 9.91145 21.8009ZM13.7432 20.0088C13.7844 20.0006 13.8259 19.9673 13.847 19.9216L14.2758 18.9931C14.7915 17.8768 15.9886 17.2171 17.2341 17.3464L18.2909 17.4561C18.3649 17.4638 18.4272 17.4423 18.4512 17.4166C19.2296 16.5828 19.8171 15.6146 20.1817 14.5716C20.1845 14.5636 20.1796 14.5373 20.1532 14.5029L19.5198 13.677C18.7564 12.6815 18.7564 11.3185 19.5198 10.323L20.1485 9.5033C20.1746 9.46927 20.1795 9.4429 20.1762 9.43327C19.9932 8.89965 19.7603 8.39623 19.4741 7.92293C19.1873 7.4489 18.846 7.00333 18.4517 6.58351C18.4272 6.55739 18.3656 6.53616 18.2921 6.54378L17.234 6.65361C15.9886 6.78287 14.7915 6.12317 14.2758 5.00689L13.8432 4.07027C13.822 4.02448 13.7811 3.9916 13.7406 3.98371C12.5983 3.76097 11.4132 3.76258 10.2571 3.99124C10.2158 3.99941 10.1744 4.03271 10.1533 4.07842L9.72441 5.00689C9.20875 6.12317 8.01164 6.7829 6.76619 6.6536L5.70942 6.54391C5.63535 6.53623 5.573 6.55774 5.54905 6.5834C4.77067 7.41713 4.18312 8.38534 3.81845 9.42835C3.81564 9.43637 3.82054 9.46265 3.84693 9.49706L4.48038 10.323C5.24381 11.3185 5.24383 12.6815 4.48041 13.6769L3.85171 14.4967C3.82561 14.5307 3.82066 14.5571 3.82396 14.5667C4.00701 15.1004 4.23986 15.6038 4.52613 16.0771C4.81284 16.5511 5.15421 16.9967 5.54845 17.4165C5.57298 17.4426 5.63461 17.4638 5.70811 17.4562L6.76608 17.3464C8.01157 17.2171 9.20871 17.8768 9.72438 18.9932L10.157 19.9297C10.1781 19.9755 10.2191 20.0084 10.2595 20.0163C11.4018 20.239 12.587 20.2374 13.7432 20.0088Z" fill="currentColor"/></svg>
+          <span>Settings</span>
+        </button>
+        <button class="act" id="btn-exit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2.5h2a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1ZM8.02 6.07A8 8 0 1 0 15.98 6.07l-1.5 1.73A6 6 0 1 1 9.52 7.8Z" fill="currentColor"/></svg>
+          <span>Exit</span>
+        </button>
+      </footer>
+    </div></div>
+      </section>
     
       <section class="card">
         <h2>Skills</h2>
@@ -1473,7 +1647,7 @@ button.badge {
         <div class="tray-bar light"><span class="sys">^</span><span class="sys">v</span>
           <span class="sys">|</span><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAC3klEQVR42u2Zv2/TQBTHv+/OTqrmV0OFKrogVlb4A5iQQAKmeGeh6lBBmzKU5eIFhhSoxNSFESRHqGr5A/gLGBlZgxhaJU5SE+K7x5C2UgGnSYjTIvkr3eSnJ3/v+d19fAckSpQo0XmKho1j5sEB1A+7cA69kieHjvU8OcKkTKMCTADx9qNtW1+7nm02m3+NKhQK6NVbh4/f3O1emE9IKSVc1zXV8k7ZtmeWdRjOGRgiZjptkViQYCml3wvD9+3MZwXAuK7LAPhcDHieJx3H0dWne6uFTPFVJ/BxZg8AyGWKaPj7W+sv76+WSp6s1Rx9HgYIACvlpXLt9FfLTl0Je11mgoycz34DG0EChnVo23T1yYsH35mZiOJtbPHHV38003nkswxkjQklA5JA0QIRAYLZSAKlWetLAFCpVGJvaBH14Gc3ZCKYsRYVFmZaTSwGvwgTLrjE/74T//cGrGnvO5NGEjFlJGEiGjgA4lGQZEoVYHJqpIdFEscZHkliN9BHEjLV8k45sGeW9X5jzopAkuCgwTIj/er63tBIEquBxcV7cmnpZu8ISTY7gQ8SBIlowGVj5ou5+Wfk35gdBkli7YF6/aNWykuR4bXDH22tw16oTchaRwwTcmi0brYPNJNZ3trYXajVHM0D9qNYDbiua+JGkthXobiRZDrLaIxIkqBEYiAxkBhIDCQGBv1djHUkYkmbY8kzioFU2iLweBUKDctJ5xnaANHRru/7AQMBkdAAHTMJRw4GEwnNQI8t2Tg58ppMnpEqwJ7HsvzaCQDzNjdbkEQnAE+RgyDy2aIk8Lu153e+lUqeVOrTRPK4rhsJdVGQRUopAm6JfKe1KaR8aLTOMgwd/3afJjXB0rI6RusPzU6wgstfDiuVChMRJpSH/+mCY2tjdyEls3Otbgup33EZQC6dg+7q1kr1dn0aeWK74FCKRf9OIb48Y1WAmemsg9qzSj3JPIkSJUp0cfQLu9DUo6csJoAAAAAASUVORK5CYII=" width="16" height="16" alt="" />
           <span class="clock">16:42</span></div>
-        <div class="tray-tip"><span>Quota Tray</span><span>Kimi 5h 31% · week 12%</span><span>DeepSeek ¥45.44</span></div>
+        <div class="tray-tip"><span>Quota Tray</span><span>Kimi 5h 31% · month 12%</span><span>DeepSeek ¥45.44</span></div>
       </div>
     </section>
 
@@ -1531,7 +1705,7 @@ button.badge {
         // default, so the shipped-state screenshots stay untouched. The title
         // mirrors `renderAppUpdate` in src/main.ts — keep the two in step.
         if (params.get('update') === '1') {
-          for (const node of document.querySelectorAll('.win-kimi #app-badge, .win-deepseek #app-badge')) {
+          for (const node of document.querySelectorAll('.win-kimi #app-badge, .win-kimi-legacy #app-badge, .win-deepseek #app-badge')) {
             node.hidden = false;
             node.title = 'Quota Tray 1.0.8 is available \u2014 opens the release page';
           }
@@ -1551,16 +1725,97 @@ button.badge {
           if (node) node.hidden = !visible;
         }
 
+        // Quota cards are built by main.ts from the response's `windows` list.
+        // The demo draws the same DOM shape with the shipped classes: the new
+        // Monthly layout (5-hour + Monthly) and an old plan that still carries
+        // Weekly beside Monthly (the compact full-width secondary Weekly).
+        function drawQuota(scope, windows) {
+          const host = scope.querySelector('#quota-windows');
+          if (!host) return;
+          const labels = { five_hour: '5-hour', weekly: 'Weekly', monthly: 'Monthly' };
+          const present = new Set(windows.map((w) => w.kind));
+          const five = present.has('five_hour');
+          const weekly = present.has('weekly');
+          const monthly = present.has('monthly');
+          let rows = [];
+          if (!five && !weekly && !monthly) {
+            rows = [];
+          } else if (!monthly) {
+            rows = [[weekly ? 'weekly' : null, five ? 'five_hour' : null].filter(Boolean)];
+          } else {
+            rows = [[five ? 'five_hour' : null, 'monthly'].filter(Boolean)];
+            if (weekly) rows.push(['weekly']);
+          }
+          host.classList.toggle('has-secondary', rows.length > 1);
+          if (rows.length === 0) {
+            const field = document.createElement('div');
+            field.className = 'field placeholder';
+            const num = document.createElement('div');
+            num.className = 'num';
+            const dash = document.createElement('b');
+            dash.textContent = '--';
+            num.append(dash);
+            field.append(num);
+            host.replaceChildren(field);
+            return;
+          }
+          const byKind = new Map(windows.map((w) => [w.kind, w]));
+          const fragment = document.createDocumentFragment();
+          rows.forEach((row, rowIndex) => {
+            for (const kind of row) {
+              const win = byKind.get(kind);
+              if (!win) continue;
+              const field = document.createElement('div');
+              field.className = rowIndex > 0 ? 'field secondary' : 'field';
+              field.dataset.kind = kind;
+              const label = document.createElement('div');
+              label.className = 'label';
+              label.textContent = labels[kind];
+              const num = document.createElement('div');
+              num.className = 'num';
+              const pct = document.createElement('b');
+              pct.textContent = String(Math.round(win.percent));
+              const unit = document.createElement('span');
+              unit.className = 'unit';
+              unit.textContent = '%';
+              num.append(pct, unit);
+              const bar = document.createElement('div');
+              bar.className = 'bar';
+              const fill = document.createElement('i');
+              fill.style.width = Math.max(0, Math.min(100, win.percent)) + '%';
+              bar.append(fill);
+              const reset = document.createElement('div');
+              reset.className = 'note';
+              reset.textContent = win.reset;
+              field.append(label, num, bar, reset);
+              fragment.append(field);
+            }
+          });
+          host.replaceChildren(fragment);
+        }
+
         // ---- main panel: Kimi ----
-        const kimi = document.querySelector('.win-kimi');
-        if (kimi) {
+        const kimiPanels = [
+          {
+            scope: document.querySelector('.win-kimi'),
+            windows: [
+              { kind: 'five_hour', percent: 31, reset: 'Resets in 3h 33m' },
+              { kind: 'monthly', percent: 12, reset: 'Resets in 17d 16h' },
+            ],
+          },
+          {
+            scope: document.querySelector('.win-kimi-legacy'),
+            windows: [
+              { kind: 'five_hour', percent: 31, reset: 'Resets in 3h 33m' },
+              { kind: 'monthly', percent: 24, reset: 'Resets in 17d 16h' },
+              { kind: 'weekly', percent: 12, reset: 'Resets in 2d 18h' },
+            ],
+          },
+        ];
+        for (const { scope: kimi, windows } of kimiPanels) {
+          if (!kimi) continue;
           set(kimi, 'last-updated', 'Updated 16:42');
-          set(kimi, 'week-pct', '12');
-          kimi.querySelector('#week-fill').style.width = '12%';
-          set(kimi, 'week-reset', 'Resets in 2d 18h');
-          set(kimi, 'five-pct', '31');
-          kimi.querySelector('#five-fill').style.width = '31%';
-          set(kimi, 'five-reset', 'Resets in 3h 33m');
+          drawQuota(kimi, windows);
           show(kimi, 'kimi-cache', true);
           show(kimi, 'kimi-speed', true);
           set(kimi, 'cache-week', '99.5');
@@ -1572,7 +1827,7 @@ button.badge {
           kimi.querySelector('#cache-today-fill').style.width = '99.7%';
           set(kimi, 'cache-today-note', count(807) + ' requests');
           set(kimi, 'speed-value', '135.8 tok/s');
-          set(kimi, 'speed-note', 'First token 1.04 s \u00b7 ' + count(3166) + ' calls');
+          set(kimi, 'speed-note', 'First token 1.04 s · ' + count(3166) + ' calls');
           set(kimi, 'extra-balance', 'No data');
           set(kimi, 'cli-version', '0.39.1');
           show(kimi, 'badge', true);
@@ -1695,6 +1950,7 @@ button.badge {
         const heights = {};
         for (const [key, sel, room] of [
           ['main-kimi', '.win-kimi', 56],
+          ['main-kimi-legacy', '.win-kimi-legacy', 56],
           ['main-deepseek', '.win-deepseek', 56],
           ['settings', '.win-settings', 56],
           ['skills', '.win-skills', 56],

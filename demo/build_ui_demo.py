@@ -121,6 +121,9 @@ def build() -> str:
     # Check the right radio in each instance.
     panel_kimi = panel_kimi.replace('value="kimi" />', 'value="kimi" checked />', 1)
     panel_ds = panel_ds.replace('value="deepseek" />', 'value="deepseek" checked />', 1)
+    # A third Kimi instance shows the legacy three-window response (5-hour +
+    # Monthly on top, the still-returned Weekly as a compact full-width card).
+    panel_kimi_legacy = panel.replace('name="provider"', 'name="provider-kimi-legacy"')
 
     paint = """
     <script>
@@ -152,7 +155,7 @@ def build() -> str:
         // default, so the shipped-state screenshots stay untouched. The title
         // mirrors `renderAppUpdate` in src/main.ts — keep the two in step.
         if (params.get('update') === '1') {
-          for (const node of document.querySelectorAll('.win-kimi #app-badge, .win-deepseek #app-badge')) {
+          for (const node of document.querySelectorAll('.win-kimi #app-badge, .win-kimi-legacy #app-badge, .win-deepseek #app-badge')) {
             node.hidden = false;
             node.title = 'Quota Tray 1.0.8 is available \\u2014 opens the release page';
           }
@@ -172,16 +175,97 @@ def build() -> str:
           if (node) node.hidden = !visible;
         }
 
+        // Quota cards are built by main.ts from the response's `windows` list.
+        // The demo draws the same DOM shape with the shipped classes: the new
+        // Monthly layout (5-hour + Monthly) and an old plan that still carries
+        // Weekly beside Monthly (the compact full-width secondary Weekly).
+        function drawQuota(scope, windows) {
+          const host = scope.querySelector('#quota-windows');
+          if (!host) return;
+          const labels = { five_hour: '5-hour', weekly: 'Weekly', monthly: 'Monthly' };
+          const present = new Set(windows.map((w) => w.kind));
+          const five = present.has('five_hour');
+          const weekly = present.has('weekly');
+          const monthly = present.has('monthly');
+          let rows = [];
+          if (!five && !weekly && !monthly) {
+            rows = [];
+          } else if (!monthly) {
+            rows = [[weekly ? 'weekly' : null, five ? 'five_hour' : null].filter(Boolean)];
+          } else {
+            rows = [[five ? 'five_hour' : null, 'monthly'].filter(Boolean)];
+            if (weekly) rows.push(['weekly']);
+          }
+          host.classList.toggle('has-secondary', rows.length > 1);
+          if (rows.length === 0) {
+            const field = document.createElement('div');
+            field.className = 'field placeholder';
+            const num = document.createElement('div');
+            num.className = 'num';
+            const dash = document.createElement('b');
+            dash.textContent = '--';
+            num.append(dash);
+            field.append(num);
+            host.replaceChildren(field);
+            return;
+          }
+          const byKind = new Map(windows.map((w) => [w.kind, w]));
+          const fragment = document.createDocumentFragment();
+          rows.forEach((row, rowIndex) => {
+            for (const kind of row) {
+              const win = byKind.get(kind);
+              if (!win) continue;
+              const field = document.createElement('div');
+              field.className = rowIndex > 0 ? 'field secondary' : 'field';
+              field.dataset.kind = kind;
+              const label = document.createElement('div');
+              label.className = 'label';
+              label.textContent = labels[kind];
+              const num = document.createElement('div');
+              num.className = 'num';
+              const pct = document.createElement('b');
+              pct.textContent = String(Math.round(win.percent));
+              const unit = document.createElement('span');
+              unit.className = 'unit';
+              unit.textContent = '%';
+              num.append(pct, unit);
+              const bar = document.createElement('div');
+              bar.className = 'bar';
+              const fill = document.createElement('i');
+              fill.style.width = Math.max(0, Math.min(100, win.percent)) + '%';
+              bar.append(fill);
+              const reset = document.createElement('div');
+              reset.className = 'note';
+              reset.textContent = win.reset;
+              field.append(label, num, bar, reset);
+              fragment.append(field);
+            }
+          });
+          host.replaceChildren(fragment);
+        }
+
         // ---- main panel: Kimi ----
-        const kimi = document.querySelector('.win-kimi');
-        if (kimi) {
+        const kimiPanels = [
+          {
+            scope: document.querySelector('.win-kimi'),
+            windows: [
+              { kind: 'five_hour', percent: 31, reset: 'Resets in 3h 33m' },
+              { kind: 'monthly', percent: 12, reset: 'Resets in 17d 16h' },
+            ],
+          },
+          {
+            scope: document.querySelector('.win-kimi-legacy'),
+            windows: [
+              { kind: 'five_hour', percent: 31, reset: 'Resets in 3h 33m' },
+              { kind: 'monthly', percent: 24, reset: 'Resets in 17d 16h' },
+              { kind: 'weekly', percent: 12, reset: 'Resets in 2d 18h' },
+            ],
+          },
+        ];
+        for (const { scope: kimi, windows } of kimiPanels) {
+          if (!kimi) continue;
           set(kimi, 'last-updated', 'Updated 16:42');
-          set(kimi, 'week-pct', '12');
-          kimi.querySelector('#week-fill').style.width = '12%';
-          set(kimi, 'week-reset', 'Resets in 2d 18h');
-          set(kimi, 'five-pct', '31');
-          kimi.querySelector('#five-fill').style.width = '31%';
-          set(kimi, 'five-reset', 'Resets in 3h 33m');
+          drawQuota(kimi, windows);
           show(kimi, 'kimi-cache', true);
           show(kimi, 'kimi-speed', true);
           set(kimi, 'cache-week', '99.5');
@@ -193,7 +277,7 @@ def build() -> str:
           kimi.querySelector('#cache-today-fill').style.width = '99.7%';
           set(kimi, 'cache-today-note', count(807) + ' requests');
           set(kimi, 'speed-value', '135.8 tok/s');
-          set(kimi, 'speed-note', 'First token 1.04 s \\u00b7 ' + count(3166) + ' calls');
+          set(kimi, 'speed-note', 'First token 1.04 s · ' + count(3166) + ' calls');
           set(kimi, 'extra-balance', 'No data');
           set(kimi, 'cli-version', '0.39.1');
           show(kimi, 'badge', true);
@@ -316,6 +400,7 @@ def build() -> str:
         const heights = {};
         for (const [key, sel, room] of [
           ['main-kimi', '.win-kimi', 56],
+          ['main-kimi-legacy', '.win-kimi-legacy', 56],
           ['main-deepseek', '.win-deepseek', 56],
           ['settings', '.win-settings', 56],
           ['skills', '.win-skills', 56],
@@ -487,7 +572,9 @@ def build() -> str:
       Generated from the shipped markup and stylesheets by
       <code>demo/build_ui_demo.py</code>. Both panel tabs, the settings sheet, the
       skills window, the tray menu and the sign-in window's title bar, at real
-      size. Values are a snapshot ({money_note}); the windows are otherwise the
+      size. The Kimi panel is shown with the current 5-hour + Monthly layout, and
+      a legacy three-window response (Weekly beside Monthly) is drawn below it.
+      Values are a snapshot ({money_note}); the windows are otherwise the
       product's own DOM.
     </p>
     <div class="theme-switch">
@@ -497,9 +584,10 @@ def build() -> str:
   </header>
 
   <main class="stack">
-    {window('Main panel - Kimi', 'Provider tab on Kimi: quota readout, the local cache/decode block, Extra usage and the CLI row.', 'win-main win-kimi', panel_kimi, 424)}
+    {window('Main panel - Kimi', 'Provider tab on Kimi with the current 5-hour + Monthly readout, the local cache/decode block, Extra usage and the CLI row.', 'win-main win-kimi', panel_kimi, 424)}
     {window('Main panel - DeepSeek', 'Provider tab on DeepSeek: balance, four model rows (token-share bars) and the month total.', 'win-main win-deepseek', panel_ds, 424)}
     {window('Settings', 'General preferences, the read-only Kimi section, the DeepSeek credentials block with its manual fallback, and the App section with the version check.', 'win-settings', settings, 404)}
+{window('Main panel - Kimi (legacy three-window)', 'An older plan that still returns Weekly beside Monthly: 5-hour + Monthly stay on the top row and Weekly becomes a compact full-width card below.', 'win-main win-kimi-legacy', panel_kimi_legacy, 424)}
     {window('Skills', 'Kimi skills, read-only and lazy-loaded. Fixed 404x520 window.', 'win-skills', skills, 404)}
     {window('Tray menu', 'Right click on the tray icon; 188px wide, height follows the five rows.', 'win-menu', menu, 188)}
     <section class="card">
@@ -513,7 +601,7 @@ def build() -> str:
         <div class="tray-bar light"><span class="sys">^</span><span class="sys">v</span>
           <span class="sys">|</span><img src="{tray}" width="16" height="16" alt="" />
           <span class="clock">16:42</span></div>
-        <div class="tray-tip"><span>Quota Tray</span><span>Kimi 5h 31% · week 12%</span><span>DeepSeek ¥45.44</span></div>
+        <div class="tray-tip"><span>Quota Tray</span><span>Kimi 5h 31% · month 12%</span><span>DeepSeek ¥45.44</span></div>
       </div>
     </section>
 

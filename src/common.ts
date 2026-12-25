@@ -1,12 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import type { QuotaWindow } from './view';
 
 // ---- Shared IPC types (mirrors src-tauri structs, camelCase) ----
-
-export interface QuotaSegment {
-  percent: number;
-  resetAt?: string | null;
-}
 
 export type ExtraState = 'NotActivated' | 'NoData' | 'Ready';
 
@@ -19,8 +15,9 @@ export interface ExtraInfo {
 }
 
 export interface QuotaResult {
-  fiveHour?: QuotaSegment | null;
-  week?: QuotaSegment | null;
+  /** Only the windows the plan actually returned: at most one of each kind,
+      ordered five_hour → weekly → monthly. */
+  windows: QuotaWindow[];
   extra?: ExtraInfo | null;
   fetchedAt: string;
   error?: string | null;

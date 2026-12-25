@@ -99,6 +99,69 @@ body.panel > #root:hover::-webkit-scrollbar-thumb {
   background-clip: padding-box;
 }
 
+/* Quota window cards (PLAN §5.1). The base .quota grid is the normal top row:
+   5-hour (left) + Monthly (right) for a Monthly plan, or the original Weekly
+   (left) + 5-hour (right) when no Monthly is present. main.ts builds the cards
+   from `windows`; the host is empty in the static markup and carries one
+   neutral placeholder when the response had no windows at all. */
+.quota.has-secondary {
+  row-gap: 0;
+}
+.quota .field.placeholder {
+  grid-column: 1 / -1;
+  padding: 10px 0 11px;
+}
+.field.placeholder .num {
+  margin-top: 0;
+  color: var(--ink-2);
+}
+.field.placeholder .num b {
+  font-weight: 500;
+}
+
+/* A Weekly that still arrives beside Monthly is a compact, full-width
+   secondary card under the pair: label, value and countdown on one baseline,
+   then its own progress bar across the row. It is never an empty column-filler. */
+.quota .field.secondary {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  column-gap: 10px;
+  padding: 9px 0 10px;
+  border-top: 1px solid var(--hair);
+}
+.field.secondary .label {
+  grid-column: 1;
+  grid-row: 1;
+}
+.field.secondary .num {
+  grid-column: 2;
+  grid-row: 1;
+  margin-top: 0;
+  gap: 1px;
+}
+.field.secondary .num b {
+  font-size: 16px;
+  line-height: 1.2;
+}
+.field.secondary .num .unit {
+  font-size: 11px;
+}
+.field.secondary .bar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-top: 7px;
+}
+.field.secondary .note {
+  grid-column: 3;
+  grid-row: 1;
+  margin-top: 0;
+  justify-self: end;
+  text-align: right;
+  white-space: nowrap;
+}
+
 /* Cache block (PLAN §5.1): a second readout row, separated from the quota one by
    the same hairline the rows use. Both columns are percentages, so both bars
    mean the same thing. */

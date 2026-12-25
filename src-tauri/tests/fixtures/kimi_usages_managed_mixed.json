@@ -1,0 +1,48 @@
+{
+  "usage": {
+    "limit": "1000000",
+    "remaining": "770000",
+    "resetTime": "2026-12-31T20:11:15.173024Z"
+  },
+  "limits": [
+    {
+      "window": {
+        "duration": 300,
+        "timeUnit": "TIME_UNIT_MINUTE"
+      },
+      "detail": {
+        "limit": "100",
+        "used": "88",
+        "remaining": "12",
+        "resetTime": "2026-12-25T18:11:15.173024Z"
+      }
+    }
+  ],
+  "usages": {
+    "limit_5h": {
+      "used_ratio": 0.31,
+      "reset_time": "2026-12-25T18:11:15Z"
+    },
+    "limit_month_total": {
+      "used_ratio": 0.12,
+      "reset_time": "2026-12-31T23:59:59Z"
+    },
+    "limit_month_code": {
+      "used_ratio": 0.93,
+      "reset_time": "2026-12-31T23:59:59Z"
+    }
+  },
+  "booster_wallet": {
+    "status": "STATUS_ACTIVE",
+    "balance": {
+      "amountLeft": "1000000000"
+    },
+    "monthlyChargeLimitEnabled": true,
+    "monthlyUsed": {
+      "priceInCents": "1200"
+    },
+    "monthlyChargeLimit": {
+      "priceInCents": "10000"
+    }
+  }
+}
