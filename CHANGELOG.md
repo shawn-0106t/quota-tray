@@ -7,6 +7,8 @@ the English notes first, then the Chinese mirror.
 
 ## [Unreleased]
 
+## [1.0.11] — 2026-12-25
+
 ### Changed
 
 - Kimi quota now follows the plan windows the API actually returns. `QuotaResult.windows` is a list of `QuotaWindow { kind, percent, resetAt }` (`five_hour`, `weekly`, `monthly`), and the old `fiveHour` / `week` fields are gone from the frontend and `--test-fetch`. A response carrying managed `usages.limit_5h` / `limit_month_total` uses only those named windows: still-present top-level `usage` / `limits` cannot paint a fake Weekly or override a managed value, `limit_month_code` is never the monthly card, a present supported `used_ratio` outside 0..=1 (managed, or a legacy `usages.limit_7d`) fails the whole parse and keeps the last-good snapshot, and a missing `limit_5h` may fall back only to an explicitly described 300-minute / 18,000-second legacy entry. Legacy responses keep the old `limits[]` / `usage` parsing.
