@@ -141,8 +141,13 @@ def main() -> int:
         quota = expect_json(run(exe, env, "--test-fetch"), "--test-fetch")
         if quota.get("error") != "no-token":
             fail(f"--test-fetch: expected error=no-token, got {quota.get('error')!r}")
-        if quota.get("fiveHour") is not None or quota.get("week") is not None:
-            fail("--test-fetch: an unconfigured provider must not report window cards")
+        if quota.get("windows") != []:
+            fail(
+                "--test-fetch: an unconfigured provider must report windows=[], "
+                f"got {quota.get('windows')!r}"
+            )
+        if "fiveHour" in quota or "week" in quota:
+            fail("--test-fetch: the removed fiveHour/week fields are still in the JSON")
         if not quota.get("fetchedAt"):
             fail("--test-fetch: fetchedAt is missing")
         print("PASS --test-fetch: no-token, no cards")

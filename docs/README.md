@@ -19,7 +19,7 @@
 - **怎么读**：契约先看 [PLAN.md](../PLAN.md) 顶部的「怎么读」与目录；按任务找入口见 [AGENTS.md](../AGENTS.md) 的「按任务读哪里」。
 - **当前状态**：[HANDOFF.md](../HANDOFF.md) 是快照，只保留现在的位置、当前改动与验证、剩余项与下一步；历史流水账在 [HANDOFF-archive.md](HANDOFF-archive.md)。
 - **长期参考**：[docs/SPEC.md](SPEC.md) 是继承自 Kimi 的原始行为规格（已被 PLAN 取代的部分以 PLAN 为准）；[case-quota-tray-panel.md](case-quota-tray-panel.md) 是设计案例草稿，不是产品契约。
-- **行为陷阱专题**：[docs/traps/README.md](traps/README.md) 是 AGENTS.md 的 Critical behavioural traps 的完整正文（六领域、T01–T41）；每条一句话底线仍在 [AGENTS.md](../AGENTS.md)。
+- **行为陷阱专题**：[docs/traps/README.md](traps/README.md) 是 AGENTS.md 的 Critical behavioural traps 的完整正文（六领域、T01–T42）；每条一句话底线仍在 [AGENTS.md](../AGENTS.md)。
 - **ADR（新决定）**：[adr/README.md](adr/README.md) 记录 2026-12-20 起的新决定（模板、状态、索引）；旧决定表仍在 [PLAN.md](../PLAN.md) §2。
 - **已接受的提案**：[proposals/2026-12-19-plan-agents-split.md](proposals/2026-12-19-plan-agents-split.md) 是 PLAN / AGENTS 的拆分方案，2026-12-20 按建议默认值接受并分阶段实施中（不是契约）。
 - **历史存档**：[CHANGELOG.md](../CHANGELOG.md) 记录每个发布版本（`[Unreleased]` 是当前未发布改动）；[reviews/README.md](reviews/README.md) 归档历史审查快照；PLAN §8 的已完成阶段流水与 §9 的已定案条目分别在 [history/phase-plan.md](history/phase-plan.md) 与 [history/resolved-risks.md](history/resolved-risks.md)。以上均为历史，**不是**现行契约。

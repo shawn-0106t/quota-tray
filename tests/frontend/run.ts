@@ -10,4 +10,5 @@
 
 import './format.test.ts';
 import './login-hook.test.ts';
+import './quota-layout.test.ts';
 import './view.test.ts';

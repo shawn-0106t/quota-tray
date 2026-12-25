@@ -46,7 +46,9 @@ fi
 
 mkdir -p "$(dirname "$OUT")" .shots
 PROFILE="$(mktemp -d .shots/prof-XXXXXX)"
-trap 'rm -rf "$PROFILE"' EXIT
+# Edge may still be releasing its profile directory after the PNG lands; a
+# cleanup race must not turn an already-written screenshot into a failure.
+trap 'rm -rf "$PROFILE" 2>/dev/null || true' EXIT
 
 # The browser needs a Windows path, so the output has to be anchored to $PWD -
 # but only when it is relative; a caller that passed an absolute path would
@@ -55,6 +57,9 @@ case "$OUT" in
   /*|[A-Za-z]:/*) OUT_ABS="$OUT" ;;
   *) OUT_ABS="$PWD/$OUT" ;;
 esac
+
+# A previous run's file must not satisfy the check below on its own.
+rm -f "$OUT"
 
 "$BROWSER" \
   --headless=new \
@@ -70,5 +75,12 @@ esac
   --screenshot="$(win "$OUT_ABS")" \
   "$URL" >/dev/null 2>&1 || { echo "browser failed" >&2; exit 1; }
 
-[ -f "$OUT" ] || { echo "no screenshot produced" >&2; exit 1; }
+# On Windows the Edge launcher can return before its headless process has
+# written the PNG. Wait (bounded) for a non-empty file instead of racing it.
+for _ in $(seq 1 120); do
+  [ -s "$OUT" ] && break
+  sleep 0.1
+done
+
+[ -s "$OUT" ] || { echo "no screenshot produced" >&2; exit 1; }
 printf '%s\n' "$OUT"

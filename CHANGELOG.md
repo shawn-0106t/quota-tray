@@ -7,6 +7,23 @@ the English notes first, then the Chinese mirror.
 
 ## [Unreleased]
 
+### Changed
+
+- Kimi quota now follows the plan windows the API actually returns. `QuotaResult.windows` is a list of `QuotaWindow { kind, percent, resetAt }` (`five_hour`, `weekly`, `monthly`), and the old `fiveHour` / `week` fields are gone from the frontend and `--test-fetch`. A response carrying managed `usages.limit_5h` / `limit_month_total` uses only those named windows: still-present top-level `usage` / `limits` cannot paint a fake Weekly or override a managed value, `limit_month_code` is never the monthly card, a present supported `used_ratio` outside 0..=1 (managed, or a legacy `usages.limit_7d`) fails the whole parse and keeps the last-good snapshot, and a missing `limit_5h` may fall back only to an explicitly described 300-minute / 18,000-second legacy entry. Legacy responses keep the old `limits[]` / `usage` parsing.
+- The Kimi panel draws 5-hour (left) + Monthly (right) for current plans, keeps Weekly + 5-hour for plans without Monthly, and shows a still-returned Weekly as one compact full-width card below the pair when Monthly is present. Missing windows draw no card; an empty list shows one neutral `--` placeholder. The tray tooltip joins only the windows that exist, in `5h → week → month` order. A failure replays the whole last-good snapshot, while a success replaces it so a removed Weekly disappears.
+- Contract and generated artefacts are in step: `PLAN.md` §5.1, `docs/SPEC.md` §14/§16, README (both halves), AGENTS / traps (T42), `demo/ui-demo.html` (current two-card plan plus a legacy three-window panel), the README screenshots, and `scripts/runtime_smoke.py` (`windows: []` when unconfigured).
+
+### Fixed
+
+- The managed 5-hour window was blank on payloads spelling the descriptor unit `TIME_UNIT_MINUTE` (the live 2026-12-25 shape). Both `UNIT_*` and `TIME_UNIT_*` spellings for the supported minute (300) and second (18,000) units are accepted now, and an unknown unit is no longer guessed from the number 300.
+
+### 中文
+
+- Kimi 额度改为跟随接口实际返回的套餐窗口：`QuotaResult.windows` 是 `QuotaWindow { kind, percent, resetAt }` 列表（`five_hour` / `weekly` / `monthly`），前端与 `--test-fetch` 不再输出旧的 `fiveHour` / `week`。报文只要带 managed `usages.limit_5h` 或 `limit_month_total`，就只认这些具名窗口：仍存在的顶层 `usage` / `limits` 不能画出假 Weekly 或覆盖 managed 值，`limit_month_code` 不能冒充月额度，已出现的受支持窗口比例越界/非有限值（managed，或旧模式里的 `usages.limit_7d`）会让整次解析按 `parse-error` 失败并保留整组 last-good；缺少 `limit_5h` 时只允许回退到带明确 300 分钟 / 18,000 秒描述符的旧条目。旧响应继续走旧的 `limits[]` / `usage` 解析。
+- Kimi 面板：当前套餐为 5-hour（左）+ Monthly（右）；没有 Monthly 的旧套餐保持 Weekly + 5-hour；仍返回 Weekly 且同时有 Monthly 时，Weekly 作为顶行下方一条紧凑的整行副卡。缺席窗口不生成卡片，一个窗口都没有时只留一个中性的 `--` 占位。托盘 tooltip 只拼实际存在的窗口，顺序 `5h → week → month`。失败时整体回放上一份 last-good 快照，成功则整体替换，移除的 Weekly 不会残留。
+- 契约与生成物同步：`PLAN.md` §5.1、`docs/SPEC.md` §14/§16、中英文 README、AGENTS / traps（T42）、`demo/ui-demo.html`（当前两卡套餐 + 旧三窗口示例）、README 截图与 `scripts/runtime_smoke.py`（未配置时 `windows: []`）。
+- **修复**：managed 5h 窗口在描述符写作 `TIME_UNIT_MINUTE`（2026-12-25 线上形态）时曾为空；现在分钟与秒的 `UNIT_*` / `TIME_UNIT_*` 拼写都接受，未知单位不会再凭 300 这个数字猜成分钟。
+
 ## [1.0.10] — 2026-12-20
 
 ### Changed

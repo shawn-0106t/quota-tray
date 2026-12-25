@@ -19,9 +19,9 @@
 > | 11 配色方案 | 由 `PLAN.md` §3.2 取代 |
 > | 12 面板 UI 结构 | 由 `PLAN.md` §3 与 `demo/panel-demo-e.html` 取代；P2 重写为双 tab。12.5 金额格式化 → `PLAN.md` §5.2（2026-11-14 起一律两位小数） |
 > | 13 设置窗 UI 结构 | 适用，P4 增补 DeepSeek 凭证区 |
-> | 14 托盘行为 | 适用；合并版 tooltip 覆盖两个 provider（P4） |
+> | 14 托盘行为 | 适用；合并版 tooltip 覆盖两个 provider（P4），Kimi 行的窗口口径见 `PLAN.md` §5.1（2026-12-25） |
 > | 15 动画 | 适用（`PLAN.md` §3.6 复述同套时序） |
-> | 16 数据与 API | Kimi 部分适用；DeepSeek 见 `PLAN.md` §5.2 / §6 |
+> | 16 数据与 API | Kimi 部分以 `PLAN.md` §5.1 为准（16.3–16.5 已按 2026-12-25 的 `windows` 契约回写）；DeepSeek 见 `PLAN.md` §5.2 / §6 |
 > | 17 CLI 版本检查 | 适用 |
 > | 18 设置持久化 | 适用；新增 `ActiveTab` 字段（`PLAN.md` §7） |
 > | 19 自检命令 | `--test-fetch` / `--test-update` / `--test-ui` / `--test-deepseek` / `--test-login` 适用 |
@@ -50,7 +50,7 @@
 
 ### 1.1 目标
 
-Windows 系统托盘常驻应用，让 Kimi Code 套餐用量一键可查：5 小时窗口与每周用量卡片、重置倒计时、Extra Usage（加油包）余额与月度用量，以及 Kimi Code CLI 版本更新提示、Skills 只读速览、Console / Releases 浏览器跳转。
+Windows 系统托盘常驻应用，让 Kimi Code 套餐用量一键可查：接口实际返回的额度窗口（当前套餐为 5 小时与月额度；旧套餐可含周窗口）卡片、重置倒计时、Extra Usage（加油包）余额与月度用量，以及 Kimi Code CLI 版本更新提示、Skills 只读速览、Console / Releases 浏览器跳转。
 
 ### 1.2 功能范围
 
@@ -452,10 +452,10 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 - **右键（MouseUp，Right）**：关闭旧菜单实例，新建 `TrayMenuWindow` 并 `ShowAtCursor()`。
   - 菜单项："Open" → 关菜单 + `TogglePopup()`；"Refresh" → 关菜单 + `SafeRefresh()` + `CheckAsync()`；"Settings" → 关菜单 + `ShowSettings()`；"Exit" → `Shutdown()`。
   - 用 `MouseUp` 而非 `MouseClick`（右键在无 ContextMenuStrip 时更可靠）。
-- **Tooltip（NotifyIcon.Text）**：
-  - 无数据：`"Kimi Planbar Tray"`
-  - 有数据：`"Kimi Planbar Tray  5h {x}% · week {y}%"`（两个空格分隔；段缺失显示 `"?"`；`Percent:0` 格式）
-  - 有错误时尾部追加 `" (update failed)"`，失败时仍展示保留的上次数据
+- **Tooltip（当前 Quota Tray；`PLAN.md` §5.1 / §5.3 / §5.4）**：
+  - 常规三行：`"Quota Tray"` / `"Kimi …"` / `"DeepSeek …"`；已知新版本时第四行 `"Update <version> available"`（检查失败不加）。
+  - Kimi 行只拼接口实际返回的窗口，固定顺序 `5h → week → month`，百分比四舍五入；当前套餐例 `"Kimi 5h 5% · month 2%"`，旧三窗口例 `"Kimi 5h 10% · week 20% · month 3%"`，一个窗口都没有时 `"Kimi --"`。真实失败在行尾追加 `" (fetch failed)"`（未配置不是失败），失败时仍展示保留的上次数据。
+  - DeepSeek 行只放余额；缺失写 `--`。
 - 图标加载：优先内嵌 `kimi-logo.png` 手工包装为 ICO（ICONDIR：reserved=0, type=1, count=1；入口 width=0/height=0 表示 256，32bpp，planes=1，payload offset=22）保留 alpha；资源缺失或异常时回退程序绘制的 32x32 蓝色圆球（圆 `(1,1,30,30)` 填充 `#1A88FF`，高光椭圆 `(7,5,10,7)` 填充 `rgba(255,255,255,90)`）。
 
 ---
@@ -503,10 +503,12 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
    - 遇到新节时先结算上一节；文件结束再结算最后一节
 3. 两者皆无 → 返回 `QuotaResult{ Error = "no-token" }`
 
-### 16.3 响应 JSON 解析
-- **5 小时段**：`root.limits` 数组先按 `window` descriptor 选（300 分钟 / 18000 秒）；没有任何 descriptor 时才回退第 0 个元素的 `detail`；有 descriptor 但都不是 5 小时 ⇒ 空卡（REVIEW-REPORT L4）。`detail` 必须能读出 `limit` 加 `used` 或 `remaining`，`{}` / 畸形值不画卡。
-- **周段**：百分比优先取 `root.usages.limit_7d.used_ratio`（小数，0.0013 = 0.13%，控制台自己的口径）；没有它时，`root.usage` 必须能读出 `limit` 加 `used` 或 `remaining` 才画卡（`used` 缺失时按 `max(0, limit - remaining)`）；再没有可读输入 ⇒ 不画周卡，不再默认 0%。
-- `ParseSegment`：`percent = used/limit*100`（`used`、`limit` 兼容数字或数字字符串，缺失按 0；`used` 缺失时按 `max(0, limit - remaining)` 推导；`limit<=0` 时按 1 防除零）；**非有限百分比归零**——敌意字符串（如 `"1e999"`、`"NaN"`）可解出 inf/NaN，非 `IsFinite` 的百分比一律置 0；`resetTime`（字符串，`DateTimeOffset.TryParse`）→ `ResetAt`
+### 16.3 响应 JSON 解析（2026-12-25 起以 `PLAN.md` §5.1 为准）
+- **窗口列表**：`root` 解析为 `QuotaResult.windows: QuotaWindow[]`，每种 `kind`（`five_hour` / `weekly` / `monthly`）最多一项，按此顺序返回；接口没给的窗口直接缺席，不画空卡。旧 `five_hour` / `week` 字段与 `fiveHour` / `week` JSON 输出已删除。
+- **managed 模式**：`root.usages.limit_5h` 或 `root.usages.limit_month_total` 键存在即 managed。5-hour 取 `usages.limit_5h.used_ratio`；仅当 `limit_5h` 缺项时，可从顶层 `limits[]` 里带**合法 5 小时描述符**（300 分钟 / 18,000 秒；单位拼写 `UNIT_*` 或 `TIME_UNIT_*` 均可）的条目回退，绝不按 `limits[0]` 猜。Weekly 只取 `usages.limit_7d.used_ratio`，Monthly 只取 `usages.limit_month_total.used_ratio`；仍存在的顶层 `usage` / `limits` 不参与周/月窗口，`limit_month_code` 是月总额里的 Code 分项，不进 `windows` 也不能冒充月额度。`used_ratio` 兼容数字或数字字符串，须为有限数且 0..=1；某个已出现的受支持窗口（managed 窗口，或旧模式里显式出现的 `usages.limit_7d`）比值越界、非有限、类型错误或缺少 `used_ratio` ⇒ 整次 Kimi 解析按 `parse-error` 处理（保留整组 last-good，不能悄悄少一张卡或退回 `usage` 整数计数）。`reset_time` 缺失或不可解析只让该卡没有倒计时；managed 不拿顶层 `usage.resetTime` 补重置时间。
+- **旧模式**（两个 managed 键都不存在）：5-hour 仍从 `root.limits` 数组取 —— 先按 `window` 描述符选（300 分钟 / 18000 秒）；有描述符但都不是 5 小时 ⇒ 不出 5 小时卡（REVIEW-REPORT L4）；完全没有描述符时才取第 0 个的 `detail`，`detail` 必须能读出 `limit` 加 `used` 或 `remaining`，`{}` / 畸形值不画卡。Weekly 百分比优先取 `root.usages.limit_7d.used_ratio`（小数，0.0013 = 0.13%，控制台自己的口径）；没有它时，`root.usage` 必须能读出 `limit` 加 `used` 或 `remaining` 才画卡（`used` 缺失时按 `max(0, limit - remaining)`）；再没有可读输入 ⇒ 不画周卡，不再默认 0%。`root.usage.resetTime` 仍是旧模式的周重置时间；managed 不使用它。
+- **描述符单位**：接受 `UNIT_MINUTE` / `TIME_UNIT_MINUTE`（duration 300）与 `UNIT_SECOND` / `TIME_UNIT_SECOND`（duration 18000）；未知单位（例如 `UNIT_HOUR`、`UNIT_SECOND` 配 300）不按 300 猜成分钟，也不会让 `limits[0]` 顶替；缺 `timeUnit` 时沿用历史上的分钟读法。
+- **旧模式 `ParseSegment`**：`percent = used/limit*100`（`used`、`limit` 兼容数字或数字字符串，缺失按 0；`used` 缺失时按 `max(0, limit - remaining)` 推导；`limit<=0` 时按 1 防除零）；**非有限百分比归零**——敌意字符串（如 `"1e999"`、`"NaN"`）可解出 inf/NaN，非 `IsFinite` 的百分比一律置 0；`resetTime`（字符串，`DateTimeOffset.TryParse`）→ `ResetAt`
 - **Extra Usage**：`root.booster_wallet`（对象；2026-11-19 起线上是 proto 的 snake_case 顶层键，旧的 `root.boosterWallet` 仍然兼容——钱包内部字段一律 camelCase，只有最外层这一个键不同）：
   - 非对象/缺失 → `State = NotActivated`（"Not activated"）
   - `isEnabled == false` → `NotActivated`（防御：booster 未启用时 `amountLeft` 是"月度上限-已用"估算值而非真实余额，必须视为未开通——借鉴 KimiCodeBar v1.1.1 的 bug）
@@ -518,21 +520,22 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 
 ### 16.4 数据模型（等价 Rust struct）
 ```
-QuotaSegment { percent: f64, reset_at: Option<DateTimeOffset> }
-ExtraState   { NotActivated, NoData, Ready }
-ExtraInfo    { state, balance_cents: Option<i64>, monthly_enabled: bool,
-               monthly_used_cents: Option<i64>, monthly_limit_cents: Option<i64> }
-QuotaResult  { five_hour: Option<QuotaSegment>, week: Option<QuotaSegment>,
-               extra: Option<ExtraInfo>, fetched_at: DateTimeOffset, error: Option<String> }
+QuotaWindowKind { FiveHour, Weekly, Monthly }   // 序列化为 five_hour | weekly | monthly
+QuotaWindow     { kind: QuotaWindowKind, percent: f64, reset_at: Option<DateTimeOffset> }
+ExtraState      { NotActivated, NoData, Ready }
+ExtraInfo       { state, balance_cents: Option<i64>, monthly_enabled: bool,
+                  monthly_used_cents: Option<i64>, monthly_limit_cents: Option<i64> }
+QuotaResult     { windows: Vec<QuotaWindow>, extra: Option<ExtraInfo>,
+                  fetched_at: DateTimeOffset, error: Option<String> }
 ```
-（错误时 `Error` = 异常类型名，如 `"HttpRequestException"` / `"TaskCanceledException"` / `"no-token"`）
+（错误时 `Error` = 异常类型名，如 `"HttpRequestException"` / `"TaskCanceledException"` / `"no-token"`；`parse-error` 含坏比例。字段序列化为 camelCase，`resetAt` 可为 null。不再有 `QuotaSegment` / `five_hour` / `week` 兼容字段。）
 
 ### 16.5 刷新调度与失败重试（`SafeRefresh` / `Reschedule`）
 - `Reschedule()`：周期 = `max(1, RefreshMinutes)` 分钟（毫秒换算饱和防溢出）；定时器首次延迟 **2 秒**（启动后 2s 首刷），之后按周期；每次 `Reschedule` 递增调度代际
 - `SafeRefresh()`：
   1. `FetchAsync()`（开始时记录当前调度代际）
-  2. **失败时保留上次成功数据**：若 `r.Error != null && Last != null`，用 `Last` 补齐 `FiveHour`/`Week`/`Extra` 中的 null 字段（界面不清空，仅状态行提示）
-  3. **失败后 30 秒快速重试**：定时器下一次触发改为 `Error != null ? 30_000ms : periodMs`，周期本身不变（成功则回到正常周期）；定时器已 Dispose 的竞态异常吞掉；**期间发生过 `Reschedule`（代际变化）则跳过本轮重排**——刷新进行中保存设置时，新装的 2s 首刷 tick 不得被在途刷新的周期重排覆盖（rust `polling.rs` 在 reschedule 时清空残留 retime hint 的同款语义）
+  2. **真实失败时保留整组上次成功快照**：仅当 `is_failure()`（`no-token` 等未配置状态不算）且 `Last != null` 时，把上一份 `windows`、`extra`、`fetchedAt` 整体复制过来，`error` 保留（界面不清空数字，仅状态行提示）。刷新成功则用新列表整体替换，不与旧快照合并——旧套餐切到新套餐后，成功报文缺的 Weekly 立即消失，只有之后的失败才回放上一份快照。
+  3. **失败后 30 秒快速重试**：定时器下一次触发改为 `is_failure() ? 30_000ms : periodMs`，周期本身不变（成功则回到正常周期）；定时器已 Dispose 的竞态异常吞掉；**期间发生过 `Reschedule`（代际变化）则跳过本轮重排**——刷新进行中保存设置时，新装的 2s 首刷 tick 不得被在途刷新的周期重排覆盖（rust `polling.rs` 在 reschedule 时清空残留 retime hint 的同款语义）
   4. 触发 `Updated` 事件（UI 线程）
 
 ---

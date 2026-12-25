@@ -162,8 +162,12 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 - 凭证链：`~/.kimi-code/credentials/kimi-code.json` 的 `access_token`（`expires_at` 须 > now + 30s）→ 回退 `~/.kimi-code/config.toml` 中 `base_url` 含 `api.kimi.com/coding` 的 `[providers.*]` 的 `api_key`；`KIMI_CODE_HOME` 覆盖家目录。
 - **Extra Usage 单位**：`booster_wallet.balance.amountLeft`（2026-11-19 线上是 snake_case 顶层键，旧的 `boosterWallet` 仍兼容；钱包内部字段是 camelCase）是 **1e-8 元**，转分用 `(raw + 500000) / 1000000`；`priceInCents` 已是分；所有 JSON 数字按字符串建模（容忍数字型）。
 - 未开通的两副形状都要判 `Not activated`：`isEnabled=false`，或没有 `isEnabled` 而 `status` 不是 `STATUS_ACTIVE`——两种情况下 `amountLeft` 都是估算值，不是余额。
-- **5 小时窗口：无窗口标识时取 `limits[0]`，有标识时按标识选**（2026-12-03 补 L4）：报文通常没有窗口标识（`detail` 只有 used/limit/resetTime），只能按数组序取第一个；5h 重置与周重置相差整 7 天，可据此核对。一旦有 `window` 描述符就按它选（300 min / 18000 s）；**如果描述符存在但没有一个是 5 小时**，说明窗口被重新定义了——返回空卡，而不是把 `limits[0]`（可能是周窗口）画成 5h。`quota.rs` 的三个测试分别钉住这三条。
-- **周窗口百分比有三个来源**（按权威度）：`usages.limit_7d.used_ratio`（小数）→ `usage.used/limit` → `usage.limit - usage.remaining`（线上只有整数，看不到 1% 以下的细节）。`usage.resetTime` 仍是重置时间的来源；只有 ratio 的报文也要出卡片（resetAt 为空）。
+- **窗口是列表，不是两个固定字段**（2026-12-25 月额度迁移）：`QuotaResult.windows: QuotaWindow[]`，`QuotaWindow { kind: five_hour | weekly | monthly, percent, resetAt? }`；每种窗口最多一项，按 `five_hour → weekly → monthly` 返回。接口没给的窗口直接缺席，不生成 `--` 卡；`--test-fetch` 输出同一结构，不再保留旧的 `fiveHour` / `week` 字段。`extra`、凭证、端点、Authorization 与 Extra Usage 的独立月度金额条不变。
+- **managed 模式优先**：只要 `usages.limit_5h` 或 `usages.limit_month_total` 键存在就是 managed。Weekly / Monthly 只来自身份明确的 `usages.limit_7d` / `usages.limit_month_total.used_ratio`；顶层仍会出现的旧 `usage` / `limits` 不得被当作周额度或覆盖 managed 值。`limit_month_code` 是月总额里的 Code 分项，绝不进入 `windows`，也不能在缺少 `limit_month_total` 时冒充月额度。5-hour 取 `usages.limit_5h.used_ratio`；仅当 `limit_5h` 缺项时，可从带合法 300 分钟（或 18,000 秒）描述符的顶层 `limits[]` 条目回退，managed 不做 `limits[0]` 的位置猜测。
+- **缺项与坏值分开**：可选窗口缺席是正常；已出现的受支持窗口（含 managed 窗口，以及旧模式里显式出现的 `usages.limit_7d`）若 `used_ratio` 不是有限数或不能读成 0..=1 的比例，整次 Kimi 解析按 `parse-error` 处理，保留 last-good，不能悄悄少画一张卡或退回 `usage` 整数计数；`reset_time` 缺失或不可解析只让该卡没有倒计时（不补 0% 或别的重置时间）。字符串形式的比例仍兼容。顶层 `usage.resetTime` 只在旧模式补周窗口，不补 managed 卡。
+- **旧响应仍走旧解析**：没有上述两个 managed 键时，5-hour 仍按 `limits[]` 的 `window` 描述符选（有描述符但不是 5 小时 ⇒ 不出 5h 卡，不猜 `limits[0]`），完全没有描述符时才取 `limits[0]`；Weekly 百分比按 `usages.limit_7d.used_ratio` → `usage.used/limit` → `usage.limit - usage.remaining` 的优先级取，`usage.resetTime` 仍作旧模式的周重置时间，只有 ratio 也出卡（resetAt 空）。描述符接受 `UNIT_MINUTE` / `TIME_UNIT_MINUTE`（300 分钟）与 `UNIT_SECOND` / `TIME_UNIT_SECOND`（18,000 秒），未知单位不会凭 300 猜成分钟。
+- **失败时保留整组 last-good**：只有真实失败（`is_failure()`）才把上一份的 `windows`、`extra`、`fetchedAt` 整体复制过来（`error` 保留）；刷新成功整体替换列表。旧套餐切到新套餐后，成功报文里缺席的 Weekly 立即消失，只有之后的失败才会回放上一份快照。
+- **面板与托盘同一口径**：`view.ts::quotaLayout()` 决定卡片。有 Monthly 时顶行是 5-hour 在左、Monthly 在右；没有 Monthly 的旧套餐保持 Weekly 左 + 5-hour 右；Weekly 与 Monthly 同时存在时 Weekly 是顶行下方一条紧凑的整行副卡；缺席窗口不生成空卡，一个窗口都没有时只留一个中性的 `--` 占位。卡片沿用百分比取整、进度条夹取、`formatReset` 倒计时与 `.quota` / `.field` / `.bar` 样式。托盘只拼实际存在的窗口，固定顺序 `5h → week → month`（如 `Kimi 5h 5% · month 2%`），全空为 `Kimi --`，` (fetch failed)` 后缀照旧。
 - CLI 版本：`kimi --version` **每次检查都重新执行**（不缓存：升级 CLI 后点 Refresh 就要生效）；新版徽章来自官方 changelog（GitHub API 兜底），**只有 latest 进 6 h 缓存**，失败不缓存。
 - **缓存命中与解码速度来自本机会话日志**（2026-11-14 落地，`src-tauri/src/kimi_usage.rs`）：
   - 服务端没有这组数字——`usages` 只有窗口百分比与钱包，官方文档也只有额度与计费口径。CLI 自己的记录里有：`sessions/<workspace>/<session>/agents/<agent>/wire.jsonl` 的 `usage.record`（`usageScope=turn`）带 `inputCacheRead` / `inputCacheCreation` / `inputOther` / `output`。
@@ -224,11 +228,11 @@ header 右上角的时间戳属于**当前 tab 的 provider**：切 tab 时一�
 
   ```
   Quota Tray
-  Kimi 5h 31% · week 12%
+  Kimi 5h 31% · month 12%
   DeepSeek ¥46.81
   ```
 
-  首行是产品名（两个 provider 都没数据时 tooltip 仍能自报家门），后两行各自带自己的 ` (fetch failed)` 后缀，所以 Kimi 挂了不会吞掉 DeepSeek 的余额。DeepSeek 行只放余额（`fmtMoney` 同口径，永远两位小数；`USD` 用 `$`）；余额缺失写 `--`。任一侧刷新都会重算整段 tooltip。
+  首行是产品名（两个 provider 都没数据时 tooltip 仍能自报家门），后两行各自带自己的 ` (fetch failed)` 后缀，所以 Kimi 挂了不会吞掉 DeepSeek 的余额。Kimi 行只拼实际存在的窗口（固定顺序 `5h → week → month`；旧套餐可同时有 `week` 与 `month`，全空写 `Kimi --`）。DeepSeek 行只放余额（`fmtMoney` 同口径，永远两位小数；`USD` 用 `$`）；余额缺失写 `--`。任一侧刷新都会重算整段 tooltip。
 - 托盘悬停预取两个 provider，10s 节流。
 - 两个 provider 各自独立 poller，共用上述语义。
 

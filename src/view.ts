@@ -20,6 +20,77 @@ interface AppUpdateLike {
   checked: boolean;
 }
 
+// ---- Kimi quota windows (PLAN §5.1) ----
+//
+// The backend sends only the windows the plan actually returned, already in
+// five_hour → weekly → monthly order. The decisions that belong to the panel
+// (which cards exist, their fixed labels, and how they are arranged) live here
+// so node:test can cover every layout without a DOM.
+
+export type QuotaWindowKind = 'five_hour' | 'weekly' | 'monthly';
+
+export interface QuotaWindow {
+  kind: QuotaWindowKind;
+  percent: number;
+  resetAt?: string | null;
+}
+
+export interface QuotaCard {
+  kind: QuotaWindowKind;
+  label: string;
+}
+
+export interface QuotaLayout {
+  /** One entry per readout row. Rows after the first are compact, full-width
+      secondary cards (only a Weekly on a plan that also reports Monthly). */
+  rows: QuotaCard[][];
+  /** No window at all: render one neutral `--` placeholder instead of cards. */
+  placeholder: boolean;
+}
+
+const QUOTA_CARD_LABELS: Record<QuotaWindowKind, string> = {
+  five_hour: '5-hour',
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+};
+
+const QUOTA_KINDS: QuotaWindowKind[] = ['five_hour', 'weekly', 'monthly'];
+
+/** Which Kimi quota cards are drawn, in which order, with their fixed labels.
+ *
+ *  - No windows: one neutral `--` placeholder (no empty labelled cards).
+ *  - A Monthly plan puts 5-hour on the left and Monthly on the right.
+ *  - Without Monthly, the old Weekly + 5-hour row keeps its original order.
+ *  - Weekly alongside Monthly is a compact full-width secondary row below the
+ *    top pair. Missing kinds never reserve an empty column or card. */
+export function quotaLayout(
+  windows?: ReadonlyArray<Pick<QuotaWindow, 'kind'>> | null,
+): QuotaLayout {
+  const present = new Set<QuotaWindowKind>();
+  for (const window of windows ?? []) {
+    if (QUOTA_KINDS.includes(window.kind)) present.add(window.kind);
+  }
+  const five = present.has('five_hour');
+  const weekly = present.has('weekly');
+  const monthly = present.has('monthly');
+  if (!five && !weekly && !monthly) return { rows: [], placeholder: true };
+
+  const card = (kind: QuotaWindowKind): QuotaCard => ({ kind, label: QUOTA_CARD_LABELS[kind] });
+  if (!monthly) {
+    const row: QuotaCard[] = [];
+    if (weekly) row.push(card('weekly'));
+    if (five) row.push(card('five_hour'));
+    return { rows: [row], placeholder: false };
+  }
+
+  const top: QuotaCard[] = [];
+  if (five) top.push(card('five_hour'));
+  top.push(card('monthly'));
+  const rows: QuotaCard[][] = [top];
+  if (weekly) rows.push([card('weekly')]);
+  return { rows, placeholder: false };
+}
+
 /** The Kimi CLI row's version cell (PLAN §5.1). */
 export function cliVersionText(u: CliUpdateLike): string {
   return u.localVersion ?? 'Not detected';
