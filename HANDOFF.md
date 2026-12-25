@@ -1,18 +1,19 @@
 # HANDOFF — Quota Tray
 
-> 快照：**2026-12-25（v1.0.10 仍是最新发布；Kimi Code 月额度迁移已实施并验证，改动待提交/待决定发版）**。最新发布 **v1.0.10**（2026-12-20，Latest）；上一版 v1.0.9（2026-12-06）。[本轮全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
+> 快照：**2026-12-25（v1.0.10 仍是最新发布；Kimi Code 月额度迁移已通过 PR #71 合入 main 并验证，发版待决定）**。最新发布 **v1.0.10**（2026-12-20，Latest）；上一版 v1.0.9（2026-12-06）。[本轮全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
 > 本文件是进度快照，不是契约；契约在 [PLAN.md](PLAN.md)，代理规则在 [AGENTS.md](AGENTS.md)，文档统一入口见 [docs/README.md](docs/README.md)。
 > 不在这里维护 `main` 的 40 位 SHA：需要时用 `git log --oneline -1`，`scripts/check_docs.py` 会拒绝手写 SHA。发布历史见 [CHANGELOG.md](CHANGELOG.md)；更早的交接流水账见 [docs/HANDOFF-archive.md](docs/HANDOFF-archive.md)。最新全量 review 见 [docs/reviews/2026-12-20-full-review/README.md](docs/reviews/2026-12-20-full-review/README.md)；2026-12-19 的 Tauri 全量审查与修复见 [docs/reviews/2026-12-19-tauri/README.md](docs/reviews/2026-12-19-tauri/README.md)。
 
 ## 现在的位置
 
 - 最新发布 **v1.0.10**（2026-12-20，Latest）；五个版本载体仍是 `1.0.10`（本轮未 bump）。`CHANGELOG.md` 顶部已有 `## [Unreleased]` 的月额度迁移条目和 `## [1.0.10] — 2026-12-20` 定稿段。
+- Kimi Code 月额度迁移已通过 PR [#71](https://github.com/shawn-0106t/quota-tray/pull/71) 合入 `main`（squash merge commit `21e0cfd`，2026-12-25）；`main` 与 `origin/main` 同步，特性分支已删除。仍为 `1.0.10`，未 bump / 未打 tag / 未发版；发版待用户另行决定。
 - PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 已 squash merge（merge commit `cb7538f`），包含 2026-12-19 Tauri 全量审查的 M1/M2/M3 修复；审查 Low L1–L4 未修（已接受为已知遗留，不修）。PR [#63](https://github.com/shawn-0106t/quota-tray/pull/63) 已把 2026-12-20 全量 review 归档合入 `main`（`f19aaec`）；`main` 仍 PR-only。
 - 2026-12-20 重新发起的全量 review 已完成并归档：[2026-12-20 全量 review](docs/reviews/2026-12-20-full-review/README.md)。独立审查员 + 主审结论 **Approve**，0 Critical / 0 High / 0 Medium，**4 Low（IR-01..IR-04）已由用户决定不修，接受为已知遗留**；旧 L1–L4 也接受为已知遗留、不修。
 - 根目录只保留标准项目文档；历史审查在 `docs/reviews/`。`REVIEW-PACK.md` 是可再生的 gitignored 输入包，本轮审查后已删除，不归档；需要外部 reviewer 时用 `python scripts/make_review_pack.py` 重新生成。
 - v1.0.10 已 Published 为 Latest（2026-12-20 17:51:54 +08:00，维护者人工 Publish）；[release](https://github.com/shawn-0106t/quota-tray/releases/tag/v1.0.10) 由 tag `v1.0.10` 的 workflow 创建，三资产与 `SHA256SUMS.txt` 发布前已核对。
 
-## 2026-12-25 Kimi Code 月额度迁移（已实施并验证，待提交；未 bump / 未发版）
+## 2026-12-25 Kimi Code 月额度迁移（已合入 main；未 bump / 未发版）
 
 - **数据契约**：`QuotaResult.windows: QuotaWindow[]`（`QuotaWindow { kind: five_hour | weekly | monthly, percent, resetAt }`）替换旧 `fiveHour` / `week`；Rust、`--test-fetch`、IPC 类型、前端与 tray 全部同口径，不再保留旧字段兼容层。`limit_month_code` 不进入窗口。
 - **managed 解析**：`usages.limit_5h` 或 `usages.limit_month_total` 键存在即 managed，只认 `usages.limit_5h` / `usages.limit_7d` / `usages.limit_month_total`；顶层仍存在的 `usage` / `limits` 不再生成假 Weekly、不能覆盖 managed 值。缺 `limit_5h` 时只从带合法 300 分钟 / 18,000 秒描述符的顶层 `limits[]` 回退，不猜 `limits[0]`；已出现的受支持窗口（managed，或旧模式里显式出现的 `usages.limit_7d`）的 `used_ratio` 非有限 / 越界 / 类型错 ⇒ 整次 `parse-error`，`reset_time` 缺失或坏只丢倒计时。
@@ -25,7 +26,7 @@
 
 ## 2026-12-25 验证（本轮）
 
-- **门禁**：`bash scripts/gates.sh` 全绿（版本载体、tsc ×3、`npm run build`、前端 35、对比度 20/20、ACL、`cargo fmt --check`、clippy `-D warnings`、`cargo build --locked`、`cargo test --locked` 137 passed、`check_docs.py`、debug runtime smoke）；`git diff --check` 干净。
+- **门禁**：实施轮及合入前（提交 `20802f7`）各跑一次 `bash scripts/gates.sh`，均全绿（版本载体、tsc ×3、`npm run build`、前端 35、对比度 20/20、ACL、`cargo fmt --check`、clippy `-D warnings`、`cargo build --locked`、`cargo test --locked` 137 passed、`check_docs.py`、debug runtime smoke）；`git diff --check` 干净。PR #71 的 CI 全绿：Build & test (windows-latest)、Secret scan (gitleaks)、CodeQL（actions / javascript-typescript / python / rust）与 CodeQL 检查全部 pass。
 - **release 构建**：`npx tauri build --no-bundle` 两次成功；最终 `src-tauri/target/release/quota-tray.exe` 为 16:05:41 构建（晚于全部源码修改），其 `scripts/runtime_smoke.py` 三项 PASS。
 - **真实账号 `--test-fetch`**：最终 release（16:06）输出 `windows: [five_hour 17.4 resetAt 2026-12-25T18:11:15+08:00, monthly 3.38 resetAt 2027-01-12T08:00:00+08:00]`、`extra.state=NoData`、`error=null`，没有 `weekly`；同时直连 `/coding/v1/usages` 读到 `limit_5h.used_ratio=0.174`、`limit_month_total.used_ratio=0.0338`、`limit_month_code=0.0181`、无 `limit_7d`——两张卡的比例与重置时间逐项吻合（0.174→17.4，0.0338→3.38）。首次自检恰逢本机 OAuth token 15:45:34 过期返回 `token-expired`，用 Kimi CLI 正常请求刷新后重跑成功（最终验证时 token 到期 16:21:01），非代码缺陷。
 - **最终 release 实时 UI**：`--test-ui` 输出四个窗口 OK。在它的隔离 app-data 里通过 WebView2 CDP 调用真实 `refresh_now` 后读取 DOM：`#quota-windows` 仅两张卡 `five_hour` 17%（width 17.4%，Resets in 2h 4m）与 `monthly` 3%（width 3.38%，Resets in 17d 15h），无 Weekly；dark 主题实际渲染正常。点击切到 DeepSeek 再切回 Kimi：active/hidden 状态正确，视口随内容 420 → 321 → 420，卡片保留 2 张。未动正在运行的旧 `QuotaTray.exe`（它占着单实例互斥锁）；本轮未启动第二个常驻实例或替换它，改用 release 自带的 `--test-ui` 隔离路径验证真实数据与渲染。
@@ -33,6 +34,10 @@
 - **独立审查**：独立只读 `quota-reviewer`（加载 code-review skill，task-1 / task-2）首轮 **Changes requested**：1 Medium（本次编辑误把 `docs/traps/kimi-quota.md` 的 T35 长行截断）+ 3 Low（T33 旧示例、`get_state` 被拒时配额区空白、managed 5h 回退遇坏 detail 提前放弃）+ 2 Nit。全部修复：T35 从 HEAD 逐字恢复（2259 字符，无截断标记）；T33 示例更新；`main.ts` 无 state 也画 `--` 占位；`parse_described_five_hour` 改 `find_map` 跳过不可用条目并补测试（Rust 137）；demo `?update=1` 覆盖 legacy。复审 **Remain Approve**，原 5 项全部关闭、未发现新缺陷。
 
 ## 剩余项
+
+### 下一步（待用户决定）
+
+- 月额度迁移已合入 `main`，`CHANGELOG.md` 仍在 `[Unreleased]`。是否发布 **v1.0.11** 需用户单独确认；若确认：按 release 流程 bump 五处版本载体、定稿 `CHANGELOG.md`、走 PR + tag、检查 draft release 三资产后手动 Publish。本轮未 bump、未打 tag、未发版，也未替换正在运行的旧 exe。
 
 ### 2026-12-19 全量审查的未修 Low（已接受不修；详见 [2026-12-19 Tauri 归档](docs/reviews/2026-12-19-tauri/README.md) 与主报告）
 
