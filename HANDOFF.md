@@ -1,18 +1,18 @@
 # HANDOFF — Quota Tray
 
-> 快照：**2026-12-25（v1.0.11 发布准备中：五处版本载体与 CHANGELOG 已定稿为 1.0.11，等待发布 PR、tag 与 draft release；Kimi Code 月额度迁移已合入 main，候选构建经用户人工检查无问题）**。最新发布 **v1.0.11**（2026-12-25，待发布）；上一版 v1.0.10（2026-12-20，Latest）。[本轮全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
+> 快照：**2026-12-25（v1.0.11 draft release 已由 tag workflow 创建并核对三资产，等待维护者人工 Publish；Kimi Code 月额度迁移已合入 main，用户已确认候选构建人工检查无问题）**。最新发布 **v1.0.11**（2026-12-25，draft 待 Publish）；上一版 v1.0.10（2026-12-20，Latest）。[本轮全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
 > 本文件是进度快照，不是契约；契约在 [PLAN.md](PLAN.md)，代理规则在 [AGENTS.md](AGENTS.md)，文档统一入口见 [docs/README.md](docs/README.md)。
 > 不在这里维护 `main` 的 40 位 SHA：需要时用 `git log --oneline -1`，`scripts/check_docs.py` 会拒绝手写 SHA。发布历史见 [CHANGELOG.md](CHANGELOG.md)；更早的交接流水账见 [docs/HANDOFF-archive.md](docs/HANDOFF-archive.md)。最新全量 review 见 [docs/reviews/2026-12-20-full-review/README.md](docs/reviews/2026-12-20-full-review/README.md)；2026-12-19 的 Tauri 全量审查与修复见 [docs/reviews/2026-12-19-tauri/README.md](docs/reviews/2026-12-19-tauri/README.md)。
 
 ## 现在的位置
 
-- 最新发布 **v1.0.11**（2026-12-25，待维护者人工 Publish）；上一版 v1.0.10（2026-12-20，Latest）。五个版本载体均为 `1.0.11`；`CHANGELOG.md` 顶部 `## [1.0.11] — 2026-12-25` 为定稿段，`## [Unreleased]` 为空。
+- 最新发布 **v1.0.11**（2026-12-25，draft release 已核对，待维护者人工 Publish）；已 Published 的 Latest 仍是 v1.0.10（2026-12-20）。五个版本载体均为 `1.0.11`；`CHANGELOG.md` 顶部 `## [1.0.11] — 2026-12-25` 为定稿段，`## [Unreleased]` 为空。PR [#74](https://github.com/shawn-0106t/quota-tray/pull/74) 已 squash merge（merge commit `99c3106`，2026-12-25 20:00:13 +08:00），轻量 tag `v1.0.11` 指向同一提交。
 - Kimi Code 月额度迁移已通过 PR [#71](https://github.com/shawn-0106t/quota-tray/pull/71) 合入 `main`（squash merge commit `21e0cfd`，2026-12-25）；`main` 与 `origin/main` 同步，特性分支已删除。用户已确认候选 release 构建（仓库相对路径 `src-tauri/target/release/quota-tray.exe`，构建于 2026-12-25 16:05:41，文件版本仍为 `1.0.10`）人工检查无问题。v1.0.11 发布改动仅含五处版本载体、`CHANGELOG.md` 定稿、`AGENTS.md` 发布历史与 `HANDOFF.md`，不改变运行时行为。
 - PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 已 squash merge（merge commit `cb7538f`），包含 2026-12-19 Tauri 全量审查的 M1/M2/M3 修复；审查 Low L1–L4 未修（已接受为已知遗留，不修）。PR [#63](https://github.com/shawn-0106t/quota-tray/pull/63) 已把 2026-12-20 全量 review 归档合入 `main`（`f19aaec`）；`main` 仍 PR-only。
 - 2026-12-20 重新发起的全量 review 已完成并归档：[2026-12-20 全量 review](docs/reviews/2026-12-20-full-review/README.md)。独立审查员 + 主审结论 **Approve**，0 Critical / 0 High / 0 Medium，**4 Low（IR-01..IR-04）已由用户决定不修，接受为已知遗留**；旧 L1–L4 也接受为已知遗留、不修。
 - 根目录只保留标准项目文档；历史审查在 `docs/reviews/`。`REVIEW-PACK.md` 是可再生的 gitignored 输入包，本轮审查后已删除，不归档；需要外部 reviewer 时用 `python scripts/make_review_pack.py` 重新生成。
-- v1.0.10 已 Published 为 Latest（2026-12-20 17:51:54 +08:00，维护者人工 Publish）；[release](https://github.com/shawn-0106t/quota-tray/releases/tag/v1.0.10) 由 tag `v1.0.10` 的 workflow 创建，三资产与 `SHA256SUMS.txt` 发布前已核对。
-- v1.0.11 发版进行中：发布 PR 合入后打 tag `v1.0.11` 触发 Draft Release；三资产与 `SHA256SUMS.txt` 核对后由维护者人工 Publish（不要手建 release）。
+- v1.0.10 仍为已 Published 的 Latest（2026-12-20 17:51:54 +08:00，维护者人工 Publish）；[release](https://github.com/shawn-0106t/quota-tray/releases/tag/v1.0.10) 由 tag `v1.0.10` 的 workflow 创建，三资产与 `SHA256SUMS.txt` 发布前已核对。
+- v1.0.11 **Draft Release 已创建**（[draft](https://github.com/shawn-0106t/quota-tray/releases/tag/untagged-36afc3efef60c12d5428)，release ID `497289014`；`isDraft=true`，`publishedAt=null`）。三资产与 `SHA256SUMS.txt` 已下载实算核对；**尚未 Publish**，不要把它当作已发布。
 
 ## 2026-12-25 Kimi Code 月额度迁移（已合入 main，随 v1.0.11 发布）
 
@@ -34,12 +34,20 @@
 - **视觉/生成物**：`demo/ui-demo.html`（新两卡 + legacy 三卡示例）与 `docs/screenshot-{light,dark}.png`（1200×744）已由脚本重生成并对照两套主题；`check_contrast.py` 20/20。CDP 读取 `m-product`：main-kimi card 501 / window 557，legacy 551/607，deepseek 545/601，settings 756/812，skills 464/520，menu 172/220。注：`demo/heights.py` 的 Edge `--dump-dom` 在本机 Edge 159 返回空输出，故用同页 CDP 读取同两个指标；`heights.py` 的 PRODUCT_ROWS 已加 legacy 行。
 - **独立审查**：独立只读 `quota-reviewer`（加载 code-review skill，task-1 / task-2）首轮 **Changes requested**：1 Medium（本次编辑误把 `docs/traps/kimi-quota.md` 的 T35 长行截断）+ 3 Low（T33 旧示例、`get_state` 被拒时配额区空白、managed 5h 回退遇坏 detail 提前放弃）+ 2 Nit。全部修复：T35 从 HEAD 逐字恢复（2259 字符，无截断标记）；T33 示例更新；`main.ts` 无 state 也画 `--` 占位；`parse_described_five_hour` 改 `find_map` 跳过不可用条目并补测试（Rust 137）；demo `?update=1` 覆盖 legacy。复审 **Remain Approve**，原 5 项全部关闭、未发现新缺陷。
 
+## 2026-12-25 v1.0.11 发版验证
+
+- **版本与 CI**：发布 PR #74 全绿（Build & test (windows-latest)、Secret scan (gitleaks)、CodeQL（actions / javascript-typescript / python / rust）与 CodeQL 检查）；合入后 `main` 的 CI run [51781647573](https://github.com/shawn-0106t/quota-tray/actions/runs/51781647573) 也 success。`check_versions.py --tag v1.0.11` 全载体与 Tauri 2.12 对齐；轻量 tag 已推送。
+- **本机门禁与最终构建**：发布提交上 `bash scripts/gates.sh` 全绿（版本载体、tsc ×3、Vite build、前端 35 passed、对比度 20/20、ACL、cargo fmt、clippy `-D warnings`、cargo build --locked、cargo test --locked 137 passed、docs、debug runtime smoke）。`npx tauri build --no-bundle` 成功；最终 `src-tauri/target/release/quota-tray.exe` 为 19:47:35 构建（7,292,416 bytes，FileVersion/ProductVersion `1.0.11`），release `runtime_smoke.py` 三项 PASS，`--test-ui` 四个窗口 OK。
+- **tag workflow**：[Release run 51781705312](https://github.com/shawn-0106t/quota-tray/actions/runs/51781705312) 全成功：Secret scan (gitleaks) 10 s、Build (windows-latest) 12:01:15–12:12:14 UTC（约 11 分钟）、Draft release (ubuntu-latest) 约 5 s；workflow 于 2026-12-25 20:12:25 +08:00 完成。
+- **Draft 三资产核对**：`QuotaTray.exe` 7,232,000 bytes（下载实算 SHA-256 `1e81e4ac…10a16`，FileVersion/ProductVersion `1.0.11`）；`QuotaTray-v1.0.11.zip` 4,327,533 bytes（SHA-256 `64c5c1af…30506`，139 个 entry = tag 的 138 个 tracked files + 根级 exe，不含 `.git`/`dist`/`target`/`REVIEW-PACK.md` 等）；`SHA256SUMS.txt` 168 bytes（两条均已对照下载文件实算与 GitHub API digest，全部一致；根级 zip 内 exe 与独立 exe 同 SHA-256，zip 内五处载体均 1.0.11 且 CHANGELOG 最新为 `[1.0.11]`）。发布说明由 workflow 从 CHANGELOG 的 `[1.0.11]` 生成，英文 Changed/Fixed、中文段、资产说明与手动 Publish 清单齐全。
+
 ## 剩余项
 
-### 下一步（v1.0.11 发布中）
+### 下一步（等待维护者人工 Publish）
 
-- 发布 PR 合入后打并推送 tag `v1.0.11`；release workflow 创建 draft release，核对三资产、`SHA256SUMS.txt` 与发布说明。
-- draft 核对完成后由维护者人工 Publish；在此之前 Latest 仍是 v1.0.10。Publish 后把本文件顶部状态改为 Published，并记录 release URL 与发布时间。
+- **v1.0.11 Draft Release 已就绪**：[打开 draft](https://github.com/shawn-0106t/quota-tray/releases/tag/untagged-36afc3efef60c12d5428) 复核三资产与发布说明后，由维护者在 GitHub UI 手动 Publish（不要手建 release，也不要自动发布）。
+- 目前 `isDraft=true` / `publishedAt=null`，Latest 仍是 v1.0.10；本文件尚不能声称 v1.0.11 已 Publish。
+- Publish 完成后：把本文件顶部状态与本节改为 Published/Latest，记录实际发布时间与最终 release URL（发布后为 `/releases/tag/v1.0.11`）。
 
 ### 2026-12-19 全量审查的未修 Low（已接受不修；详见 [2026-12-19 Tauri 归档](docs/reviews/2026-12-19-tauri/README.md) 与主报告）
 
