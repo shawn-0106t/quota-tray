@@ -1,13 +1,13 @@
 # HANDOFF — Quota Tray
 
-> 快照：**2026-12-25（v1.0.10 仍是最新发布；Kimi Code 月额度迁移已通过 PR #71 合入 main 并验证，发版待决定）**。最新发布 **v1.0.10**（2026-12-20，Latest）；上一版 v1.0.9（2026-12-06）。[本轮全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
+> 快照：**2026-12-25（v1.0.10 仍是最新发布；Kimi Code 月额度迁移已通过 PR #71 合入 main 并验证；用户将自行试用最终 release 构建，确认无问题后再通知发版）**。最新发布 **v1.0.10**（2026-12-20，Latest）；上一版 v1.0.9（2026-12-06）。[本轮全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
 > 本文件是进度快照，不是契约；契约在 [PLAN.md](PLAN.md)，代理规则在 [AGENTS.md](AGENTS.md)，文档统一入口见 [docs/README.md](docs/README.md)。
 > 不在这里维护 `main` 的 40 位 SHA：需要时用 `git log --oneline -1`，`scripts/check_docs.py` 会拒绝手写 SHA。发布历史见 [CHANGELOG.md](CHANGELOG.md)；更早的交接流水账见 [docs/HANDOFF-archive.md](docs/HANDOFF-archive.md)。最新全量 review 见 [docs/reviews/2026-12-20-full-review/README.md](docs/reviews/2026-12-20-full-review/README.md)；2026-12-19 的 Tauri 全量审查与修复见 [docs/reviews/2026-12-19-tauri/README.md](docs/reviews/2026-12-19-tauri/README.md)。
 
 ## 现在的位置
 
 - 最新发布 **v1.0.10**（2026-12-20，Latest）；五个版本载体仍是 `1.0.10`（本轮未 bump）。`CHANGELOG.md` 顶部已有 `## [Unreleased]` 的月额度迁移条目和 `## [1.0.10] — 2026-12-20` 定稿段。
-- Kimi Code 月额度迁移已通过 PR [#71](https://github.com/shawn-0106t/quota-tray/pull/71) 合入 `main`（squash merge commit `21e0cfd`，2026-12-25）；`main` 与 `origin/main` 同步，特性分支已删除。仍为 `1.0.10`，未 bump / 未打 tag / 未发版；发版待用户另行决定。
+- Kimi Code 月额度迁移已通过 PR [#71](https://github.com/shawn-0106t/quota-tray/pull/71) 合入 `main`（squash merge commit `21e0cfd`，2026-12-25）；`main` 与 `origin/main` 同步，特性分支已删除。仍为 `1.0.10`，未 bump / 未打 tag / 未发版。用户将自行试用最终 release 构建（仓库相对路径 `src-tauri/target/release/quota-tray.exe`，构建于 2026-12-25 16:05:41），确认无问题后再通知发版。
 - PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 已 squash merge（merge commit `cb7538f`），包含 2026-12-19 Tauri 全量审查的 M1/M2/M3 修复；审查 Low L1–L4 未修（已接受为已知遗留，不修）。PR [#63](https://github.com/shawn-0106t/quota-tray/pull/63) 已把 2026-12-20 全量 review 归档合入 `main`（`f19aaec`）；`main` 仍 PR-only。
 - 2026-12-20 重新发起的全量 review 已完成并归档：[2026-12-20 全量 review](docs/reviews/2026-12-20-full-review/README.md)。独立审查员 + 主审结论 **Approve**，0 Critical / 0 High / 0 Medium，**4 Low（IR-01..IR-04）已由用户决定不修，接受为已知遗留**；旧 L1–L4 也接受为已知遗留、不修。
 - 根目录只保留标准项目文档；历史审查在 `docs/reviews/`。`REVIEW-PACK.md` 是可再生的 gitignored 输入包，本轮审查后已删除，不归档；需要外部 reviewer 时用 `python scripts/make_review_pack.py` 重新生成。
@@ -35,9 +35,10 @@
 
 ## 剩余项
 
-### 下一步（待用户决定）
+### 下一步（等待用户试用后通知）
 
-- 月额度迁移已合入 `main`，`CHANGELOG.md` 仍在 `[Unreleased]`。是否发布 **v1.0.11** 需用户单独确认；若确认：按 release 流程 bump 五处版本载体、定稿 `CHANGELOG.md`、走 PR + tag、检查 draft release 三资产后手动 Publish。本轮未 bump、未打 tag、未发版，也未替换正在运行的旧 exe。
+- 用户自行试用最终 release 构建 `src-tauri/target/release/quota-tray.exe`（构建于 2026-12-25 16:05:41）；试用前需先退出正在运行的旧托盘实例（单实例互斥锁），本轮未结束旧进程、也未替换它。
+- 等待用户试用反馈：若确认无问题并通知发版，再发布 **v1.0.11**——按 release 流程 bump 五处版本载体、定稿 `CHANGELOG.md`、走 PR + tag、检查 draft release 三资产后由用户手动 Publish。用户通知前不 bump、不打 tag、不发版；`CHANGELOG.md` 保持在 `[Unreleased]`。
 
 ### 2026-12-19 全量审查的未修 Low（已接受不修；详见 [2026-12-19 Tauri 归档](docs/reviews/2026-12-19-tauri/README.md) 与主报告）
 
