@@ -134,7 +134,7 @@ export interface KimiCredentialStatus {
 export interface DeepseekCredentialStatus {
   apiKey: boolean;
   userToken: boolean;
-  /** env | file | imported | undecryptable | none */
+  /** env | file | undecryptable | none */
   source: string;
   /** A value came from the environment even when `source` is `file`. */
   env: boolean;

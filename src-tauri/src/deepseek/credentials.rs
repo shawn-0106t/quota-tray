@@ -3,8 +3,10 @@
 //   -> shared_dir()/deepseek-credentials.json (account-side, shared with the
 //      other Quota Tray build; the pre-split config_dir() copy is read as a
 //      fallback so an upgrade keeps the configured account)
-//   -> one-time import of ~/.deepseek-planbar/credentials.json (never written back)
 //   -> not configured.
+//
+// Deliberately never reads the legacy DeepSeek Planbar credential file: a
+// first run starts unconfigured unless the user supplies credentials here.
 // Values are DPAPI-protected behind a `dpapi:` prefix while key names stay
 // readable; a bare value is accepted as plaintext (debug escape hatch).
 // A decrypt failure means "not configured", never an error dialog (PLAN §7).
@@ -17,9 +19,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 const CRED_FILE: &str = "deepseek-credentials.json";
-/// Where the parent WPF app kept its plaintext credentials. Imported once,
-/// then left alone so the parent app keeps working (PLAN §5.2).
-const OLD_FILE_LABEL: &str = "~/.deepseek-planbar/credentials.json";
 
 /// The account-side file both Quota Tray builds read and write.
 fn shared_file() -> PathBuf {
@@ -34,21 +33,12 @@ fn private_file() -> PathBuf {
     settings::config_dir().join(CRED_FILE)
 }
 
-/// Is there a credential file at all (shared or pre-split)? Deliberately an
-/// existence test, not a parse test: the one-time parent import is gated on
-/// "we have written our file", so a corrupt or hand-edited file must not make
-/// the import run again and resurrect credentials the user cleared (PLAN §5.2).
-fn exists() -> bool {
-    shared_file().exists() || private_file().exists()
-}
-
 /// Which link of the chain answered. `--test-deepseek --verbose` reports this
 /// and never a value (PLAN §5.2 / AGENTS.md).
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Source {
     Env,
     File,
-    Imported,
     Undecryptable,
     None,
 }
@@ -58,7 +48,6 @@ impl Source {
         match self {
             Source::Env => "env",
             Source::File => "file",
-            Source::Imported => "imported",
             Source::Undecryptable => "undecryptable",
             Source::None => "none",
         }
@@ -87,8 +76,20 @@ pub struct Credentials {
 /// outside `credential_file()`.
 pub fn load() -> Credentials {
     migrate_to_shared();
-    let env_key = env_value("DEEPSEEK_API_KEY");
-    let env_token = env_value("DEEPSEEK_USER_TOKEN");
+    load_from(
+        &shared_file(),
+        &private_file(),
+        env_value("DEEPSEEK_API_KEY"),
+        env_value("DEEPSEEK_USER_TOKEN"),
+    )
+}
+
+fn load_from(
+    shared: &Path,
+    private: &Path,
+    env_key: Option<String>,
+    env_token: Option<String>,
+) -> Credentials {
     if env_key.is_some() && env_token.is_some() {
         // Both present: env wins outright and no file is read (PLAN §5.2).
         return Credentials {
@@ -103,7 +104,7 @@ pub fn load() -> Credentials {
 
     let mut key_unreadable = false;
     let mut token_unreadable = false;
-    let existing = read_raw();
+    let existing = read_raw_at(shared, private);
     let (file_key, file_token) = match &existing {
         Some(file) => (
             open(&file.api_key, &mut key_unreadable),
@@ -129,35 +130,6 @@ pub fn load() -> Credentials {
             source: Source::File,
             env: key_from_env || token_from_env,
         };
-    }
-
-    // The legacy import is one-time (PLAN §5.2): the mere existence of our own
-    // file — including one emptied by "Clear" — means it already ran. Reading
-    // the old file again would resurrect credentials the user just removed.
-    // A diagnostic instance (`QUOTA_TRAY_APP_DATA_DIR`) skips it entirely: its
-    // config root is a temp directory, and reading the real
-    // `~/.deepseek-planbar/credentials.json` would write a second DPAPI copy of
-    // the user's credentials there. (`--test-ui` would do exactly that once per
-    // run; `--test-login` already ran the import against the real config before
-    // its override is installed.)
-    if !exists() && crate::app_data_dir_override().is_none() {
-        let (old_key, old_token) = read_legacy();
-        if old_key.is_some() || old_token.is_some() {
-            save(
-                old_key.as_deref(),
-                old_token.as_deref(),
-                Some(OLD_FILE_LABEL),
-            );
-            let env_used = env_key.is_some() || env_token.is_some();
-            return Credentials {
-                api_key: env_key.or(old_key),
-                user_token: env_token.or(old_token),
-                source: Source::Imported,
-                env: env_used,
-                api_key_unreadable: false,
-                user_token_unreadable: false,
-            };
-        }
     }
 
     // Half-configured env: the values come from the environment but no file was
@@ -210,46 +182,63 @@ pub fn status() -> Status {
     }
 }
 
-/// Drop both stored values. The file stays behind, empty, so the one-time
-/// legacy import cannot resurrect them on the next poll (see `load`).
+/// Drop both stored values. The files stay behind, empty, so a pre-split copy
+/// or another build still reading the old path cannot keep the removed account.
 pub fn clear() -> bool {
     let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let imported_from = read_raw()
-        .and_then(|f| f.imported_from)
-        .or_else(|| Some("cleared".to_string()));
+    clear_at(&shared_file(), &private_file())
+}
+
+fn clear_at(shared: &Path, private: &Path) -> bool {
     let file = CredFile {
         v: 1,
         api_key: String::new(),
         user_token: String::new(),
-        imported_from,
     };
     // A pre-split copy — or the other build, before it is mirrored onto the
     // shared path — would otherwise still answer with the old values. When the
     // shared write itself fails (read-only directory, a file owned by another
-    // account), the private copy is where the cleared state gets recorded: the
-    // `.exists()` gate must keep seeing "we wrote our file", or the one-time
-    // import would bring the credentials straight back on the next poll.
-    let wrote = write(&file);
-    let old = private_file();
-    if old != shared_file() && (old.exists() || !wrote) {
-        let _ = write_to(&old, &file);
+    // account), the private copy is where the cleared state gets recorded.
+    let wrote = write_to(shared, &file);
+    if private != shared && (private.exists() || !wrote) {
+        let _ = write_to(private, &file);
     }
-    // The empty file is the marker the one-time legacy import checks. "No
-    // readable values" alone is not enough: if neither file exists and both
-    // writes failed, the import would run again and resurrect the credentials.
-    clear_landed(&shared_file(), &private_file())
+    // "No readable values" alone is not enough: if neither an empty file landed
+    // nor the old values were wiped, Clear must report failure, not success.
+    clear_landed(shared, private)
 }
 
-/// Cleared means: a marker file exists (so the legacy import stays off) and
-/// neither readable copy still holds a value.
+/// Cleared means: at least one readable, valid empty credential file is on disk
+/// and every other existing copy is absent or also a valid empty record. A
+/// corrupt, truncated or wrong-shape file blocks success until overwritten.
 fn clear_landed(shared: &Path, private: &Path) -> bool {
-    (shared.exists() || private.exists()) && !copies_hold_values(shared, private)
+    (readable_empty(shared) || readable_empty(private))
+        && !blocks_clear(shared)
+        && !blocks_clear(private)
 }
 
-/// Does either readable copy still hold a value? `read_raw` stops at the shared
-/// file, so it cannot answer this on its own.
-fn copies_hold_values(shared: &Path, private: &Path) -> bool {
-    file_holds_values(shared) || file_holds_values(private)
+/// Does one file exist as a valid empty credential record? Validate the raw
+/// JSON shape: `#[serde(default)]` would otherwise accept `{}` or wrong-version
+/// / wrong-key files as an empty `CredFile`.
+fn readable_empty(path: &Path) -> bool {
+    let Ok(text) = fs::read_to_string(path) else {
+        return false;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return false;
+    };
+    let Some(obj) = value.as_object() else {
+        return false;
+    };
+    obj.get("v").and_then(serde_json::Value::as_u64) == Some(1)
+        && obj.get("apiKey").and_then(serde_json::Value::as_str) == Some("")
+        && obj.get("userToken").and_then(serde_json::Value::as_str) == Some("")
+}
+
+/// An existing copy that is not a valid empty record blocks Clear's success;
+/// an absent path does not. An unknown existence answer counts as blocking.
+fn blocks_clear(path: &Path) -> bool {
+    !readable_empty(path) && path.try_exists().unwrap_or(true)
 }
 
 /// Does one file (when it parses) still carry a credential?
@@ -257,11 +246,15 @@ fn file_holds_values(path: &Path) -> bool {
     read_file(path).is_some_and(|f| !f.api_key.is_empty() || !f.user_token.is_empty())
 }
 
-/// Write both values, DPAPI-sealed, preserving fields the caller left alone
-/// (including a blob that failed to decrypt and the import provenance).
-pub fn save(api_key: Option<&str>, user_token: Option<&str>, imported_from: Option<&str>) -> bool {
+/// Write both values, DPAPI-sealed, preserving a side the caller left alone
+/// (including a blob that failed to decrypt).
+pub fn save(api_key: Option<&str>, user_token: Option<&str>) -> bool {
     let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let existing = read_raw().unwrap_or_default();
+    save_at(&shared_file(), &private_file(), api_key, user_token)
+}
+
+fn save_at(shared: &Path, private: &Path, api_key: Option<&str>, user_token: Option<&str>) -> bool {
+    let existing = read_raw_at(shared, private).unwrap_or_default();
     // A field the caller wants stored but DPAPI refuses fails the whole write:
     // see `seal`.
     let sealed_key = match api_key {
@@ -279,22 +272,17 @@ pub fn save(api_key: Option<&str>, user_token: Option<&str>, imported_from: Opti
         v: 1,
         api_key,
         user_token,
-        imported_from: imported_from.map(str::to_string).or(existing.imported_from),
     };
-    let mut wrote = write(&file);
-    if !wrote && private_file() != shared_file() {
+    let mut wrote = write_to(shared, &file);
+    if !wrote && private != shared {
         // Keep what the user just verified rather than losing it to a failed
         // shared write. Report success only if the read path will actually see
-        // it: `read_raw` prefers the shared file, so a surviving shared copy
-        // would shadow this one and every later read would return the old
+        // it: `read_raw_at` prefers the shared file, so a surviving shared
+        // copy would shadow this one and every later read would return the old
         // token — the "verified, saved" lie this release is fixing.
-        wrote = write_to(&private_file(), &file) && !shared_file().exists();
+        wrote = write_to(private, &file) && !shared.exists();
     }
     wrote
-}
-
-fn write(file: &CredFile) -> bool {
-    write_to(&shared_file(), file)
 }
 
 fn write_to(path: &Path, file: &CredFile) -> bool {
@@ -312,50 +300,52 @@ static FILE_LOCK: Mutex<()> = Mutex::new(());
 
 /// First run after the shared-directory split: copy a configured pre-split file
 /// to the shared path so the other Quota Tray build sees the account too. The
-/// old copy stays untouched — a build that has not been mirrored onto the shared
-/// path yet keeps working. Byte copy: the blobs are already sealed, and
-/// `importedFrom` must survive verbatim.
+/// old copy stays untouched — a build that has not been mirrored onto the
+/// shared path yet keeps working. Re-serialise through today's shape so retired
+/// fields (`importedFrom`) are dropped while the sealed blobs stay verbatim.
 fn migrate_to_shared() {
     let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let (shared, old) = (shared_file(), private_file());
-    if shared == old || shared.exists() || !old.exists() {
+    migrate_between(&shared_file(), &private_file());
+}
+
+fn migrate_between(shared: &Path, private: &Path) {
+    if shared == private || shared.exists() || !private.exists() {
         return;
     }
-    if let Ok(text) = fs::read_to_string(&old) {
-        // The values were cleared while this copy was in flight: the emptied file
-        // is the newer state, so do not resurrect the old bytes.
-        if cleared_marker(&text) {
-            return;
+    if let Ok(text) = fs::read_to_string(private) {
+        // A cleared pre-split file is the newer state: do not copy it to shared.
+        if let Some(clean) = migration_text(&text) {
+            settings::write_atomic(shared, &clean);
         }
-        settings::write_atomic(&shared, &text);
     }
 }
 
-/// A credential file that holds no values (what `clear` writes, and what the
-/// legacy import's "already ran" marker looks like).
-fn cleared_marker(text: &str) -> bool {
-    let Ok(file) = serde_json::from_str::<CredFile>(text) else {
-        return false;
-    };
-    file.api_key.is_empty() && file.user_token.is_empty()
+/// Serialise a pre-split credential file for the shared location. Unknown fields
+/// (such as the retired `importedFrom`) are dropped; a cleared or unparseable
+/// file yields `None` and is not copied.
+fn migration_text(text: &str) -> Option<String> {
+    let file: CredFile = serde_json::from_str(text).ok()?;
+    if file.api_key.is_empty() && file.user_token.is_empty() {
+        return None;
+    }
+    serde_json::to_string_pretty(&file).ok()
 }
 
 fn env_value(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
 }
 
-/// `{"v":1,"apiKey":"dpapi:<base64>","userToken":"dpapi:<base64>","importedFrom":"..."}`
+/// `{"v":1,"apiKey":"dpapi:<base64>","userToken":"dpapi:<base64>"}`
 #[derive(Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 struct CredFile {
     v: u32,
     api_key: String,
     user_token: String,
-    imported_from: Option<String>,
 }
 
-fn read_raw() -> Option<CredFile> {
-    read_file(&shared_file()).or_else(|| read_file(&private_file()))
+fn read_raw_at(shared: &Path, private: &Path) -> Option<CredFile> {
+    read_file(shared).or_else(|| read_file(private))
 }
 
 fn read_file(path: &Path) -> Option<CredFile> {
@@ -401,31 +391,6 @@ fn seal(value: &str) -> Option<String> {
             base64::engine::general_purpose::STANDARD.encode(blob)
         )
     })
-}
-
-/// The parent app's plaintext file: {"api_key": "...", "user_token": "..."}.
-fn read_legacy() -> (Option<String>, Option<String>) {
-    let Some(path) = legacy_path() else {
-        return (None, None);
-    };
-    let Ok(text) = fs::read_to_string(path) else {
-        return (None, None);
-    };
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return (None, None);
-    };
-    let field = |name: &str| {
-        v.get(name)
-            .and_then(|x| x.as_str())
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-    };
-    (field("api_key"), field("user_token"))
-}
-
-fn legacy_path() -> Option<PathBuf> {
-    let home = crate::credentials::home_dir()?;
-    Some(home.join(".deepseek-planbar").join("credentials.json"))
 }
 
 /// User-scoped DPAPI (CryptProtectData). The blob is bound to the current
@@ -531,29 +496,64 @@ mod tests {
         assert_eq!(dpapi::unprotect(&blob).as_deref(), Some("secret-token"));
     }
 
-    /// `Clear` must verify both copies the app reads: `read_raw` stops at the
-    /// shared file, so a successful shared write used to hide a pre-split
-    /// private copy the other build still reads.
+    /// Exercises the real path-based credential operations end to end in a temp
+    /// dir: migrate a pre-split file, load its values, save a new value without
+    /// old metadata, then Clear both copies and verify the result.
     #[test]
-    fn a_private_copy_that_still_holds_values_is_not_cleared() {
+    fn credentials_migrate_load_save_and_clear_without_legacy_field() {
         let dir = std::env::temp_dir().join(format!("quota-tray-creds-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("temp dir");
         let shared = dir.join("shared.json");
         let private = dir.join("private.json");
-        fs::write(&shared, r#"{"v":1,"apiKey":"","userToken":""}"#).expect("shared");
-        fs::write(&private, r#"{"v":1,"apiKey":"sk-old","userToken":""}"#).expect("private");
-        assert!(
-            copies_hold_values(&shared, &private),
-            "the private copy the other build reads still has the key"
+
+        // Migrating a pre-split file drops retired metadata but keeps values.
+        let legacy = r#"{"v":1,"apiKey":"old-key","userToken":"old-token","importedFrom":"~/.deepseek-planbar/credentials.json"}"#;
+        fs::write(&private, legacy).expect("private");
+        migrate_between(&shared, &private);
+        let migrated = fs::read_to_string(&shared).expect("migrated shared file");
+        assert!(!migrated.contains("importedFrom"));
+        let loaded = load_from(&shared, &private, None, None);
+        assert_eq!(loaded.api_key.as_deref(), Some("old-key"));
+        assert_eq!(loaded.user_token.as_deref(), Some("old-token"));
+        assert_eq!(loaded.source, Source::File);
+        assert_eq!(
+            fs::read_to_string(&private).expect("private stays"),
+            legacy,
+            "the pre-split copy is left untouched"
         );
-        fs::write(&private, r#"{"v":1,"apiKey":"","userToken":""}"#).expect("private");
-        assert!(!copies_hold_values(&shared, &private));
+
+        // Saving over an old-format shared file keeps the untouched half and
+        // drops `importedFrom` from the rewritten file.
+        fs::write(&shared, legacy).expect("old-format shared");
+        assert!(save_at(&shared, &private, Some("new-key"), None));
+        let saved = fs::read_to_string(&shared).expect("saved shared file");
+        assert!(!saved.contains("importedFrom"));
+        let loaded = load_from(&shared, &private, None, None);
+        assert_eq!(loaded.api_key.as_deref(), Some("new-key"));
+        assert_eq!(loaded.user_token.as_deref(), Some("old-token"));
+        assert_eq!(loaded.source, Source::File);
+
+        // Clear writes canonical empty records without legacy metadata to both
+        // copies, and the account reads back as unconfigured.
+        assert!(clear_at(&shared, &private));
+        for path in [&shared, &private] {
+            let text = fs::read_to_string(path).expect("cleared file");
+            assert!(!text.contains("importedFrom"));
+            assert!(readable_empty(path), "Clear writes a valid empty record");
+        }
+        let loaded = load_from(&shared, &private, None, None);
+        assert!(loaded.api_key.is_none());
+        assert!(loaded.user_token.is_none());
+        assert_eq!(loaded.source, Source::None);
+
+        // A cleared pre-split record must not overwrite the shared state.
+        assert!(migration_text(r#"{"v":1,"apiKey":"","userToken":""}"#).is_none());
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// "No readable values" is not enough: without a marker file the one-time
-    /// legacy import would run again and resurrect the credentials.
+    /// "No readable values" is not enough: without a valid empty file actually
+    /// landing, Clear must report failure rather than claim the wipe succeeded.
     #[test]
     fn a_clear_needs_the_marker_on_disk() {
         let dir = std::env::temp_dir().join(format!("quota-tray-marker-{}", std::process::id()));
@@ -576,6 +576,43 @@ mod tests {
             !clear_landed(&shared, &private),
             "private values still block"
         );
+        fs::write(&shared, "{truncated").expect("corrupt shared");
+        fs::write(&private, "{truncated").expect("corrupt private");
+        assert!(
+            !clear_landed(&shared, &private),
+            "corrupt files are not a landed empty marker"
+        );
+        fs::write(&shared, "{}").expect("empty object");
+        fs::write(&private, "{}").expect("empty object");
+        assert!(
+            !clear_landed(&shared, &private),
+            "an empty JSON object is not a valid empty credential record"
+        );
+        fs::remove_file(&private).expect("remove private");
+        fs::write(&shared, r#"{"v":999,"apiKey":"","userToken":""}"#).expect("wrong version");
+        assert!(
+            !clear_landed(&shared, &private),
+            "a wrong schema version is not a valid empty credential record"
+        );
+        fs::write(
+            &shared,
+            r#"{"v":1,"api_key":"sk-old","user_token":"sk-old"}"#,
+        )
+        .expect("wrong keys");
+        assert!(
+            !clear_landed(&shared, &private),
+            "wrong key names are not a valid empty credential record"
+        );
+        // A valid empty shared copy does not compensate for a corrupt sibling:
+        // the sibling still has to be overwritten or absent.
+        fs::write(&shared, r#"{"v":1,"apiKey":"","userToken":""}"#).expect("valid empty shared");
+        fs::write(&private, "{truncated").expect("corrupt private");
+        assert!(
+            !clear_landed(&shared, &private),
+            "a corrupt sibling copy still blocks Clear success"
+        );
+        fs::write(&private, r#"{"v":1,"apiKey":"","userToken":""}"#).expect("valid empty private");
+        assert!(clear_landed(&shared, &private));
         let _ = fs::remove_dir_all(&dir);
     }
 }

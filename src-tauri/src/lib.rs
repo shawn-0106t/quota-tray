@@ -173,7 +173,7 @@ pub struct KimiCredentialDto {
 pub struct DeepseekCredentialDto {
     pub api_key: bool,
     pub user_token: bool,
-    /// env | file | imported | undecryptable | none
+    /// env | file | undecryptable | none
     pub source: String,
     /// A value came from the environment even if `source` says `file` (a half
     /// env completed by the file). Drives the "Clear does not remove them" line.
@@ -348,9 +348,9 @@ async fn save_credential(app: AppHandle, field: String, value: String) -> Result
         return Err("cleared".to_string());
     }
     let saved = if is_api_key {
-        deepseek::credentials::save(Some(&value), None, None)
+        deepseek::credentials::save(Some(&value), None)
     } else {
-        deepseek::credentials::save(None, Some(&value), None)
+        deepseek::credentials::save(None, Some(&value))
     };
     if !saved {
         return Err("save-failed".to_string());
@@ -372,8 +372,8 @@ async fn save_credential(app: AppHandle, field: String, value: String) -> Result
     Ok(())
 }
 
-/// Remove both stored DeepSeek credentials. The file stays (empty) so the
-/// one-time legacy import cannot bring them back (PLAN §5.2).
+/// Remove both stored DeepSeek credentials. The files stay (empty) so neither
+/// the shared copy nor a pre-split copy keeps the removed account (PLAN §5.2).
 #[tauri::command]
 fn clear_credentials(app: AppHandle) -> Result<(), String> {
     // Bump the generations BEFORE the file is wiped: a verification that
@@ -1102,9 +1102,9 @@ pub fn run_ui_test() {
 
 /// --test-login (PLAN §8): verify the DeepSeek sign-in chain end to end.
 /// The verification half runs first against the real config (it may perform the
-/// one-time legacy import and remember a usage base); the window half builds the
-/// real sign-in webview and proves the page -> host capture channel by firing
-/// the hook's own sender with a probe.
+/// migration into the shared credential dir and remember a usage base); the
+/// window half builds the real sign-in webview and proves the page -> host
+/// capture channel by firing the hook's own sender with a probe.
 fn block_on_local<F: std::future::Future>(fut: F) -> F::Output {
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
