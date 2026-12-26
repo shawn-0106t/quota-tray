@@ -1,6 +1,6 @@
 # HANDOFF — Quota Tray
 
-> 快照：**2026-12-26（完成：移除旧版 DeepSeek Planbar 凭证导入，独立只读审查 Approve；v1.0.11 仍为 Latest，无待发版项）**。最新发布 **v1.0.11**（2026-12-25，Latest）；上一版 v1.0.10（2026-12-20）。[最近一次全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
+> 快照：**2026-12-26（已完成并本地提交：移除旧版 DeepSeek Planbar 凭证导入，独立只读审查 Approve、未 push；下一项待用户选择：清理用户数据方案）**。最新发布 **v1.0.11**（2026-12-25，Latest）；上一版 v1.0.10（2026-12-20）。[最近一次全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
 > 本文件是进度快照，不是契约；契约在 [PLAN.md](PLAN.md)，代理规则在 [AGENTS.md](AGENTS.md)，文档统一入口见 [docs/README.md](docs/README.md)。
 > 不在这里维护 `main` 的 40 位 SHA：需要时用 `git log --oneline -1`，`scripts/check_docs.py` 会拒绝手写 SHA。发布历史见 [CHANGELOG.md](CHANGELOG.md)；更早的交接流水账见 [docs/HANDOFF-archive.md](docs/HANDOFF-archive.md)。最新全量 review 见 [docs/reviews/2026-12-20-full-review/README.md](docs/reviews/2026-12-20-full-review/README.md)；2026-12-19 的 Tauri 全量审查与修复见 [docs/reviews/2026-12-19-tauri/README.md](docs/reviews/2026-12-19-tauri/README.md)。
 
@@ -22,8 +22,15 @@
 - **文档**：同步 `PLAN.md`（§2 表、§5.2、§11）、`AGENTS.md`、`README.md` 中英提示、`SECURITY.md`、`docs/traps/credentials-login.md`（T29、T32）、`CHANGELOG.md` 的 `[Unreleased]`。历史归档与 CHANGELOG 旧版本段保持原文。
 - **独立审查**：默认模型只读 subagent `legacy-import-review`（已加载 `code-review`）首轮 **Request Changes**：1 Medium（拆分前文件迁移仍逐字复制旧 `importedFrom`，与文档矛盾）+ 4 Low（改了 HANDOFF 的历史测试计数、`clear_landed` 把损坏文件当空标记却称写盘失败不报成功、SECURITY/CHANGELOG 漏写环境变量凭证来源、旧格式兼容测试只测 serde）。首轮修复后复审仍 **Request Changes**（无 Critical/High/Medium，原 Medium、历史计数、env 文档已关闭；剩 3 个 Low）：① `readable_empty` 仍把 `{}`、错版本、错字段名的合法 JSON 当空凭证，且合法 shared + 损坏 private 的混合状态也放行；② `PLAN.md` 第 188 行仍写“原样复制”与 189 行新迁移语义矛盾；③ 旧格式兼容与迁移写回仍缺自动化真实路径测试。本轮已修复：`clear_landed` 改原始 JSON 形状校验并让任何无效兄弟副本阻止成功；统一 PLAN 迁移措辞；把 load/save/clear/migrate 抽出路径参数函数，并在既有单测中覆盖迁入→load→save（保留未改半边、剔除旧字段）→clear→unconfigured 全链路以及 `{}`/错版本/错键名/混合损坏副本地块。第三轮只读复审结论 **Approve**：上轮 3 项 Low 全部 Closed，路径参数化未改变锁与回退语义，未发现新的需阻断问题，仍存在发现：无。
 - **验证**：`cargo test --locked --lib` **137 passed**；`bash scripts/gates.sh` **all gates passed**（版本载体、tsc ×3、Vite build、前端 35 passed、对比度 20/20、ACL、cargo fmt、clippy `-D warnings`、cargo build --locked、cargo test --locked 137、check_docs、debug runtime smoke）；新增 smoke 步骤打印 `PASS --test-deepseek: legacy Planbar credentials ignored`。隔离 `APPDATA`/`KIMI_CODE_HOME` 探针确认旧格式拆分前文件迁移后共享副本不含 `importedFrom`、密文字段保留。
-- **状态**：实施、本地门禁与独立审查全部完成；尚无 commit/push/release 操作。
-- **待评估（未实施）**：用户同时询问“一键删除用户数据但不删除应用本体”是否可行；本轮只回答可行性，不新增该功能。
+- **状态**：实施、本地门禁与独立审查全部完成；已提交到本地 `main`（`fix(credentials): stop importing legacy Planbar credentials`，12 files，+286/−174），pre-commit 敏感扫描通过，尚未 push/release；本机正在运行的旧 `QuotaTray.exe` 尚未替换。
+
+## 待办：清理用户数据（由用户选择方案，尚未实施）
+
+- **状态**：用户要求先记录 HANDOFF；清理目标与方式待用户选择，尚未删除任何用户数据、未改相关代码。
+- **目标**：为想卸载/清理的用户提供明确入口与范围；可选“只删除用户数据、保留应用本体”的一键能力。
+- **候选清理范围（草案）**：普通模式为 `%APPDATA%\QuotaTray`、`%LOCALAPPDATA%\com.shawnqi.quotatray`、`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的 `QuotaTray` 值；便携模式只删除 exe 同级的应用自产文件，保留 `portable.dat` 与 exe 本体；不删除 `~/.kimi-code`、`~/.deepseek-planbar` 或其他目录。`%APPDATA%\QuotaTray\shared` 按设计与其他 Quota Tray 构建共用账号，确认文案需说明。
+- **候选方案**：① 仅提供手动步骤/命令；② `Settings → App` 加 `清除本机数据（保留程序）`，确认后退出应用，由独立清理 helper 在进程退出后真正删除数据目录（推荐，避开运行中的 WebView2 文件锁）；③ 应用内就地重置，用 `ICoreWebView2Profile2::ClearBrowsingDataAll` 清 WebView2 profile 并清凭证/缓存/设置，不实际删除目录。
+- **待用户选择**：清理目标（仅清 Quota Tray 用户数据并保留 exe / 完整卸载 / 是否连带清旧 `~/.deepseek-planbar` 残留）与方式（手动 / 一键 helper / 应用内重置）。若进入改代码阶段，按惯例另行确认直接改原仓库还是建副本、以及独立只读审查的模型/强度。
 
 ## 2026-12-25 Kimi Code 月额度迁移（已合入 main，随 v1.0.11 发布）
 
