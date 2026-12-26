@@ -90,6 +90,11 @@ run it. It is a single portable exe — no installer, no service, no admin right
   patches itself (there is no installer for it to run). While a newer release is
   known, the panel shows an `Update` badge beside the wordmark and the tray
   tooltip gains a fourth line; both clear once you are current.
+- **Coming from DeepSeek Planbar**: Quota Tray does not read or import DeepSeek
+  Planbar's `~/.deepseek-planbar/credentials.json`. If Quota Tray has no
+  credentials of its own yet and `DEEPSEEK_API_KEY` / `DEEPSEEK_USER_TOKEN` are
+  not set, start with `Sign in…` or paste a credential in Settings; the old
+  app's file is left untouched.
 - The exe is unsigned, so SmartScreen may warn on first launch
   (*More info → Run anyway*).
 
@@ -272,6 +277,10 @@ Topped up 金额）；每个模型一行，含本月消费、token 份额条、�
   直接打开那个 Release。下载新 exe 覆盖旧的即可——本程序只做检查，不会自己下载或打补丁
   （也没有安装器给它跑）。已知有新版本时，面板 wordmark 旁会出现 `Update` 徽标、托盘
   tooltip 会多一行提示；装上最新版后两者都会消失。
+- **从 DeepSeek Planbar 迁移**：Quota Tray **不会读取或导入** DeepSeek Planbar 的
+  `~/.deepseek-planbar/credentials.json`。如果 Quota Tray 还没有自己的凭证，也没有设置
+  `DEEPSEEK_API_KEY` / `DEEPSEEK_USER_TOKEN` 环境变量，请在设置窗 `Sign in…` 或手工
+  粘贴；旧应用的文件保持原样，不受影响。
 - exe 未签名，首次运行 SmartScreen 可能提示（*More info → Run anyway*）。
 
 ### 数据来源

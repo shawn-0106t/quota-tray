@@ -28,7 +28,11 @@ The threat model is small on purpose; these are the boundaries worth checking.
   (`%APPDATA%\QuotaTray\shared`; portable mode: the exe directory), values sealed
   with Windows DPAPI (`dpapi:` prefix, keys readable). They are sent only to
   `api.deepseek.com` and `platform.deepseek.com`. A DPAPI blob does not decrypt under
-  another Windows account — that is intentional.
+  another Windows account — that is intentional. Quota Tray does **not** read,
+  import or write DeepSeek Planbar's legacy
+  `~/.deepseek-planbar/credentials.json`. Stored credentials come from the
+  sign-in window, the paste fields, or the `DEEPSEEK_API_KEY` /
+  `DEEPSEEK_USER_TOKEN` environment variables (which `Clear` cannot remove).
 - **The DeepSeek sign-in window** loads `platform.deepseek.com` in a temporary
   **InPrivate** WebView2 session and is given **no** Tauri IPC surface. Closing the
   window or `Clear` discards that console session; the first launch after upgrading
@@ -104,6 +108,9 @@ visual problems (a normal issue is fine).
 - **DeepSeek 凭证**存在 `shared_dir()/deepseek-credentials.json`（`%APPDATA%\QuotaTray\shared`；便携模式则是 exe 目录），值经 Windows DPAPI
   加密（`dpapi:` 前缀，键名明文），只发往 `api.deepseek.com` 与
   `platform.deepseek.com`。DPAPI 密文换一个 Windows 账号解不开——这是有意的。
+  Quota Tray **不读取、不导入、不回写** DeepSeek Planbar 的旧版明文文件
+  `~/.deepseek-planbar/credentials.json`。已存凭证来自登录窗、手工粘贴，或
+  `DEEPSEEK_API_KEY` / `DEEPSEEK_USER_TOKEN` 环境变量（`Clear` 不会移除它们）。
 - **DeepSeek 登录窗**加载 `platform.deepseek.com`，使用临时 **InPrivate** WebView2
   会话，且**不给**该页面任何 Tauri IPC 命令面；关闭窗口或 `Clear` 会丢弃该 console
   会话，从旧版（登录窗未使用 InPrivate）升级后的首次启动会一次性清理旧的默认

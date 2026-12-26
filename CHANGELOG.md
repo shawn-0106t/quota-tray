@@ -7,6 +7,28 @@ the English notes first, then the Chinese mirror.
 
 ## [Unreleased]
 
+### Changed
+
+- Quota Tray no longer reads or imports DeepSeek Planbar's
+  `~/.deepseek-planbar/credentials.json`. A first run, or an upgrade with no
+  Quota Tray credential file of its own (and no `DEEPSEEK_API_KEY` /
+  `DEEPSEEK_USER_TOKEN` environment credentials), now starts unconfigured and
+  needs `Sign in…` or a pasted credential instead of silently inheriting
+  another app's account. Existing Quota Tray credential files keep working; a
+  legacy `importedFrom` field in them is ignored (and dropped when a pre-split
+  file is migrated), and `--test-deepseek --verbose` no longer reports
+  `imported` as a credential source.
+
+### 中文
+
+- Quota Tray 不再读取或导入 DeepSeek Planbar 的
+  `~/.deepseek-planbar/credentials.json`。首次运行、或升级时没有 Quota Tray
+  自己凭证文件（也没有 `DEEPSEEK_API_KEY` / `DEEPSEEK_USER_TOKEN` 环境变量凭证）
+  的用户将从「未配置」开始，需要通过 `Sign in…` 或手工粘贴配置，不再静默继承
+  其他应用的账号。已有的 Quota Tray 凭证文件继续可用（其中旧版遗留的
+  `importedFrom` 字段会被忽略，拆分前副本迁移时还会被移除），
+  `--test-deepseek --verbose` 不再输出 `imported` 作为凭证来源。
+
 ## [1.0.11] — 2026-12-25
 
 ### Changed

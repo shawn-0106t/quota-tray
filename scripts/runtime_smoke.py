@@ -126,9 +126,7 @@ def main() -> int:
         # an inherited key would turn this into a live network check.
         for name in ("DEEPSEEK_API_KEY", "DEEPSEEK_USER_TOKEN"):
             env.pop(name, None)
-        # The credential chain imports `~/.deepseek-planbar/credentials.json`
-        # once, and falls back to the profile when APPDATA is absent. Point the
-        # profile at the temp root so a developer machine's real legacy file
+        # Keep the profile at the temp root so a developer machine's real files
         # cannot turn this smoke into a live request.
         env["USERPROFILE"] = str(home)
         env.pop("HOMEDRIVE", None)
@@ -162,6 +160,34 @@ def main() -> int:
         if deepseek.get("balance") is not None or deepseek.get("usage") is not None:
             fail("--test-deepseek: an unconfigured account must not report data")
         print("PASS --test-deepseek: no-api-key + no-user-token")
+
+        # 2b. A legacy DeepSeek Planbar credential file under the user profile
+        #     must be ignored on a first run. Run without the app-data override
+        #     so the normal credential chain executes; APPDATA still points into
+        #     the temp root, so nothing real is read or written.
+        legacy_dir = home / ".deepseek-planbar"
+        legacy_dir.mkdir(parents=True, exist_ok=True)
+        (legacy_dir / "credentials.json").write_text(
+            '{"api_key":"legacy-key","user_token":"legacy-token"}',
+            encoding="utf-8",
+        )
+        legacy_appdata = root / "legacy-appdata"
+        legacy_env = env.copy()
+        legacy_env.pop("QUOTA_TRAY_APP_DATA_DIR", None)
+        legacy_env["APPDATA"] = str(legacy_appdata)
+        legacy = run(exe, legacy_env, "--test-deepseek", "--verbose")
+        legacy = expect_json(legacy, "--test-deepseek (with legacy Planbar file)")
+        if legacy.get("balanceError") != "no-api-key" or legacy.get("usageError") != "no-user-token":
+            fail(
+                "--test-deepseek: a legacy Planbar credentials file was imported: "
+                f"balanceError={legacy.get('balanceError')!r}, usageError={legacy.get('usageError')!r}"
+            )
+        if legacy.get("balance") is not None or legacy.get("usage") is not None:
+            fail("--test-deepseek: legacy Planbar file produced account data")
+        imported = legacy_appdata / "QuotaTray" / "shared" / "deepseek-credentials.json"
+        if imported.exists():
+            fail("--test-deepseek: legacy Planbar file was copied into the credential store")
+        print("PASS --test-deepseek: legacy Planbar credentials ignored")
 
         # 3. Local usage: one generated file, two turn-scoped records today.
         proc = run(exe, env, "--test-usage")

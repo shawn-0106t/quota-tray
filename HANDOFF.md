@@ -1,18 +1,29 @@
 # HANDOFF — Quota Tray
 
-> 快照：**2026-12-25（v1.0.11 已 Published 为 Latest；Kimi Code 月额度迁移随 v1.0.11 正式发布，三资产与 SHA256SUMS.txt 已核对；无待发版项）**。最新发布 **v1.0.11**（2026-12-25，Latest）；上一版 v1.0.10（2026-12-20）。[本轮全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
+> 快照：**2026-12-26（完成：移除旧版 DeepSeek Planbar 凭证导入，独立只读审查 Approve；v1.0.11 仍为 Latest，无待发版项）**。最新发布 **v1.0.11**（2026-12-25，Latest）；上一版 v1.0.10（2026-12-20）。[最近一次全量 review 归档](docs/reviews/2026-12-20-full-review/README.md)。
 > 本文件是进度快照，不是契约；契约在 [PLAN.md](PLAN.md)，代理规则在 [AGENTS.md](AGENTS.md)，文档统一入口见 [docs/README.md](docs/README.md)。
 > 不在这里维护 `main` 的 40 位 SHA：需要时用 `git log --oneline -1`，`scripts/check_docs.py` 会拒绝手写 SHA。发布历史见 [CHANGELOG.md](CHANGELOG.md)；更早的交接流水账见 [docs/HANDOFF-archive.md](docs/HANDOFF-archive.md)。最新全量 review 见 [docs/reviews/2026-12-20-full-review/README.md](docs/reviews/2026-12-20-full-review/README.md)；2026-12-19 的 Tauri 全量审查与修复见 [docs/reviews/2026-12-19-tauri/README.md](docs/reviews/2026-12-19-tauri/README.md)。
 
 ## 现在的位置
 
-- 最新发布 **v1.0.11** 已 Published 为 **Latest**（2026-12-25 21:13:20 +08:00，维护者人工 Publish；[release](https://github.com/shawn-0106t/quota-tray/releases/tag/v1.0.11)，release ID `497289014`）；上一版 v1.0.10（2026-12-20）。五个版本载体均为 `1.0.11`；`CHANGELOG.md` 顶部 `## [1.0.11] — 2026-12-25` 为定稿段，`## [Unreleased]` 为空。PR [#74](https://github.com/shawn-0106t/quota-tray/pull/74) 已 squash merge（merge commit `99c3106`，2026-12-25 20:00:13 +08:00），轻量 tag `v1.0.11` 指向同一提交。
+- 最新发布 **v1.0.11** 已 Published 为 **Latest**（2026-12-25 21:13:20 +08:00，维护者人工 Publish；[release](https://github.com/shawn-0106t/quota-tray/releases/tag/v1.0.11)，release ID `497289014`）；上一版 v1.0.10（2026-12-20）。五个版本载体均为 `1.0.11`；`CHANGELOG.md` 顶部 `## [Unreleased]` 记录本轮改动，`## [1.0.11] — 2026-12-25` 为最新已发布定稿段。PR [#74](https://github.com/shawn-0106t/quota-tray/pull/74) 已 squash merge（merge commit `99c3106`，2026-12-25 20:00:13 +08:00），轻量 tag `v1.0.11` 指向同一提交。
 - Kimi Code 月额度迁移已通过 PR [#71](https://github.com/shawn-0106t/quota-tray/pull/71) 合入 `main`（squash merge commit `21e0cfd`，2026-12-25）；`main` 与 `origin/main` 同步，特性分支已删除。用户已确认候选 release 构建（仓库相对路径 `src-tauri/target/release/quota-tray.exe`，构建于 2026-12-25 16:05:41，文件版本仍为 `1.0.10`）人工检查无问题。v1.0.11 发布改动仅含五处版本载体、`CHANGELOG.md` 定稿、`AGENTS.md` 发布历史与 `HANDOFF.md`，不改变运行时行为。
 - PR [#61](https://github.com/shawn-0106t/quota-tray/pull/61) 已 squash merge（merge commit `cb7538f`），包含 2026-12-19 Tauri 全量审查的 M1/M2/M3 修复；审查 Low L1–L4 未修（已接受为已知遗留，不修）。PR [#63](https://github.com/shawn-0106t/quota-tray/pull/63) 已把 2026-12-20 全量 review 归档合入 `main`（`f19aaec`）；`main` 仍 PR-only。
 - 2026-12-20 重新发起的全量 review 已完成并归档：[2026-12-20 全量 review](docs/reviews/2026-12-20-full-review/README.md)。独立审查员 + 主审结论 **Approve**，0 Critical / 0 High / 0 Medium，**4 Low（IR-01..IR-04）已由用户决定不修，接受为已知遗留**；旧 L1–L4 也接受为已知遗留、不修。
 - 根目录只保留标准项目文档；历史审查在 `docs/reviews/`。`REVIEW-PACK.md` 是可再生的 gitignored 输入包，本轮审查后已删除，不归档；需要外部 reviewer 时用 `python scripts/make_review_pack.py` 重新生成。
 - 上一版 v1.0.10 于 2026-12-20 17:51:54 +08:00 Published（[release](https://github.com/shawn-0106t/quota-tray/releases/tag/v1.0.10)），三资产与 `SHA256SUMS.txt` 发布前已核对；v1.0.11 发布后它不再是 Latest。
 - v1.0.11 已由维护者于 GitHub UI 手动 Publish（[release](https://github.com/shawn-0106t/quota-tray/releases/tag/v1.0.11)）。Publish 后复核：`draft=false`、`prerelease=false`、`publishedAt=2026-12-25T13:13:20Z`（21:13:20 +08:00）；三资产状态均为 `uploaded`，大小与 SHA-256 digest 与发布前核对值逐项一致；GitHub release 列表已将 v1.0.11 标为 **Latest**。
+
+## 2026-12-26 移除旧版 DeepSeek Planbar 凭证导入（完成，独立审查 Approve）
+
+- **需求**：用户确认删除自动读取 `~/.deepseek-planbar/credentials.json` 的一次性导入机制；新装与升级用户不再继承旧版明文凭证，需要时走 `Sign in…` 或手工粘贴。
+- **范围**：只移除 `deepseek::credentials` 的 legacy import 分支、`Source::Imported`、`imported_from` 与对应说明/测试；保留 `DEEPSEEK_API_KEY` / `DEEPSEEK_USER_TOKEN` → `shared_dir()/deepseek-credentials.json`（含拆分前 `config_dir()` 兜底副本、DPAPI、DPAPI 迁移与 Clear 语义）的现有链路，不改其他功能。
+- **实施**：`src-tauri/src/deepseek/credentials.rs` 删除 `OLD_FILE_LABEL`、`read_legacy`、`legacy_path`、`exists`、`Source::Imported`、`imported_from`/`importedFrom` 与 `load()` 的导入分支；`credential source` 只剩 `env | file | none | undecryptable`。`save()` 去掉第三参数并更新 `lib.rs`、`login.rs` 调用点；旧凭证文件里的 `importedFrom` 由 serde 忽略，拆分前副本迁移改为经当前 `CredFile` 重新序列化（`migration_text`），保留密文值并丢弃旧字段，已清空/不可解析的拆分前文件不覆盖共享副本。`clear_landed()` 按原始 JSON 校验：至少一份有效空记录（`v:1` 且 `apiKey`、`userToken` 均为空串）在盘上，任何存在的兄弟副本也必须是有效空记录；损坏、截断、`{}`、错版本、错字段名都会阻止成功。凭据读写/迁移/清除抽出路径参数的 `load_from`/`save_at`/`clear_at`/`migrate_between` 供隔离真实路径测试，测试并入既有 `credentials` 单测（总数保持 137）。`scripts/runtime_smoke.py` 增加隔离测试：在临时用户目录放置假的 `~/.deepseek-planbar/credentials.json`，不带 `QUOTA_TRAY_APP_DATA_DIR` 运行正常凭证链，断言仍为 `no-api-key` / `no-user-token` 且不生成自有凭证文件。
+- **文档**：同步 `PLAN.md`（§2 表、§5.2、§11）、`AGENTS.md`、`README.md` 中英提示、`SECURITY.md`、`docs/traps/credentials-login.md`（T29、T32）、`CHANGELOG.md` 的 `[Unreleased]`。历史归档与 CHANGELOG 旧版本段保持原文。
+- **独立审查**：默认模型只读 subagent `legacy-import-review`（已加载 `code-review`）首轮 **Request Changes**：1 Medium（拆分前文件迁移仍逐字复制旧 `importedFrom`，与文档矛盾）+ 4 Low（改了 HANDOFF 的历史测试计数、`clear_landed` 把损坏文件当空标记却称写盘失败不报成功、SECURITY/CHANGELOG 漏写环境变量凭证来源、旧格式兼容测试只测 serde）。首轮修复后复审仍 **Request Changes**（无 Critical/High/Medium，原 Medium、历史计数、env 文档已关闭；剩 3 个 Low）：① `readable_empty` 仍把 `{}`、错版本、错字段名的合法 JSON 当空凭证，且合法 shared + 损坏 private 的混合状态也放行；② `PLAN.md` 第 188 行仍写“原样复制”与 189 行新迁移语义矛盾；③ 旧格式兼容与迁移写回仍缺自动化真实路径测试。本轮已修复：`clear_landed` 改原始 JSON 形状校验并让任何无效兄弟副本阻止成功；统一 PLAN 迁移措辞；把 load/save/clear/migrate 抽出路径参数函数，并在既有单测中覆盖迁入→load→save（保留未改半边、剔除旧字段）→clear→unconfigured 全链路以及 `{}`/错版本/错键名/混合损坏副本地块。第三轮只读复审结论 **Approve**：上轮 3 项 Low 全部 Closed，路径参数化未改变锁与回退语义，未发现新的需阻断问题，仍存在发现：无。
+- **验证**：`cargo test --locked --lib` **137 passed**；`bash scripts/gates.sh` **all gates passed**（版本载体、tsc ×3、Vite build、前端 35 passed、对比度 20/20、ACL、cargo fmt、clippy `-D warnings`、cargo build --locked、cargo test --locked 137、check_docs、debug runtime smoke）；新增 smoke 步骤打印 `PASS --test-deepseek: legacy Planbar credentials ignored`。隔离 `APPDATA`/`KIMI_CODE_HOME` 探针确认旧格式拆分前文件迁移后共享副本不含 `importedFrom`、密文字段保留。
+- **状态**：实施、本地门禁与独立审查全部完成；尚无 commit/push/release 操作。
+- **待评估（未实施）**：用户同时询问“一键删除用户数据但不删除应用本体”是否可行；本轮只回答可行性，不新增该功能。
 
 ## 2026-12-25 Kimi Code 月额度迁移（已合入 main，随 v1.0.11 发布）
 

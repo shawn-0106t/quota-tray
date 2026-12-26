@@ -427,7 +427,7 @@ async fn verify_and_save(app: &AppHandle, mut token: String, epoch: u64, clears:
                 // `status()` would read an older token and claim a save that
                 // never happened. On failure keep the window open so the user
                 // can try again.
-                if !credentials::save(None, Some(&token), None) {
+                if !credentials::save(None, Some(&token)) {
                     if st.login.epoch.load(Ordering::SeqCst) == epoch {
                         st.login.verifying.store(false, Ordering::SeqCst);
                         set_title(app, STATUS_NOT_SAVED);
