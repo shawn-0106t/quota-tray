@@ -48,7 +48,7 @@
   - IR-08：`scripts/runtime_smoke.py` 增加「夹具根存在但为无关目录」的拒绝用例（退出 1、`isolation-required`、受害文件与无关目录都在）。
   - 契约/文档同步：PLAN §4/§5.5、T11/T31/T43、ADR 0001、实施记录、CHANGELOG `[Unreleased]`（Added/Changed/Fixed 与中文段）、HANDOFF。
 - **复审**：独立审查员对 `b898136` 复审 → **Approve**：IR-01..IR-08 **全部 Closed**，未发现新的 Critical/High/Medium；提出 4 个不阻断的新 Low（NF-01..NF-04），已全部处理（见“复审新 Low 与处置”）。原文见 [REVIEW-FULL-2026-12-27-fixes-raw.md](REVIEW-FULL-2026-12-27-fixes-raw.md)。
-- **验证（含复审后的 NF 修复）**：`cargo test --locked --lib` **154 passed**（首轮修复 +3，复审 NF-01 新增 1 条 ready-flag/三态 liveness 测试）；`npm run test:frontend` **41 passed**；`bash scripts/gates.sh` **all gates passed**（版本载体、tsc ×3、Vite build、对比度 20/20、ACL、fmt/clippy/build/test 154、docs、runtime smoke 8 项含新增拒绝用例）；`make_review_pack.py --out <TEMP>` 通过（95 个内容节，cleanup 文件在内）；`demo/build_ui_demo.py` 重生后 `demo/ui-demo.html` 与源码同步（截图重算后字节未变）；`git diff --check` 干净；提交后工作树干净。
+- **验证（含复审后的 NF 修复与 FV-01）**：`cargo test --locked --lib` **155 passed**（首轮修复 +3；复审 NF-01 新增 1 条 ready-flag/三态 liveness 测试；FV-01 新增 1 条三态真值表测试）；`npm run test:frontend` **41 passed**；`bash scripts/gates.sh` **all gates passed**（版本载体、tsc ×3、Vite build、对比度 20/20、ACL、fmt/clippy/build/test 154、docs、runtime smoke 8 项含新增拒绝用例）；`make_review_pack.py --out <TEMP>` 通过（95 个内容节，cleanup 文件在内）；`demo/build_ui_demo.py` 重生后 `demo/ui-demo.html` 与源码同步（截图重算后字节未变）；`git diff --check` 干净；提交后工作树干净。
 - **未合并、未发版**：PR #80 是否合并/发版由用户决定。
 
 ### 复审新 Low 与处置（NF-01..NF-04）
@@ -59,6 +59,12 @@
 | NF-02 | Low | 清扫复用 `process_exited` 把 `OpenProcess` 失败一律当已退出，高权限存活 helper 可被低权限新 helper 误清扫 | **已修**：新增三态 `process_is_gone`（`WAIT_OBJECT_0` → 退出；`WAIT_TIMEOUT` → 存活；`ACCESS_DENIED` 等 → 未知；仅 Win32 87/无此进程算退出），清扫把“未知”当存活跳过；`process_exited` 只留给互斥锁等待。 |
 | NF-03 | Low | 修改 `settings.html` / `settings.css` 后未重生 `demo/ui-demo.html` | **已修**：运行 `demo/build_ui_demo.py` 重生并提交；`make_readme_shots.py` 重算两主题截图结果字节未变，无需更新截图。 |
 | NF-04 | Low | 归档索引、README、HANDOFF 的“复审完成”与“待填占位符”自相矛盾 | **已修**：本 README、复审原文、文件表、HANDOFF 与 `docs/reviews/README.md` 已按复审实际结果回填。 |
+
+### 最终确认（FV-01，2026-12-27）
+
+- 对 `3869ef4` 的只读确认结论为 **Request Changes**：NF-01、NF-03、NF-04 已 Closed，但发现 **FV-01（Medium）**——NF-02 的清扫闭包极性写反（`process_is_gone(pid) != Some(false)`：把“已退出”当活着、把“仍存活”当可清扫，原 IR-04 的活跃 profile 误删会复现，而真正遗留的目录/flag 永不回收）。确认原文见 [REVIEW-FULL-2026-12-27-final-raw.md](REVIEW-FULL-2026-12-27-final-raw.md)。
+- 修复：抽出 `sweep_owner_alive(gone: Option<bool>) -> bool { gone != Some(true) }` 作为唯一极性点，清扫闭包改用它；新增 `the_sweep_treats_only_a_proven_exit_as_gone` 真值表测试（`Some(true)` 才可清扫，`Some(false)`/`None` 视为活着）；提交 `fix: correct the cleanup sweep liveness polarity (FV-01)`。
+- 再次确认：待最终只读确认完成后回填（将存为该目录的最终确认 raw）。
 
 ## 验证记录（审查轮，HEAD `b9d0565`）
 
@@ -87,6 +93,7 @@
 | [README.md](README.md) | 本页：状态入口、逐条复核、修复与复审、残余与边界 | — |
 | [REVIEW-FULL-2026-12-27-independent-raw.md](REVIEW-FULL-2026-12-27-independent-raw.md) | 独立审查员 `full-reviewer` 审查轮完整原文 | 正文原样；仅把本机绝对路径链接重写为仓库相对链接（见下） |
 | [REVIEW-FULL-2026-12-27-fixes-raw.md](REVIEW-FULL-2026-12-27-fixes-raw.md) | 同一审查员对修复提交 `b898136` 的复审原文（Approve + NF-01..NF-04） | 正文原样；链接改写规则同上 |
+| [REVIEW-FULL-2026-12-27-final-raw.md](REVIEW-FULL-2026-12-27-final-raw.md) | 同一审查员对 NF 修复提交 `3869ef4` 的最终确认原文（Request Changes：FV-01） | 正文原样；链接改写规则同上 |
 
 > 路径脱敏说明：raw 文件在归档时只把原文里的本机仓库绝对路径前缀改写为相对链接（`../../../…`），并按归档约定在文末追加 dsh badge；正文其余文字未改。
 

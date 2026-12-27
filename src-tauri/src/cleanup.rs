@@ -1396,6 +1396,14 @@ fn owned_temp_is_stale(
         .unwrap_or(false)
 }
 
+/// Map `process_is_gone`'s tri-state to the sweep's "treat as alive" flag:
+/// only `Some(true)` (provably exited) is not alive; a live or unknown owner
+/// must be kept. This is the one place with that polarity — getting it
+/// backwards sweeps live helpers and keeps dead ones (final re-review, FV-01).
+fn sweep_owner_alive(gone: Option<bool>) -> bool {
+    gone != Some(true)
+}
+
 /// A leftover helper profile may be swept only when its owning helper process
 /// is gone and the directory has not been touched for ten minutes. The pid
 /// check matters: a live helper keeps its temporary profile (and its result
@@ -1449,7 +1457,7 @@ fn sweep_stale_helper_dirs() {
         };
         // A live or unprovable owner counts as alive (NF-02); never follow a
         // link put under a matching name (file_type is the lstat-like kind).
-        let alive = |pid: u32| process_is_gone(pid) != Some(false);
+        let alive = |pid: u32| sweep_owner_alive(process_is_gone(pid));
         if kind.is_dir() {
             if helper_dir_is_stale(&name, modified, now, alive) {
                 let _ = fs::remove_dir_all(entry.path());
@@ -2287,5 +2295,24 @@ mod tests {
         // The current process is definitely alive; the sweep's "could not
         // tell" state is not produced for our own pid.
         assert_eq!(process_is_gone(std::process::id()), Some(false));
+    }
+
+    #[test]
+    fn the_sweep_treats_only_a_proven_exit_as_gone() {
+        use std::time::SystemTime;
+
+        // The sweep's own composition: a live or unknown owner is kept; only
+        // a proven exit (Some(true)) becomes sweepable once it is old enough.
+        assert!(sweep_owner_alive(Some(false)), "a live owner is alive");
+        assert!(sweep_owner_alive(None), "an unknown owner counts as alive");
+        assert!(!sweep_owner_alive(Some(true)), "a proven exit is not alive");
+        let now = SystemTime::now();
+        let old = now - Duration::from_secs(11 * 60);
+        for (gone, sweepable) in [(Some(true), true), (Some(false), false), (None, false)] {
+            let stale = helper_dir_is_stale("quota-tray-cleanup-777", old, now, |_| {
+                sweep_owner_alive(gone)
+            });
+            assert_eq!(stale, sweepable, "gone={gone:?}");
+        }
     }
 }
