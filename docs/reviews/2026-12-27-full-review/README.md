@@ -7,7 +7,7 @@
 - **基线**：`main` `954cab1`（上一轮全量 review 基线；本轮 `main` 为 `f973676`）。**审查对象**：分支 `feat/clear-local-data` 的 HEAD `b9d0565`（未合并的 PR #80；工作树干净）。
 - **范围**：整个仓库；重点 `954cab1..HEAD` 的 87 个文件、+10765/-836（Kimi 月额度迁移 #71、移除 legacy 凭证导入 #79、清理用户数据 helper #80、P4 文档拆分、依赖升级 #77/#78）。
 - **方式**：主审先跑 `bash scripts/gates.sh`（全绿：前端 41、Rust 150、runtime smoke 7 项、对比度 20/20 等）；独立只读审查员 `full-reviewer`（`dsh-opencode-go/deepseek-v4.1-flash`，reasoning effort `max`，加载 `code-review` skill）审查全仓并独立复跑门禁；主审逐条复算并补充验证。
-- **结论**：独立审查员首轮 **Request Changes**——**1 Medium（IR-01）+ 7 Low（IR-02..IR-08）**，0 Critical / 0 High；主审复核后全部成立；修复后复审 **Approve**（IR-01..IR-08 全 Closed，新增 4 个不阻断的 Low 并已处理，见下）。
+- **结论**：独立审查员首轮 **Request Changes**——**1 Medium（IR-01）+ 7 Low（IR-02..IR-08）**，0 Critical / 0 High；主审复核后全部成立；修复后复审 **Approve**（IR-01..IR-08 全 Closed，新增 4 个不阻断的 Low 并已处理，见下）；最终确认（`a890454`）**Approve**（FV-01 Closed，未发现新缺陷）。
 - **用户决定（2026-12-27）**：修复全部 8 条（直接改当前分支、提交到 PR #80）、归档本轮 review、删除根目录过期 `REVIEW-PACK.md`。
 
 ## 发现与处置
@@ -64,7 +64,7 @@
 
 - 对 `3869ef4` 的只读确认结论为 **Request Changes**：NF-01、NF-03、NF-04 已 Closed，但发现 **FV-01（Medium）**——NF-02 的清扫闭包极性写反（`process_is_gone(pid) != Some(false)`：把“已退出”当活着、把“仍存活”当可清扫，原 IR-04 的活跃 profile 误删会复现，而真正遗留的目录/flag 永不回收）。确认原文见 [REVIEW-FULL-2026-12-27-final-raw.md](REVIEW-FULL-2026-12-27-final-raw.md)。
 - 修复：抽出 `sweep_owner_alive(gone: Option<bool>) -> bool { gone != Some(true) }` 作为唯一极性点，清扫闭包改用它；新增 `the_sweep_treats_only_a_proven_exit_as_gone` 真值表测试（`Some(true)` 才可清扫，`Some(false)`/`None` 视为活着）；提交 `fix: correct the cleanup sweep liveness polarity (FV-01)`。
-- 再次确认：待最终只读确认完成后回填（将存为该目录的最终确认 raw）。
+- 再次确认（`a890454`）：**Approve**——FV-01 Closed，未发现新缺陷；原文见 [REVIEW-FULL-2026-12-27-final-confirm-raw.md](REVIEW-FULL-2026-12-27-final-confirm-raw.md)。至此全部分级发现（IR-01..IR-08、NF-01..NF-04、FV-01）均已 Closed，无未决项。
 
 ## 验证记录（审查轮，HEAD `b9d0565`）
 
@@ -94,6 +94,7 @@
 | [REVIEW-FULL-2026-12-27-independent-raw.md](REVIEW-FULL-2026-12-27-independent-raw.md) | 独立审查员 `full-reviewer` 审查轮完整原文 | 正文原样；仅把本机绝对路径链接重写为仓库相对链接（见下） |
 | [REVIEW-FULL-2026-12-27-fixes-raw.md](REVIEW-FULL-2026-12-27-fixes-raw.md) | 同一审查员对修复提交 `b898136` 的复审原文（Approve + NF-01..NF-04） | 正文原样；链接改写规则同上 |
 | [REVIEW-FULL-2026-12-27-final-raw.md](REVIEW-FULL-2026-12-27-final-raw.md) | 同一审查员对 NF 修复提交 `3869ef4` 的最终确认原文（Request Changes：FV-01） | 正文原样；链接改写规则同上 |
+| [REVIEW-FULL-2026-12-27-final-confirm-raw.md](REVIEW-FULL-2026-12-27-final-confirm-raw.md) | 同一审查员对 FV-01 修复提交 `a890454` 的收尾确认原文（Approve，FV-01 Closed，无新缺陷） | 正文原样；链接改写规则同上 |
 
 > 路径脱敏说明：raw 文件在归档时只把原文里的本机仓库绝对路径前缀改写为相对链接（`../../../…`），并按归档约定在文末追加 dsh badge；正文其余文字未改。
 
