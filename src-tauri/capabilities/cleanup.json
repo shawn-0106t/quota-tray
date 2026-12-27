@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "cleanup",
+  "description": "Cleanup helper window (created only by the --cleanup-helper process)",
+  "windows": ["cleanup"],
+  "permissions": ["core:default", "app-cleanup"]
+}

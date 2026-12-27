@@ -2,12 +2,16 @@
 """Runtime smoke for Quota Tray's no-credential self-checks.
 
 CI runs this after `cargo build`. It proves that the exe starts, parses its
-arguments, and answers the three states every new install begins in:
+arguments, and answers the states every new install begins in:
 
   --test-fetch     -> no-token (the Kimi credential chain finds nothing)
   --test-deepseek  -> no-api-key + no-user-token (no network request is made)
   --test-usage     -> scans a generated session tree twice; the walk and the
                       incremental pass must agree
+  --test-cleanup   -> removes an isolated normal-mode fixture (override root)
+                      and an isolated portable-mode fixture (copied exe beside
+                      portable.dat, fake LOCALAPPDATA); never touches the real
+                      registry, the real %APPDATA% or the real WebView2 profile
 
 The session tree is generated here on purpose: a checked-in `wire.jsonl` would
 carry a fixed `time` and silently fall out of the 7-day window, turning the
@@ -217,6 +221,141 @@ def main() -> int:
                 f"({known_7d}/{known_today} vs {walk_7d}/{walk_today})"
             )
         print(f"PASS --test-usage: files={files} requests={walk_7d} (walk == incremental)")
+
+        # 4. Local-data cleanup guard: --test-cleanup may delete only inside the
+        #    fixture root named by QUOTA_TRAY_CLEANUP_TEST_ROOT. Against a
+        #    populated would-be victim with the variable missing it must refuse
+        #    with isolation-required and remove nothing.
+        victim = root / "cleanup-no-fixture"
+        (victim / "shared").mkdir(parents=True, exist_ok=True)
+        (victim / "settings.json").write_text('{"Theme":"dark"}', encoding="utf-8")
+        (victim / "shared" / "deepseek-credentials.json").write_text("{}", encoding="utf-8")
+        unisolated_env = env.copy()
+        unisolated_env.pop("QUOTA_TRAY_CLEANUP_TEST_ROOT", None)
+        unisolated_env["QUOTA_TRAY_APP_DATA_DIR"] = str(victim)
+        refused = run(exe, unisolated_env, "--test-cleanup")
+        if refused.returncode == 0:
+            fail(f"--test-cleanup without a fixture root must fail; stdout: {refused.stdout}")
+        try:
+            verdict = json.loads(refused.stdout)
+        except json.JSONDecodeError:
+            fail(f"--test-cleanup refusal did not print JSON: {refused.stdout!r}")
+        if verdict.get("ok") is not False or verdict.get("error") != "isolation-required":
+            fail(f"--test-cleanup refusal reported {verdict!r}")
+        if not (victim / "settings.json").is_file() or not (
+            victim / "shared" / "deepseek-credentials.json"
+        ).is_file():
+            fail("--test-cleanup deleted a target without a declared fixture root")
+        print("PASS --test-cleanup: refused without an isolated fixture root, deleted nothing")
+
+        # 5. Local-data cleanup, normal mode: under QUOTA_TRAY_APP_DATA_DIR the
+        #    config dir and the app-local dir both collapse to the override
+        #    root, which is also the declared fixture root. Everything in that
+        #    throwaway root goes, nothing outside it is touched, and the
+        #    registry step is disabled.
+        cleanup_root = root / "cleanup-normal"
+        cleanup_env = env.copy()
+        cleanup_env["QUOTA_TRAY_APP_DATA_DIR"] = str(cleanup_root)
+        cleanup_env["QUOTA_TRAY_CLEANUP_TEST_ROOT"] = str(cleanup_root)
+        for rel, text in [
+            ("settings.json", '{"Theme":"dark"}'),
+            ("shared/deepseek-credentials.json", '{"v":1,"apiKey":"","userToken":""}'),
+            ("shared/deepseek-endpoints.json", "{}"),
+            ("kimi-usage.json", "{}"),
+            ("deepseek-cache.json", "{}"),
+            ("webview.log", "log\n"),
+            ("settings.json.tmp-1234", "half written"),
+            ("EBWebView/Default/Network/Cookies", "cache"),
+            ("login-profile-cleanup.v1", "cleared\n"),
+        ]:
+            target = cleanup_root / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        normal = run(exe, cleanup_env, "--test-cleanup")
+        report = expect_json(normal, "--test-cleanup (normal)")
+        if report.get("ok") is not True or report.get("mode") != "normal":
+            fail(f"--test-cleanup (normal): unexpected verdict {report!r}")
+        outcomes = [item.get("outcome") for item in report.get("items", [])]
+        if "failed" in outcomes:
+            fail(f"--test-cleanup (normal): reported a failure {report!r}")
+        if cleanup_root.exists():
+            fail(f"--test-cleanup (normal): {cleanup_root} survived the cleanup")
+        print("PASS --test-cleanup: normal mode removed the isolated fixture root")
+
+        # 6. Local-data cleanup, portable mode: a copied exe beside portable.dat
+        #    inside a fixture root that also holds the fake LOCALAPPDATA (with
+        #    the WebView2 profile) and fake APPDATA (normal-mode data). The
+        #    whitelist removes only the seven app files and their atomic-write
+        #    leftovers; the exe, portable.dat, unrelated files, profile siblings
+        #    and %APPDATA%\QuotaTray stay. --test-cleanup never touches HKCU.
+        portable_root = root / "cleanup-portable-root"
+        portable_dir = portable_root / "app"
+        portable_dir.mkdir(parents=True, exist_ok=True)
+        portable_exe = portable_dir / "QuotaTray.exe"
+        shutil.copy2(exe, portable_exe)
+        (portable_dir / "portable.dat").write_text("", encoding="utf-8")
+        portable_files = [
+            "settings.json",
+            "deepseek-credentials.json",
+            "deepseek-endpoints.json",
+            "deepseek-models.json",
+            "kimi-usage.json",
+            "deepseek-cache.json",
+            "webview.log",
+            "settings.json.tmp-4242",
+        ]
+        for name in portable_files:
+            (portable_dir / name).write_text("portable app file", encoding="utf-8")
+        (portable_dir / "notes.tmp-1").write_text("not ours", encoding="utf-8")
+        (portable_dir / "unrelated.txt").write_text("not ours", encoding="utf-8")
+        fake_local = portable_root / "localappdata"
+        fake_profile = fake_local / "com.shawnqi.quotatray"
+        (fake_profile / "EBWebView" / "Default").mkdir(parents=True, exist_ok=True)
+        (fake_profile / "EBWebView" / "Default" / "Cookies").write_text("cache", encoding="utf-8")
+        (fake_profile / "login-profile-cleanup.v1").write_text("cleared\n", encoding="utf-8")
+        (fake_local / "unrelated-sibling").mkdir(parents=True, exist_ok=True)
+        (fake_local / "unrelated-sibling" / "keep.txt").write_text("keep", encoding="utf-8")
+        fake_roaming = portable_root / "roaming"
+        normal_shared = fake_roaming / "QuotaTray" / "shared" / "deepseek-credentials.json"
+        normal_shared.parent.mkdir(parents=True, exist_ok=True)
+        normal_shared.write_text('{"v":1,"apiKey":"","userToken":""}', encoding="utf-8")
+        portable_env = env.copy()
+        portable_env.pop("QUOTA_TRAY_APP_DATA_DIR", None)
+        portable_env["QUOTA_TRAY_CLEANUP_TEST_ROOT"] = str(portable_root)
+        portable_env["LOCALAPPDATA"] = str(fake_local)
+        portable_env["APPDATA"] = str(fake_roaming)
+        portable = run(portable_exe, portable_env, "--test-cleanup")
+        report = expect_json(portable, "--test-cleanup (portable)")
+        if report.get("ok") is not True or report.get("mode") != "portable":
+            fail(f"--test-cleanup (portable): unexpected verdict {report!r}")
+        if "failed" in [item.get("outcome") for item in report.get("items", [])]:
+            fail(f"--test-cleanup (portable): reported a failure {report!r}")
+        portable_app_files = [
+            item.get("name")
+            for item in report.get("items", [])
+            if item.get("kind") == "app-file" and item.get("outcome") == "removed"
+        ]
+        if sorted(portable_app_files) != sorted(portable_files):
+            fail(
+                "--test-cleanup (portable): removed the wrong app files "
+                f"{sorted(portable_app_files)!r}, wanted {sorted(portable_files)!r}"
+            )
+        leftover = sorted(path.name for path in portable_dir.iterdir())
+        if leftover != ["QuotaTray.exe", "notes.tmp-1", "portable.dat", "unrelated.txt"]:
+            fail(
+                "--test-cleanup (portable): the exe folder kept the wrong files "
+                f"{leftover!r}"
+            )
+        if fake_profile.exists():
+            fail("--test-cleanup (portable): the fake WebView2 profile was not removed")
+        if not (fake_local / "unrelated-sibling" / "keep.txt").is_file():
+            fail("--test-cleanup (portable): a sibling of the profile was removed")
+        if not normal_shared.is_file():
+            fail("--test-cleanup (portable): portable mode touched %APPDATA%\\QuotaTray")
+        print(
+            f"PASS --test-cleanup: portable whitelist removed {len(portable_app_files)} files, "
+            "kept the exe, portable.dat and unrelated files"
+        )
 
         print("runtime smoke passed")
         return 0

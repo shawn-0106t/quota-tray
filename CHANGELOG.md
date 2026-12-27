@@ -7,6 +7,36 @@ the English notes first, then the Chinese mirror.
 
 ## [Unreleased]
 
+### Added
+
+- **Clear local data…** in *Settings → App → Local data* (PLAN §5.5): a
+  confirmation dialog lists exactly what will be removed and kept (initial focus
+  on `Cancel`, Escape/scrim cancels, Tab trapped), then `Clear data and exit`
+  closes Quota Tray and hands off to a helper process of the same exe. Normal
+  mode removes `%APPDATA%\QuotaTray` (including `shared\`), the WebView2 profile
+  `%LOCALAPPDATA%\com.shawnqi.quotatray` and the `QuotaTray` startup entry;
+  portable mode removes only the seven whitelisted files beside the exe plus
+  their `.tmp-<pid>` leftovers, the shared WebView2 profile, and the startup
+  entry only when its absolute path provably points at this exe (relative or
+  `%VAR%` values are skipped). `QuotaTray.exe`, `portable.dat`, other
+  files beside the exe, `%APPDATA%\QuotaTray` in portable mode and
+  `~/.kimi-code` are never touched. The helper waits for the main process to
+  exit and holds `QuotaTray.SingleInstance` while it runs, uses its own
+  throwaway WebView2 profile under `%TEMP%` so it cannot recreate the profile it
+  just deleted, and reports every target's real outcome (`Removed`, `Not
+  present`, `Skipped — another copy`, or a named failure with `Try again`). A
+  failed item never stops the remaining steps.
+- `quota-tray.exe --test-cleanup` runs the cleanup against a fixture that must
+  live inside the existing directory named by `QUOTA_TRAY_CLEANUP_TEST_ROOT`
+  (normal mode under `QUOTA_TRAY_APP_DATA_DIR`; portable mode from a copied exe
+  beside `portable.dat` with fixture-local `LOCALAPPDATA`/`APPDATA`), without
+  touching the real registry. Without that root — or when a computed target
+  falls outside it — it refuses with `isolation-required` and removes nothing.
+  `scripts/runtime_smoke.py` now asserts that refusal against a populated
+  would-be victim and then exercises both isolated modes. The settings
+  confirmation uses the new `--scrim` token; the helper window and the
+  confirmation are in `demo/ui-demo.html` / the prototype.
+
 ### Changed
 
 - Quota Tray no longer reads or imports DeepSeek Planbar's
@@ -20,6 +50,24 @@ the English notes first, then the Chinese mirror.
   `imported` as a credential source.
 
 ### 中文
+
+- **Settings → App → Local data → `Clear local data…`**（PLAN §5.5）：先在卡片内弹出
+  确认框，逐项列出会删除与保留的内容（初始焦点 `Cancel`，`Esc`/点遮罩取消，`Tab` 圈在框内）；
+  点 `Clear data and exit` 后 Quota Tray 关闭，由同一 exe 以 `--cleanup-helper` 启动的独立
+  helper 接手。普通模式删 `%APPDATA%\QuotaTray`（含 `shared\`）、WebView2 profile
+  `%LOCALAPPDATA%\com.shawnqi.quotatray` 与 `QuotaTray` 启动项；便携模式只删 exe 同级
+  白名单里的七个应用文件及其 `.tmp-<pid>` 残留、共享的 WebView2 profile，以及仅在其绝对
+  路径能证明指向当前 exe 时才删的 `QuotaTray` 启动项（相对路径或含 `%` 的值跳过）。`QuotaTray.exe`、`portable.dat`、exe 旁其他文件、
+  便携模式下的 `%APPDATA%\QuotaTray` 与 `~/.kimi-code` 永不触碰。helper 等主进程退出后
+  取得并持有 `QuotaTray.SingleInstance` 互斥锁，WebView2 profile 放在 `%TEMP%` 的临时
+  目录（不会重建刚删掉的 profile），逐项如实报告结果（`Removed` / `Not present` /
+  `Skipped — another copy` / 带原因并可用 `Try again` 重试的失败项），单项失败不阻断其余步骤。
+- 新增 `quota-tray.exe --test-cleanup`：夹具必须位于 `QUOTA_TRAY_CLEANUP_TEST_ROOT` 指向的
+  已存在目录内（普通模式走 `QUOTA_TRAY_APP_DATA_DIR`，便携模式用同一夹具根内的复制 exe +
+  `portable.dat` + 夹具内 `LOCALAPPDATA`/`APPDATA`），不触碰真实注册表；没有该根或任何删除
+  目标落在根外时以 `isolation-required` 拒绝且不删任何东西。`scripts/runtime_smoke.py` 先在
+  一个装满数据的“假想受害者”上断言该拒绝，再跑两种隔离模式。设置确认框使用新 token
+  `--scrim`；helper 窗口与确认框已加入 `demo/ui-demo.html` 与交互原型。
 
 - Quota Tray 不再读取或导入 DeepSeek Planbar 的
   `~/.deepseek-planbar/credentials.json`。首次运行、或升级时没有 Quota Tray

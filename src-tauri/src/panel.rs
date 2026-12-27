@@ -24,11 +24,10 @@ const MENU_W: f64 = 188.0;
 /// position, the settings sheet half off-screen, the menu at x = -158. The app
 /// would then run with a tray icon and no window anywhere. Fall back to the
 /// screen metrics rather than hand that tuple out.
-fn work_area_phys() -> (f64, f64, f64, f64) {
+fn query_work_area() -> Option<(f64, f64, f64, f64)> {
     use windows::Win32::Foundation::RECT;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetSystemMetrics, SystemParametersInfoW, SM_CXSCREEN, SM_CYSCREEN, SPI_GETWORKAREA,
-        SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+        SystemParametersInfoW, SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
     };
     let mut rect = RECT::default();
     let ok = unsafe {
@@ -42,14 +41,22 @@ fn work_area_phys() -> (f64, f64, f64, f64) {
     .is_ok()
         && rect.right > rect.left
         && rect.bottom > rect.top;
-    if ok {
-        return (
-            rect.left as f64,
-            rect.top as f64,
-            rect.right as f64,
-            rect.bottom as f64,
-        );
+    ok.then_some((
+        rect.left as f64,
+        rect.top as f64,
+        rect.right as f64,
+        rect.bottom as f64,
+    ))
+}
+
+/// Primary-monitor work area in physical px for the normal app windows. A
+/// failed call is logged through recovery (which creates
+/// `config_dir/webview.log`).
+pub(crate) fn work_area_phys() -> (f64, f64, f64, f64) {
+    if let Some(area) = query_work_area() {
+        return area;
     }
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
     let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
     crate::recovery::log(&format!(
         "work area unavailable, falling back to the full screen {w}x{h}"
@@ -57,8 +64,20 @@ fn work_area_phys() -> (f64, f64, f64, f64) {
     (0.0, 0.0, w as f64, h as f64)
 }
 
+/// The same work area without the recovery log. The cleanup helper calls this
+/// after deletion; `recovery::log` would recreate the app-data directory (and
+/// `webview.log`) the helper just removed.
+pub(crate) fn work_area_phys_silent() -> (f64, f64, f64, f64) {
+    if let Some(area) = query_work_area() {
+        return area;
+    }
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+    let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    (0.0, 0.0, w as f64, h as f64)
+}
+
 /// Primary monitor scale factor (1.0 fallback).
-fn primary_scale(app: &AppHandle) -> f64 {
+pub(crate) fn primary_scale(app: &AppHandle) -> f64 {
     let scale = app
         .primary_monitor()
         .ok()

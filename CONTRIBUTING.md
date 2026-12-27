@@ -41,9 +41,16 @@ Runtime self-checks are command-line flags and work next to a live instance:
 ./src-tauri/target/release/quota-tray.exe --test-app-update
 ./src-tauri/target/release/quota-tray.exe --test-ui
 ./src-tauri/target/release/quota-tray.exe --test-login
+./src-tauri/target/release/quota-tray.exe --test-cleanup
 ```
 
-They read *your* local credentials. `--test-deepseek --verbose` prints a credential
+`--test-cleanup` is the exception to "reads your local data": it only deletes
+inside the fixture root named by `QUOTA_TRAY_CLEANUP_TEST_ROOT` (normal mode
+under `QUOTA_TRAY_APP_DATA_DIR`, or a copied exe beside `portable.dat` inside
+the same root with a fixture-local `LOCALAPPDATA`) and never touches HKCU. With
+no fixture root — or one that does not cover every target — it refuses with
+`isolation-required` and deletes nothing. The other flags read *your* local
+credentials. `--test-deepseek --verbose` prints a credential
 *source*, never a value — keep it that way. Most flags need network (`--test-fetch`,
 `--test-deepseek`, `--test-update`, `--test-app-update`, `--test-login`); only
 `--test-usage` and `--test-ui` run offline. The two update flags ask GitHub (and the Kimi
@@ -66,7 +73,8 @@ It runs the version-carrier check, the three frontend type-check projects
 `cargo fmt --check` / `clippy -D warnings` / `build --locked` / `test --locked`,
 then `scripts/check_docs.py` (documentation drift) and the no-credential runtime
 smoke (`scripts/runtime_smoke.py`: `--test-fetch`, `--test-deepseek`,
-`--test-usage` against a generated session tree). The docs gate runs after the
+`--test-usage` against a generated session tree, and `--test-cleanup` against
+isolated normal/portable fixtures). The docs gate runs after the
 Rust build because its test-count probe compiles the lib.
 CI runs the same steps as separate jobs, so a failure is attributed to a step;
 `release.yml` repeats the code gates because a tag push does not trigger
@@ -176,9 +184,10 @@ npx tauri build          # 产物在 src-tauri/target/release/quota-tray.exe
 ./src-tauri/target/release/quota-tray.exe --test-app-update
 ./src-tauri/target/release/quota-tray.exe --test-ui
 ./src-tauri/target/release/quota-tray.exe --test-login
+./src-tauri/target/release/quota-tray.exe --test-cleanup
 ```
 
-它们读的是**你自己的**本地凭证。`--test-deepseek --verbose` 只打印凭证**来源**，从不打
+`--test-cleanup` 是例外：它只删除 `QUOTA_TRAY_CLEANUP_TEST_ROOT` 指定的夹具根内的路径（普通模式走 `QUOTA_TRAY_APP_DATA_DIR`，或复制到同一根内、旁有 `portable.dat` 的 exe 并使用夹具内 `LOCALAPPDATA`），永不触碰 HKCU；没有夹具根或夹具根未覆盖全部删除目标时会以 `isolation-required` 拒绝且不删任何东西。其余参数读的是**你自己的**本地凭证。`--test-deepseek --verbose` 只打印凭证**来源**，从不打
 印值——这条别破。多数参数需要联网（`--test-fetch`、`--test-deepseek`、`--test-update`、
 `--test-app-update`、`--test-login`），只有 `--test-usage` 和 `--test-ui` 可离线运行。
 两个版本检查参数会问 GitHub（以及 Kimi Code changelog）最新版本，从不下载任何东西；
@@ -198,7 +207,7 @@ bash scripts/gates.sh
 设计对比度、命令 ACL 校验、`cargo fmt --check` / `clippy -D warnings` / `build --locked` /
 `test --locked`，最后是 `scripts/check_docs.py`（它的测试数探针要编译 lib，所以排在
 `cargo test` 之后）与无凭证 runtime smoke（`scripts/runtime_smoke.py`：`--test-fetch`、
-`--test-deepseek`、`--test-usage`，用现场生成的会话树）。CI 把这些拆成独立
+`--test-deepseek`、`--test-usage` 与两种隔离夹具上的 `--test-cleanup`，用现场生成的会话树）。CI 把这些拆成独立
 job（失败能归到具体一步），`release.yml` 会重复代码门禁（打 tag 不触发
 `ci.yml`）。只有两项是 CI 独占：全历史 gitleaks 与 PR/`main` 上的 CodeQL。
 - **合入方式**：建分支 → 开 PR → 上面的门禁在 PR 上跑 → squash 合并；`main` 自

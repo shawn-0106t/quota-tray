@@ -11,8 +11,11 @@
 #   settings.ts get_state credential_status save_credential clear_credentials
 #               open_login close_settings save_settings check_app_update
 #               open_latest_release settings_height start_drag
+#               local_data_info clear_local_data
 #   skills.ts   get_state get_skills close_skills start_drag
 #   menu.ts     get_state menu_action menu_height
+#   cleanup.ts  cleanup_state cleanup_run cleanup_height cleanup_close
+#               cleanup_open_app
 #
 # `get_state` is in all four because every page calls `initTheme()`.
 #
@@ -23,6 +26,8 @@
 # `clear_credentials` closes the sign-in window, directly via `login::close`.
 #
 # `get_state` is read-only; `visibility` is why it is everywhere.
+# `cleanup.ts` (the helper window of a `--cleanup-helper` process) does not call
+# `initTheme`, so it does not import common.ts and is not granted `get_state`.
 
 [[permission]]
 identifier = "app-panel"
@@ -56,7 +61,9 @@ commands.allow = [
   "check_app_update",
   "open_latest_release",
   "settings_height",
-  "start_drag"
+  "start_drag",
+  "local_data_info",
+  "clear_local_data"
 ]
 
 [[permission]]
@@ -76,4 +83,15 @@ commands.allow = [
   "get_state",
   "menu_action",
   "menu_height"
+]
+
+[[permission]]
+identifier = "app-cleanup"
+description = "Cleanup helper window: run the confirmed cleanup, report height, leave or reopen the app."
+commands.allow = [
+  "cleanup_state",
+  "cleanup_run",
+  "cleanup_height",
+  "cleanup_close",
+  "cleanup_open_app"
 ]

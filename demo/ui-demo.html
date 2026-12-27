@@ -68,6 +68,9 @@
   --seg-ring: #7d61a6;
   --danger: #b42318;
   --shadow: 0 8px 18px #0000001f;
+  /* Dialog scrim inside the card (PLAN §3.2 / §5.5). Only the local-data
+     confirmation uses it; it is not a text colour and has no contrast pair. */
+  --scrim: #10101070;
 }
 
 :root[data-theme='dark'] {
@@ -88,6 +91,7 @@
   --seg-ring: #9d88bc;
   --danger: #ff6b6b;
   --shadow: 0 8px 18px #00000059;
+  --scrim: #000000a6;
 }
 
 * {
@@ -180,6 +184,18 @@ body {
   margin-top: 7px;
   font-size: 10.5px;
   color: var(--ink-2);
+}
+
+/* Inline code in dialog / helper copy: tokens, not browser defaults, so the
+   text keeps the sheet's type scale and wraps inside the narrow card. */
+code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--hair-soft);
+  color: var(--ink-1);
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- readout field ---------- */
@@ -356,6 +372,29 @@ button.badge {
   background: var(--seg-track);
 }
 
+/* Primary action (confirmation dialog / helper result): monochrome ink, not
+   the accent — the accent stays usage + selection (PLAN §3.5). */
+.btn.primary {
+  border-color: var(--ink-1);
+  background: var(--ink-1);
+  color: var(--paper);
+}
+.btn.primary:hover {
+  background: var(--ink-1);
+  opacity: 0.86;
+}
+.btn:disabled {
+  cursor: default;
+}
+.btn:disabled:hover {
+  background: none;
+  opacity: 1;
+}
+.btn.primary:hover:disabled {
+  background: var(--ink-1);
+  opacity: 0.55;
+}
+
 /* ---------- window close (settings / skills title bar) ---------- */
 .chrome-close {
   display: flex;
@@ -483,14 +522,14 @@ button.badge {
 }
 .win-main #version-row{
   cursor: pointer;
-  
+
   display: block;
   width: 100%;
   margin: 0;
   border: 0;
   border-top: 1px solid var(--hair);
   background: none;
-  
+
   padding: 9px 0 10px;
   font: inherit;
   text-align: left;
@@ -629,6 +668,8 @@ button.badge {
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 56px);
+
+  position: relative;
 }
 .win-settings .root > .pane{
   overflow-y: auto;
@@ -727,7 +768,7 @@ button.badge {
 .win-settings .root > .footer{
   flex: none;
   padding: 12px 14px 14px;
-  
+
   box-shadow: 0 -1px 0 var(--hair);
 }
 .win-settings .root > .footer .save{
@@ -826,6 +867,357 @@ button.badge {
   color: var(--ink-2);
   cursor: default;
 }
+.win-settings .local-data{
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+}
+.win-settings .local-data .note{
+  margin-top: 4px;
+}
+.win-settings .local-data .local-btn{
+  width: 100%;
+  margin-top: 8px;
+}
+.win-settings .local-data .local-bad{
+  margin-top: 7px;
+}
+.win-settings .overlay{
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: var(--scrim);
+}
+.win-settings .dialog{
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--ink-1);
+}
+.win-settings .dialog:focus{
+  outline: none;
+}
+.win-settings .dialog::-webkit-scrollbar{
+  width: 8px;
+  height: 8px;
+}
+.win-settings .dialog::-webkit-scrollbar-track{
+  background: transparent;
+}
+.win-settings .dialog::-webkit-scrollbar-thumb{
+  background: var(--hair);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+.win-settings .dialog:hover::-webkit-scrollbar-thumb{
+  background: var(--ink-3);
+  background-clip: padding-box;
+}
+.win-settings .overlay .btn:focus{
+  outline: 2px solid var(--accent-bar);
+  outline-offset: 2px;
+}
+.win-settings .dialog h3{
+  margin: 6px 0 0;
+  color: var(--ink-1);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.003em;
+}
+.win-settings .lede-s{
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.win-settings .field-label{
+  margin-top: 11px;
+  color: var(--ink-2);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.win-settings .dlist{
+  display: grid;
+  gap: 4px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.win-settings .dlist li{
+  position: relative;
+  padding-left: 11px;
+  color: var(--ink-1);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.win-settings .dlist li::before{
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--ink-3);
+}
+.win-settings .dlist.keep li::before{
+  top: 4px;
+  border: 1px solid var(--ink-2);
+  background: transparent;
+}
+.win-settings .dnote{
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.win-settings .dialog-error{
+  margin-top: 9px;
+}
+.win-settings .dialog-actions{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 12px;
+}
+.win-settings .dialog-actions .btn{
+  height: 34px;
+  padding: 0 6px;
+}
+
+    /* ---------- cleanup.css ---------- */
+    .win-cleanup .root{
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 56px);
+}
+.win-cleanup .root > .hdr{
+  flex: none;
+  padding-bottom: 11px;
+}
+.win-cleanup .helper-body{
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 14px 16px;
+  overflow-y: auto;
+}
+.win-cleanup .helper-body > *{
+  flex: none;
+}
+.win-cleanup .helper-body:focus{
+  outline: none;
+}
+.win-cleanup .helper-body::-webkit-scrollbar{
+  width: 8px;
+  height: 8px;
+}
+.win-cleanup .helper-body::-webkit-scrollbar-track{
+  background: transparent;
+}
+.win-cleanup .helper-body::-webkit-scrollbar-thumb{
+  background: var(--hair);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+.win-cleanup .helper-body:hover::-webkit-scrollbar-thumb{
+  background: var(--ink-3);
+  background-clip: padding-box;
+}
+.win-cleanup .helper-body h3{
+  margin: 5px 0 0;
+  color: var(--ink-1);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+}
+.win-cleanup .helper-lead{
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.win-cleanup .helper-body .field-label{
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.win-cleanup .helper-body .dnote{
+  margin: 9px 0 0;
+  color: var(--ink-2);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.win-cleanup .pbar{
+  margin-top: 12px;
+}
+.win-cleanup .pbar.is-failed > i{
+  background: var(--danger);
+}
+.win-cleanup .plist{
+  display: grid;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.win-cleanup .plist li{
+  display: grid;
+  grid-template-columns: 13px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.win-cleanup .plist li.is-active{
+  color: var(--ink-1);
+  font-weight: 500;
+}
+.win-cleanup .p-mark::before{
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border: 1px solid var(--ink-2);
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+.win-cleanup .plist li.is-active .p-mark::before{
+  border-color: var(--ink-1);
+  background: var(--ink-1);
+  box-shadow: 0 0 0 2px var(--hair);
+}
+.win-cleanup .plist li.is-done .p-mark::before{
+  content: '\2713';
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink-2);
+  font-size: 10px;
+  line-height: 1;
+}
+.win-cleanup .plist li.is-failed .p-mark::before{
+  content: '!';
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  color: var(--danger);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.win-cleanup .p-state{
+  color: var(--ink-2);
+  font-size: 9.5px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.win-cleanup .plist li.is-active .p-state{
+  color: var(--ink-1);
+}
+.win-cleanup .plist li.is-failed .p-state{
+  color: var(--danger);
+  font-weight: 500;
+}
+.win-cleanup .rlist{
+  display: grid;
+  gap: 5px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.win-cleanup .rlist li{
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--ink-1);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.win-cleanup .r-mark{
+  flex: none;
+  width: 11px;
+  color: var(--ink-2);
+  font-size: 10px;
+}
+.win-cleanup .r-mark::before{
+  content: '\2713';
+}
+.win-cleanup .rlist li.bad .r-mark{
+  color: var(--danger);
+  font-weight: 700;
+}
+.win-cleanup .rlist li.bad .r-mark::before{
+  content: '!';
+}
+.win-cleanup .rlist li.neutral .r-mark::before{
+  content: '\2013';
+}
+.win-cleanup .r-text{
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.win-cleanup .r-state{
+  flex: 0 1 auto;
+  max-width: 55%;
+  color: var(--ink-2);
+  font-size: 9.5px;
+  text-align: right;
+}
+.win-cleanup .rlist li.bad .r-state{
+  color: var(--danger);
+  font-weight: 500;
+}
+.win-cleanup .helper-error{
+  margin-top: 9px;
+}
+.win-cleanup .helper-actions{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 14px;
+}
+.win-cleanup .helper-actions .btn{
+  height: 34px;
+  padding: 0 6px;
+}
+.win-cleanup .sr-only{
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
     /* ---------- skills.css ---------- */
     .win-skills .root{
@@ -913,7 +1305,7 @@ button.badge {
   font-size: 10.5px;
   line-height: 1.45;
   color: var(--ink-2);
-  
+
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1042,7 +1434,7 @@ button.badge {
   </header>
 
   <main class="stack">
-    
+
       <section class="card">
         <h2>Main panel - Kimi</h2>
         <p>Provider tab on Kimi with the current 5-hour + Monthly readout, the local cache/decode block, Extra usage and the CLI row.</p>
@@ -1179,7 +1571,7 @@ button.badge {
       </footer>
     </div></div>
       </section>
-    
+
       <section class="card">
         <h2>Main panel - DeepSeek</h2>
         <p>Provider tab on DeepSeek: balance, four model rows (token-share bars) and the month total.</p>
@@ -1316,10 +1708,10 @@ button.badge {
       </footer>
     </div></div>
       </section>
-    
+
       <section class="card">
         <h2>Settings</h2>
-        <p>General preferences, the read-only Kimi section, the DeepSeek credentials block with its manual fallback, and the App section with the version check.</p>
+        <p>General preferences, the read-only Kimi section, the DeepSeek credentials block with its manual fallback, and the App section with the version check and the Local data entry.</p>
         <div class="win win-settings" style="width: 404px"><div class="root">
       <!-- Title bar: wordmark + close, whole row draggable -->
       <div class="hdr" id="titlebar">
@@ -1454,6 +1846,20 @@ button.badge {
             <button class="btn" id="btn-open-release" hidden>Open release page</button>
           </div>
           <div class="note" id="app-update-note" hidden></div>
+
+          <!-- Local data cleanup (PLAN §5.5): one entry, a confirmation dialog
+               that lists exactly what the chosen mode removes, then the helper
+               takes over after this app exits. The ellipsis means the click
+               only opens that dialog. -->
+          <div class="local-data" id="local-data">
+            <div class="label">Local data</div>
+            <div class="note">
+              Settings, saved sign-ins, caches and the startup entry on this PC. Quota Tray stays
+              installed.
+            </div>
+            <button class="btn local-btn" id="btn-clear-local">Clear local data…</button>
+            <div class="note bad" id="local-data-error" role="status" hidden></div>
+          </div>
         </div>
       </div>
 
@@ -1463,6 +1869,128 @@ button.badge {
       <div class="footer">
         <button class="btn save" id="btn-save">Save settings</button>
       </div>
+
+      <!-- Confirmation layer inside the card. One dialog, two scope panels:
+           the backend reports normal or portable mode and only the matching
+           panel is shown. `#clear-local-overlay` is never a focus target; the
+           TS opens it with initial focus on Cancel, traps Tab, and closes on
+           Esc or a scrim click with no write of any kind. -->
+      <div class="overlay" id="clear-local-overlay" hidden>
+        <div
+          class="dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="clear-dialog-title"
+          aria-describedby="clear-dialog-intro"
+          tabindex="-1"
+        >
+          <div class="label">Local data</div>
+          <h3 id="clear-dialog-title">Clear local data?</h3>
+          <p class="lede-s" id="clear-dialog-intro">
+            Remove Quota Tray's local data for this Windows user. Quota Tray closes first; a
+            helper finishes the cleanup. <code>QuotaTray.exe</code> stays installed.
+          </p>
+
+          <div class="clear-mode" data-clear-mode="normal">
+            <div class="field-label">This will remove</div>
+            <ul class="dlist">
+              <li>Settings and window preferences</li>
+              <li>Saved DeepSeek credentials</li>
+              <li>Cached quota and usage data</li>
+              <li>WebView2 browsing data for Quota Tray</li>
+              <li>The <code>QuotaTray</code> startup entry</li>
+            </ul>
+            <p class="dnote">
+              Shared sign-in data in <code>%APPDATA%\QuotaTray\shared</code> is included. Other
+              Quota Tray builds will need to sign in again.
+            </p>
+            <div class="field-label">Kept</div>
+            <ul class="dlist keep">
+              <li><code>QuotaTray.exe</code></li>
+              <li>Kimi Code CLI data in <code>%USERPROFILE%\.kimi-code</code></li>
+            </ul>
+          </div>
+
+          <div class="clear-mode" data-clear-mode="portable" hidden>
+            <div class="field-label">This will remove</div>
+            <ul class="dlist">
+              <li>
+                These app files beside <code>QuotaTray.exe</code>: <code>settings.json</code>,
+                <code>deepseek-credentials.json</code>, <code>deepseek-endpoints.json</code>,
+                <code>deepseek-models.json</code>, <code>kimi-usage.json</code>,
+                <code>deepseek-cache.json</code>, <code>webview.log</code>, and atomic-write
+                leftovers named <code>&lt;one of those&gt;.tmp-&lt;pid&gt;</code>
+              </li>
+              <li>
+                WebView2 browsing data for Quota Tray
+                (<code>%LOCALAPPDATA%\com.shawnqi.quotatray</code>)
+              </li>
+              <li>
+                The <code>QuotaTray</code> startup entry, only if it points to this copy
+              </li>
+            </ul>
+            <p class="dnote">
+              The WebView2 profile is shared by other Quota Tray copies under this Windows account.
+              They rebuild their cache on the next start; their own settings and credentials are
+              not touched.
+            </p>
+            <div class="field-label">Kept</div>
+            <ul class="dlist keep">
+              <li><code>QuotaTray.exe</code> and <code>portable.dat</code></li>
+              <li>
+                Other files beside the exe and <code>%APPDATA%\QuotaTray</code> (normal-mode data)
+              </li>
+              <li>Kimi Code CLI data in <code>%USERPROFILE%\.kimi-code</code></li>
+            </ul>
+          </div>
+
+          <div class="note bad dialog-error" id="clear-dialog-error" role="alert" hidden></div>
+          <div class="dialog-actions">
+            <button type="button" class="btn" id="btn-clear-cancel">Cancel</button>
+            <button type="button" class="btn primary" id="btn-clear-confirm">
+              Clear data and exit
+            </button>
+          </div>
+        </div>
+      </div>
+    </div></div>
+      </section>
+
+      <section class="card">
+        <h2>Cleanup helper - cleared</h2>
+        <p>The helper window (PLAN §5.5) after a clean run: per-target outcomes, the Kimi data left untouched, and Close / Open Quota Tray. The same card shows the checklist while it works.</p>
+        <div class="win win-cleanup win-cleanup-done" style="width: 404px"><div class="root">
+      <!-- Helper window (PLAN §5.5): created only by the --cleanup-helper
+           process after the main app exits. The body is rendered by
+           src/cleanup.ts with textContent only; progress and result share this
+           one card. -->
+      <div class="hdr">
+        <div class="hdr-top">
+          <span class="brand">Quota Tray</span>
+          <span class="stamp">Local data</span>
+        </div>
+      </div>
+      <div class="helper-body" id="helper-body" tabindex="-1"></div>
+      <div class="sr-only" id="announcer" aria-live="polite" aria-atomic="true"></div>
+    </div></div>
+      </section>
+
+      <section class="card">
+        <h2>Cleanup helper - incomplete</h2>
+        <p>The failure state: only the failed target turns red and names its reason (in use / access denied); Try again retries, Close leaves the remaining data in place.</p>
+        <div class="win win-cleanup win-cleanup-failed" style="width: 404px"><div class="root">
+      <!-- Helper window (PLAN §5.5): created only by the --cleanup-helper
+           process after the main app exits. The body is rendered by
+           src/cleanup.ts with textContent only; progress and result share this
+           one card. -->
+      <div class="hdr">
+        <div class="hdr-top">
+          <span class="brand">Quota Tray</span>
+          <span class="stamp">Local data</span>
+        </div>
+      </div>
+      <div class="helper-body" id="helper-body" tabindex="-1"></div>
+      <div class="sr-only" id="announcer" aria-live="polite" aria-atomic="true"></div>
     </div></div>
       </section>
 
@@ -1602,7 +2130,7 @@ button.badge {
       </footer>
     </div></div>
       </section>
-    
+
       <section class="card">
         <h2>Skills</h2>
         <p>Kimi skills, read-only and lazy-loaded. Fixed 404x520 window.</p>
@@ -1624,7 +2152,7 @@ button.badge {
       </div>
     </div></div>
       </section>
-    
+
       <section class="card">
         <h2>Tray menu</h2>
         <p>Right click on the tray icon; 188px wide, height follows the five rows.</p>
@@ -1675,7 +2203,7 @@ button.badge {
     </section>
   </main>
 
-  
+
     <script>
       (function () {
         // Theme switch: the buttons had aria-pressed but no listener (the page
@@ -1905,6 +2433,62 @@ button.badge {
           show(settings, 'btn-open-release', true);
         }
 
+        // ---- cleanup helper windows (PLAN §5.5) ----
+        // The shipped helper page renders from cleanup_state; the demo draws
+        // the same DOM with the shipped classes for the two result states.
+        function drawCleanup(scope, failed) {
+          const body = scope.querySelector('.helper-body');
+          if (!body) return;
+          body.replaceChildren();
+          const el = (tag, className, text) => {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
+          };
+          body.append(el('div', 'label', failed ? 'Local data · Incomplete' : 'Local data · Done'));
+          body.append(el('h3', '', failed ? 'Cleanup incomplete' : 'Local data cleared'));
+          body.append(el('p', 'helper-lead', failed
+            ? 'Some local data could not be removed. Quota Tray is still installed.'
+            : 'Quota Tray is still installed. It will start with defaults next time.'));
+          body.append(el('div', 'field-label', failed ? 'Result' : 'Removed'));
+          const list = el('ul', 'rlist');
+          const rows = ['Settings, credentials and caches', 'WebView2 profile', 'Startup entry'];
+          rows.forEach((label, index) => {
+            const bad = failed && index === 1;
+            const row = el('li', bad ? 'bad' : '');
+            const mark = el('span', 'r-mark');
+            mark.setAttribute('aria-hidden', 'true');
+            row.append(mark, el('span', 'r-text', label),
+              el('span', 'r-state', bad ? 'Failed — in use' : 'Removed'));
+            list.append(row);
+          });
+          body.append(list);
+          if (failed) {
+            body.append(el('p', 'dnote', 'Try again, or close the helper. Data that could not be removed stays on this PC.'));
+          } else {
+            const note = el('p', 'dnote');
+            note.append('Kimi Code CLI data in ');
+            note.append(el('code', '', '%USERPROFILE%\\.kimi-code'));
+            note.append(' was not touched.');
+            body.append(note);
+          }
+          const actions = el('div', 'helper-actions');
+          const close = el('button', 'btn', 'Close');
+          const primary = el('button', 'btn primary', failed ? 'Try again' : 'Open Quota Tray');
+          for (const button of [close, primary]) {
+            button.type = 'button';
+            button.tabIndex = -1;
+          }
+          actions.append(close, primary);
+          body.append(actions);
+          body.setAttribute('role', 'region');
+          body.setAttribute('aria-label', failed ? 'Cleanup incomplete' : 'Local data cleared');
+        }
+        for (const scope of document.querySelectorAll('.win-cleanup')) {
+          drawCleanup(scope, scope.classList.contains('win-cleanup-failed'));
+        }
+
         // ---- skills ----
         const skills = document.querySelector('.win-skills');
         if (skills) {
@@ -1953,6 +2537,8 @@ button.badge {
           ['main-kimi-legacy', '.win-kimi-legacy', 56],
           ['main-deepseek', '.win-deepseek', 56],
           ['settings', '.win-settings', 56],
+          ['cleanup-done', '.win-cleanup-done', 56],
+          ['cleanup-failed', '.win-cleanup-failed', 56],
           ['skills', '.win-skills', 56],
           ['menu', '.win-menu', 48],
         ]) {
@@ -1986,6 +2572,6 @@ button.badge {
         }
       })();
     </script>
-    
+
 </body>
 </html>

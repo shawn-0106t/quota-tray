@@ -14,6 +14,8 @@
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 56px);
+  /* Anchors the local-data confirmation overlay to the card (PLAN §5.5). */
+  position: relative;
 }
 
 /* Always the scroll box, never the card: the cap above turns into a scrollbar
@@ -265,4 +267,147 @@
 .update-actions .btn:disabled {
   color: var(--ink-2);
   cursor: default;
+}
+
+/* ---------- Local data (PLAN §5.5) ----------
+   The block sits under the App section's version check. Its button only opens
+   the confirmation dialog below; the ellipsis says a confirmation follows. */
+.local-data {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+}
+.local-data .note {
+  margin-top: 4px;
+}
+.local-data .local-btn {
+  width: 100%;
+  margin-top: 8px;
+}
+.local-data .local-bad {
+  margin-top: 7px;
+}
+
+/* Confirmation layer inside the card (the 28px shadow margin stays clear).
+   The dialog scrolls inside the card when its two scope lists are taller than
+   a short work area; the scrim is painted with --scrim. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: var(--scrim);
+}
+.dialog {
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--ink-1);
+}
+.dialog:focus {
+  outline: none;
+}
+.dialog::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.dialog::-webkit-scrollbar-track {
+  background: transparent;
+}
+.dialog::-webkit-scrollbar-thumb {
+  background: var(--hair);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+.dialog:hover::-webkit-scrollbar-thumb {
+  background: var(--ink-3);
+  background-clip: padding-box;
+}
+/* A dialog always shows which button holds the initial focus, even when it
+   was focused programmatically after a pointer click (default: Cancel). */
+.overlay .btn:focus {
+  outline: 2px solid var(--accent-bar);
+  outline-offset: 2px;
+}
+.dialog h3 {
+  margin: 6px 0 0;
+  color: var(--ink-1);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.003em;
+}
+.lede-s {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.field-label {
+  margin-top: 11px;
+  color: var(--ink-2);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dlist {
+  display: grid;
+  gap: 4px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dlist li {
+  position: relative;
+  padding-left: 11px;
+  color: var(--ink-1);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.dlist li::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--ink-3);
+}
+.dlist.keep li::before {
+  top: 4px;
+  border: 1px solid var(--ink-2);
+  background: transparent;
+}
+.dnote {
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.dialog-error {
+  margin-top: 9px;
+}
+.dialog-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 12px;
+}
+.dialog-actions .btn {
+  height: 34px;
+  padding: 0 6px;
 }

@@ -90,6 +90,25 @@ run it. It is a single portable exe — no installer, no service, no admin right
   patches itself (there is no installer for it to run). While a newer release is
   known, the panel shows an `Update` badge beside the wordmark and the tray
   tooltip gains a fourth line; both clear once you are current.
+- **Removing your local data**: *Settings → App → Local data → Clear local data…*
+  opens a confirmation that lists every item. Confirming closes Quota Tray and
+  hands off to a small helper that waits for the app to exit and then removes,
+  in normal mode, `%APPDATA%\QuotaTray` (including `shared\`), the WebView2
+  profile `%LOCALAPPDATA%\com.shawnqi.quotatray` and the `QuotaTray` startup
+  entry. In portable mode it removes only the seven app files beside the exe
+  (`settings.json`, `deepseek-credentials.json`, `deepseek-endpoints.json`,
+  `deepseek-models.json`, `kimi-usage.json`, `deepseek-cache.json`,
+  `webview.log`) plus their `.tmp-<pid>` leftovers, the same WebView2 profile
+  (shared by other Quota Tray copies under this Windows account — they rebuild
+  their cache on the next start), and the startup entry only when it points to
+  this exe. `QuotaTray.exe`, `portable.dat`, other files beside the exe, the
+  normal `%APPDATA%\QuotaTray` data (which portable mode never writes) and
+  `%USERPROFILE%\.kimi-code` are kept. Because `shared\` holds the DeepSeek
+  credentials shared with other Quota Tray builds (normal mode), those builds
+  need to sign in again. The helper window shows each target's real outcome; a
+  failure is named and can be retried with `Try again`. There is no uninstaller
+  and the exe itself is never deleted. (The confirmation's code is listed in
+  [PLAN.md](PLAN.md) §5.5.)
 - **Coming from DeepSeek Planbar**: Quota Tray does not read or import DeepSeek
   Planbar's `~/.deepseek-planbar/credentials.json`. If Quota Tray has no
   credentials of its own yet and `DEEPSEEK_API_KEY` / `DEEPSEEK_USER_TOKEN` are
@@ -148,10 +167,14 @@ a live tray instance:
 | `QuotaTray.exe --test-app-update` | one line: `current=… latest=… updateAvailable=… checkFailed=…` for this app (needs network; offline reports `checkFailed=True`) |
 | `QuotaTray.exe --test-usage` | Kimi local usage aggregated twice (tree walk, then stat-only) — the two request counts must match |
 | `QuotaTray.exe --test-ui` | builds every window and prints `… OK` lines |
+| `QuotaTray.exe --test-cleanup` | runs the local-data cleanup against a fixture inside `QUOTA_TRAY_CLEANUP_TEST_ROOT` (normal mode under `QUOTA_TRAY_APP_DATA_DIR`, portable mode from a copied exe beside `portable.dat`) and prints JSON; refuses with `isolation-required`, deleting nothing, when that root is missing or does not cover every target; never touches HKCU |
 | `QuotaTray.exe --test-login [--verbose]` | credential source, a real token verification and a probe through the sign-in window's capture channel |
 
 None of them prints a token or an API key. Set `QUOTA_TRAY_APP_DATA_DIR` to run
-an isolated instance that never touches your real settings.
+an isolated instance that never touches your real settings. `--test-cleanup`
+requires `QUOTA_TRAY_CLEANUP_TEST_ROOT` to name an existing directory that
+contains every deletion target and refuses otherwise; it only deletes inside
+that fixture and skips the registry step.
 
 ## Build from source
 
@@ -184,9 +207,10 @@ PYTHONUTF8=1 python demo/make_readme_shots.py  # the screenshots above
 
 ## Repository layout
 
-One Tauri 2 app: `src/` holds the four pages (vanilla TS/CSS, one entry per
-window), `src-tauri/src/` the Rust backend (credentials, quota, DeepSeek client
-and parser, two pollers, tray, windows, WebView2 recovery), `demo/` the frozen
+One Tauri 2 app: `src/` holds the five pages (vanilla TS/CSS, one entry per
+window, including the `cleanup` helper window), `src-tauri/src/` the Rust
+backend (credentials, quota, DeepSeek client and parser, two pollers, tray,
+windows, local-data cleanup helper, WebView2 recovery), `demo/` the frozen
 design references and the zero-dependency review tooling, `docs/` the inherited
 behaviour spec, the [documentation map](docs/README.md), the archived progress
 history and the [review archive](docs/reviews/README.md). `AGENTS.md` carries the
@@ -277,6 +301,20 @@ Topped up 金额）；每个模型一行，含本月消费、token 份额条、�
   直接打开那个 Release。下载新 exe 覆盖旧的即可——本程序只做检查，不会自己下载或打补丁
   （也没有安装器给它跑）。已知有新版本时，面板 wordmark 旁会出现 `Update` 徽标、托盘
   tooltip 会多一行提示；装上最新版后两者都会消失。
+- **清空本机数据**：*Settings → App → Local data → Clear local data…* 会先弹出确认框
+  逐项列出范围。确认后 Quota Tray 关闭，由一个独立 helper 等应用退出后再动手：普通模式
+  删除 `%APPDATA%\QuotaTray`（含 `shared\`）、WebView2 profile
+  `%LOCALAPPDATA%\com.shawnqi.quotatray` 与 `QuotaTray` 启动项；便携模式只删 exe 同级
+  的七个应用文件（`settings.json`、`deepseek-credentials.json`、
+  `deepseek-endpoints.json`、`deepseek-models.json`、`kimi-usage.json`、
+  `deepseek-cache.json`、`webview.log`）及其 `.tmp-<pid>` 残留、同一个 WebView2 profile
+  （与同一 Windows 账户下使用同一应用标识的其他 Quota Tray 副本共用，它们下次启动只重建
+  缓存），以及仅在指向当前 exe 时的 `QuotaTray` 启动项。保留 `QuotaTray.exe`、
+  `portable.dat`、exe 旁的其他文件、普通模式的 `%APPDATA%\QuotaTray`（便携模式本身不写）
+  和 `%USERPROFILE%\.kimi-code`。普通模式会删掉与其他 Quota Tray 构建共用的
+  `shared\` 凭证，那些构建需要重新登录。helper 窗口逐项显示真实结果，失败项会点名原因并
+  提供 `Try again`。不提供卸载器，也绝不删除 exe 本身。（确认框与范围契约见
+  [PLAN.md](PLAN.md) §5.5。）
 - **从 DeepSeek Planbar 迁移**：Quota Tray **不会读取或导入** DeepSeek Planbar 的
   `~/.deepseek-planbar/credentials.json`。如果 Quota Tray 还没有自己的凭证，也没有设置
   `DEEPSEEK_API_KEY` / `DEEPSEEK_USER_TOKEN` 环境变量，请在设置窗 `Sign in…` 或手工
@@ -328,10 +366,12 @@ Kimi 的缓存 / 解码是**本机**数字。Kimi 的额度接口本身没有任
 | `QuotaTray.exe --test-app-update` | 一行：本应用的 `current=… latest=… updateAvailable=… checkFailed=…`（需联网；离线时 `checkFailed=True`） |
 | `QuotaTray.exe --test-usage` | Kimi 本机用量扫两遍（先走树、再只 stat 增量），两遍请求数必须一致 |
 | `QuotaTray.exe --test-ui` | 构造四个窗口并打印 `… OK` |
+| `QuotaTray.exe --test-cleanup` | 在 `QUOTA_TRAY_CLEANUP_TEST_ROOT` 下的夹具上跑一遍本地数据清理（普通模式用 `QUOTA_TRAY_APP_DATA_DIR`，便携模式用复制到夹具内、旁有 `portable.dat` 的 exe）并输出 JSON；该根缺失或未覆盖全部删除目标时以 `isolation-required` 拒绝且不删任何东西；永不触碰 HKCU |
 | `QuotaTray.exe --test-login [--verbose]` | 凭证来源 + 一次真实验证 + 登录窗捕获通道的 probe |
 
 都不会打印 token 或 API Key。设 `QUOTA_TRAY_APP_DATA_DIR` 可跑一个完全不碰真实配置
-的隔离实例。
+的隔离实例。`--test-cleanup` 要求 `QUOTA_TRAY_CLEANUP_TEST_ROOT` 指向一个包含全部删除目标的
+已存在目录，否则拒绝；它只删该夹具内的路径，并跳过注册表步骤。
 
 ### 从源码构建
 

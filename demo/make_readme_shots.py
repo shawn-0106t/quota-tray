@@ -20,13 +20,14 @@ SHOT = ROOT / ".shots" / "readme"
 OUT = ROOT / "docs"
 
 # The demo's window grid, in page pixels at 2x: the three top cards with a ~30 px
-# margin of empty stage around them. Measured on the regenerated page after the
-# Kimi Monthly copy added a line to the header: top-row ink spans x 84..2659 and
-# y 557..2137 on the 2960x3000 canvas; the next row's captions start at y≈2221.
-# The clean crop window between those bands is (30, 530, 2690, 2180). Re-measure
-# (or just rely on the border check) after any stage-padding, header or layout
-# change.
-CROP = (30, 530, 2690, 2180)
+# margin of empty stage around them. Re-measured on the regenerated page after
+# the Local data block made the settings card taller: top-row ink spans
+# x 106..2637 and y 573..2362 on the 2960x3000 canvas; the next row's captions
+# start at y=2469. The clean crop window between those bands is
+# (30, 548, 2690, 2420); the top is pulled in just below the caption descenders
+# and above the card shadow. Re-measure (or just rely on the border check) after
+# any stage-padding, header or layout change.
+CROP = (30, 548, 2690, 2420)
 EXPECT_SIZE = (2960, 3000)  # 1480x1500 CSS at scale 2, as shot.sh renders it
 WIDTH = 1200
 
