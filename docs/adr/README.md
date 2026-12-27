@@ -14,6 +14,6 @@
 
 | ADR | Status | Date | Title |
 |---|---|---|---|
-| 暂无（自 2026-12-20 起启用） | — | — | — |
+| [0001](0001-local-data-cleanup.md) | Accepted | 2026-12-27 | Local-data cleanup ships as a one-click helper that exits the app first |
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

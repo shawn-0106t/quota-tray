@@ -1,0 +1,2866 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quota Tray · 清理本机数据交互原型</title>
+  <!--
+    Design prototype for the "clear local data" decision recorded in HANDOFF.md
+    (2026-12-27): one-click helper vs in-place reset. This file is NOT product
+    code and touches nothing: no credentials, no registry, no user data.
+
+    Query presets for review and screenshots:
+      ?theme=dark   light (default) | dark  -> system appearance used by the mock
+      ?flow=reset   helper (default) | reset
+      ?mode=portable  normal (default) | portable -> which confirmed scope the
+                      confirm dialog shows
+      ?step=0..3    jump straight to a step (2 starts the simulated cleanup)
+      ?fail=1       make the first cleanup attempt fail at the WebView2 step
+
+    UI copy inside the mock windows is English, matching the shipped app. All
+    colours, type and primitives are copied from src/theme.css and
+    src/settings.css (E tokens, PLAN.md section 3) so the two added surfaces are
+    judged against the real settings sheet. The page chrome around the window is
+    review scaffolding only.
+  -->
+  <style>
+    /* ---------- tokens: src/theme.css, plus prototype-only stage colours ---------- */
+    :root[data-theme='light'] {
+      color-scheme: light;
+      --paper: #fbfaf9;
+      --ink-1: #000000e6;
+      --ink-2: #00000099;
+      --ink-3: #00000070;
+      --hair: #00000021;
+      --hair-soft: #00000012;
+      --accent: #8c74b1;
+      --accent-bar: #7d61a6;
+      --accent-ink: #6c5293;
+      --tint: #8c74b12e;
+      --seg-track: #f1f0ec;
+      --seg-on: #ffffff;
+      --seg-ring: #7d61a6;
+      --danger: #b42318;
+      --shadow: 0 8px 18px #0000001f;
+      --stage: #e7e7e4;
+      --dot: #00000013;
+      --scrim: #10101070;
+    }
+
+    :root[data-theme='dark'] {
+      color-scheme: dark;
+      --paper: #181817;
+      --ink-1: #ffffffd6;
+      --ink-2: #ffffff8f;
+      --ink-3: #ffffff5c;
+      --hair: #ffffff1f;
+      --hair-soft: #ffffff12;
+      --accent: #9d88bc;
+      --accent-bar: #9d88bc;
+      --accent-ink: #b5abc4;
+      --tint: #9d88bc26;
+      --seg-track: #262624;
+      --seg-on: #3a3a37;
+      --seg-ring: #9d88bc;
+      --danger: #ff6b6b;
+      --shadow: 0 8px 18px #00000059;
+      --stage: #0f0f12;
+      --dot: #ffffff12;
+      --scrim: #000000a6;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html {
+      min-height: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--stage);
+      color: var(--ink-1);
+      font-family:
+        'Segoe UI',
+        system-ui,
+        -apple-system,
+        'PingFang SC',
+        'Microsoft YaHei UI',
+        'Microsoft YaHei',
+        sans-serif;
+      -webkit-font-smoothing: antialiased;
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-bar);
+      outline-offset: 2px;
+    }
+
+    code {
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: var(--hair-soft);
+      color: var(--ink-1);
+      font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+      font-size: 0.9em;
+      overflow-wrap: anywhere;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ---------- review scaffolding (not part of the app) ---------- */
+    .page {
+      width: 100%;
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 20px 28px 32px;
+    }
+
+    .kicker {
+      display: block;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 22px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--hair);
+    }
+
+    .idmark {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .idmark svg {
+      display: block;
+      flex: none;
+      width: 20px;
+      height: 20px;
+    }
+
+    .idsep {
+      color: var(--ink-3);
+    }
+
+    .idsub {
+      color: var(--ink-2);
+      font-weight: 400;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .prefs {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+    }
+
+    .pref-label {
+      font-size: 11px;
+      color: var(--ink-2);
+    }
+
+    .pseg {
+      display: inline-flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--seg-track);
+    }
+
+    .pseg button {
+      height: 26px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition:
+        background-color 150ms ease,
+        color 150ms ease;
+    }
+
+    .pseg button:hover {
+      color: var(--ink-1);
+    }
+
+    .pseg button.is-on {
+      background: var(--seg-on);
+      color: var(--ink-1);
+      font-weight: 500;
+      box-shadow: inset 0 0 0 1px var(--seg-ring);
+    }
+
+    .pcheck {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--ink-2);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .pcheck input {
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      accent-color: var(--accent-bar);
+      cursor: pointer;
+    }
+
+    .pcheck:hover {
+      color: var(--ink-1);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+      align-items: end;
+      gap: 26px 40px;
+      margin-top: 28px;
+    }
+
+    .hero h1 {
+      margin: 10px 0 0;
+      font-size: clamp(28px, 3.3vw, 38px);
+      font-weight: 600;
+      line-height: 1.16;
+      letter-spacing: -0.028em;
+      text-wrap: balance;
+    }
+
+    .lede {
+      max-width: 660px;
+      margin: 12px 0 0;
+      font-size: 13px;
+      line-height: 1.75;
+      color: var(--ink-2);
+    }
+
+    .lede strong {
+      color: var(--ink-1);
+      font-weight: 500;
+    }
+
+    .flow-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px;
+      padding: 4px;
+      border-radius: 15px;
+      background: var(--seg-track);
+    }
+
+    .flow-tab {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      padding: 11px 12px 12px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--ink-2);
+      text-align: left;
+      cursor: pointer;
+      transition:
+        background-color 150ms ease,
+        color 150ms ease;
+    }
+
+    .flow-tab:hover {
+      color: var(--ink-1);
+    }
+
+    .flow-tab.is-on {
+      background: var(--seg-on);
+      color: var(--ink-1);
+      box-shadow: inset 0 0 0 1px var(--seg-ring);
+    }
+
+    .tab-top {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px 7px;
+    }
+
+    .tab-letter {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 18px;
+      height: 18px;
+      border: 1px solid var(--hair);
+      border-radius: 5px;
+      color: var(--ink-2);
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .flow-tab.is-on .tab-letter {
+      border-color: var(--ink-1);
+      background: var(--ink-1);
+      color: var(--paper);
+    }
+
+    .tab-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.005em;
+      white-space: nowrap;
+    }
+
+    .tab-tag {
+      padding: 1px 6px;
+      border: 1px solid var(--hair);
+      border-radius: 4px;
+      color: var(--ink-2);
+      font-size: 9.5px;
+      font-weight: 500;
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+
+    .tab-sub {
+      font-size: 10.5px;
+      font-weight: 400;
+      line-height: 1.5;
+      color: var(--ink-2);
+      word-break: keep-all;
+    }
+
+    .work {
+      display: grid;
+      grid-template-columns: 196px minmax(0, 1fr) 292px;
+      align-items: start;
+      gap: 26px;
+      margin-top: 26px;
+    }
+
+    /* flow rail */
+    .rail {
+      position: sticky;
+      top: 16px;
+      min-width: 0;
+    }
+
+    .rail-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      padding-right: 3px;
+    }
+
+    .textbtn {
+      padding: 3px 6px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition:
+        background-color 150ms ease,
+        color 150ms ease;
+    }
+
+    .textbtn:hover {
+      background: var(--hair-soft);
+      color: var(--ink-1);
+    }
+
+    .steps {
+      display: grid;
+      gap: 3px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 23px minmax(0, 1fr);
+      align-items: start;
+      gap: 4px;
+      width: 100%;
+      padding: 9px 9px 9px 8px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink-2);
+      text-align: left;
+      cursor: pointer;
+      transition:
+        background-color 150ms ease,
+        color 150ms ease;
+    }
+
+    .step:hover {
+      background: var(--hair-soft);
+    }
+
+    .step.is-on {
+      background: var(--seg-on);
+      color: var(--ink-1);
+      box-shadow: inset 0 0 0 1px var(--seg-ring);
+    }
+
+    .step-no {
+      padding-top: 2px;
+      color: var(--ink-2);
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.4;
+      letter-spacing: 0.06em;
+    }
+
+    .step.is-on .step-no {
+      color: var(--ink-1);
+    }
+
+    .step-title {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    .step.is-on .step-title {
+      font-weight: 600;
+    }
+
+    .step-sub {
+      display: block;
+      margin-top: 2px;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+
+    .rail-note {
+      margin: 13px 0 0;
+      padding: 0 4px;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      line-height: 1.7;
+    }
+
+    /* stage */
+    .bench {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--hair);
+      border-radius: 14px;
+      background: var(--stage);
+    }
+
+    .bench-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 15px;
+      border-bottom: 1px solid var(--hair);
+      background: var(--paper);
+    }
+
+    .bench-kicker {
+      color: var(--ink-1);
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.4;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .bench-flag {
+      color: var(--ink-2);
+      font-size: 10px;
+      line-height: 1.4;
+      text-align: right;
+    }
+
+    .viewport {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 698px;
+      padding: 16px 10px 22px;
+      background-image: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 0);
+      background-size: 18px 18px;
+    }
+
+    /* notes */
+    .notes {
+      min-width: 0;
+      padding-top: 1px;
+    }
+
+    .notes-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .notes-no {
+      color: var(--ink-2);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+    }
+
+    .notes-title {
+      margin: 8px 0 0;
+      color: var(--ink-1);
+      font-size: 19px;
+      font-weight: 600;
+      line-height: 1.38;
+      letter-spacing: -0.012em;
+      text-wrap: balance;
+    }
+
+    .notes-body p {
+      margin: 10px 0 0;
+      color: var(--ink-2);
+      font-size: 12px;
+      line-height: 1.78;
+    }
+
+    .notes-body p strong,
+    .points strong {
+      color: var(--ink-1);
+      font-weight: 500;
+    }
+
+    .points {
+      display: grid;
+      gap: 8px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .points li {
+      position: relative;
+      padding-left: 13px;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      line-height: 1.72;
+    }
+
+    .points li::before {
+      content: '';
+      position: absolute;
+      top: 7px;
+      left: 1px;
+      width: 4px;
+      height: 4px;
+      border-radius: 1px;
+      background: var(--ink-3);
+    }
+
+    .note-alert {
+      margin-top: 13px;
+      padding: 8px 10px;
+      border-left: 2px solid var(--danger);
+      border-radius: 0 6px 6px 0;
+      background: var(--seg-track);
+      color: var(--ink-1);
+      font-size: 11px;
+      line-height: 1.65;
+    }
+
+    .facts {
+      display: grid;
+      margin-top: 16px;
+      padding-top: 4px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .fact {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--hair-soft);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .fact:last-child {
+      border-bottom: 0;
+    }
+
+    .fact dt {
+      flex: none;
+      color: var(--ink-2);
+    }
+
+    .fact dd {
+      margin: 0;
+      color: var(--ink-1);
+      font-weight: 500;
+      text-align: right;
+    }
+
+    /* comparison table */
+    .compare {
+      margin-top: 38px;
+      padding-top: 24px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .section-title {
+      margin: 8px 0 0;
+      color: var(--ink-1);
+      font-size: 21px;
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: -0.012em;
+    }
+
+    .table-wrap {
+      margin-top: 15px;
+      overflow-x: auto;
+    }
+
+    .ctable {
+      width: 100%;
+      min-width: 780px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .ctable col.dim {
+      width: 124px;
+    }
+
+    .ctable th,
+    .ctable td {
+      padding: 11px 20px 11px 0;
+      border-top: 1px solid var(--hair);
+      vertical-align: top;
+      text-align: left;
+    }
+
+    .ctable thead th {
+      padding-top: 0;
+      padding-bottom: 11px;
+      border-top: 0;
+      color: var(--ink-2);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      line-height: 1.5;
+      text-transform: uppercase;
+    }
+
+    .ctable tbody th {
+      color: var(--ink-2);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.7;
+    }
+
+    .ctable tbody td {
+      color: var(--ink-1);
+      font-size: 11.5px;
+      line-height: 1.72;
+    }
+
+    .ctable tbody tr:last-child > * {
+      border-bottom: 1px solid var(--hair);
+    }
+
+    .th-tag {
+      display: inline-grid;
+      place-items: center;
+      width: 16px;
+      height: 16px;
+      margin-right: 5px;
+      border: 1px solid var(--hair);
+      border-radius: 4px;
+      color: var(--ink-2);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0;
+      vertical-align: 1px;
+    }
+
+    /* scope notes */
+    .scope {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      margin-top: 32px;
+      padding-top: 24px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .scope h2 {
+      margin: 8px 0 0;
+      color: var(--ink-1);
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.4;
+      letter-spacing: -0.01em;
+    }
+
+    .scope-list {
+      display: grid;
+      margin: 13px 0 0;
+    }
+
+    .scope-list > div {
+      display: grid;
+      grid-template-columns: 88px minmax(0, 1fr);
+      gap: 12px;
+      padding: 10px 0;
+      border-top: 1px solid var(--hair-soft);
+    }
+
+    .scope-list dt {
+      color: var(--ink-2);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.7;
+    }
+
+    .scope-list dd {
+      margin: 0;
+      color: var(--ink-1);
+      font-size: 11.5px;
+      line-height: 1.72;
+    }
+
+    .scope-notes {
+      display: grid;
+      gap: 10px;
+      margin: 13px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .scope-notes li {
+      position: relative;
+      padding-left: 13px;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      line-height: 1.72;
+    }
+
+    .scope-notes li::before {
+      content: '';
+      position: absolute;
+      top: 7px;
+      left: 1px;
+      width: 4px;
+      height: 4px;
+      border-radius: 1px;
+      background: var(--ink-3);
+    }
+
+    .scope-notes strong {
+      color: var(--ink-1);
+      font-weight: 500;
+    }
+
+    .pagefoot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px 20px;
+      margin-top: 32px;
+      padding-top: 13px;
+      border-top: 1px solid var(--hair);
+      color: var(--ink-2);
+      font-size: 10.5px;
+      line-height: 1.65;
+    }
+
+    /* ---------- app mock: settings window + helper surfaces ---------- */
+    .app {
+      color: var(--ink-1);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .app .win {
+      width: 404px;
+      max-width: 100%;
+      margin: 0 auto;
+    }
+
+    .app .card {
+      position: relative;
+      margin: 28px;
+      overflow: hidden;
+      border: 1px solid var(--hair);
+      border-radius: 12px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+
+    .app .card.settings {
+      display: flex;
+      flex-direction: column;
+      height: 604px;
+    }
+
+    .app .base {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .app .card.helper .base {
+      height: auto;
+    }
+
+    .app .hdr {
+      flex: none;
+      padding: 12px 14px 14px;
+    }
+
+    .app .card.helper .hdr {
+      padding-bottom: 11px;
+    }
+
+    .app .hdr-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .app .brand {
+      color: var(--ink-1);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .app .stamp {
+      color: var(--ink-2);
+      font-size: 11px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .app .chrome-close {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      align-self: center;
+      width: 22px;
+      height: 22px;
+      margin-right: -4px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: none;
+      color: var(--ink-2);
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .app .pane {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 0 14px 14px;
+    }
+
+    .app .pane > * {
+      flex: none;
+    }
+
+    .app .pane::-webkit-scrollbar,
+    .app .dialog::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .app .pane::-webkit-scrollbar-track,
+    .app .dialog::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .app .pane::-webkit-scrollbar-thumb,
+    .app .dialog::-webkit-scrollbar-thumb {
+      border: 2px solid transparent;
+      border-radius: 999px;
+      background: var(--hair);
+      background-clip: padding-box;
+    }
+
+    .app .pane:hover::-webkit-scrollbar-thumb,
+    .app .dialog:hover::-webkit-scrollbar-thumb {
+      background: var(--ink-3);
+      background-clip: padding-box;
+    }
+
+    .app .footer {
+      flex: none;
+      padding: 12px 14px 14px;
+      box-shadow: 0 -1px 0 var(--hair);
+    }
+
+    .app .footer .btn {
+      width: 100%;
+    }
+
+    .app .pane:focus,
+    .app .dialog:focus,
+    .app .helper-body:focus,
+    .app .gone:focus {
+      outline: none;
+    }
+
+    /* type primitives: theme.css */
+    .app .label {
+      color: var(--ink-2);
+      font-size: 10px;
+      font-weight: 500;
+      line-height: 1.2;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .app .note {
+      margin-top: 7px;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      line-height: 1.45;
+    }
+
+    .app .note.bad {
+      color: var(--danger);
+    }
+
+    .app .row {
+      padding: 9px 0;
+      border-top: 1px solid var(--hair);
+    }
+
+    .app .row-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .app .row-label {
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    .app .row-value {
+      color: var(--ink-1);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .app .row-value.muted {
+      color: var(--ink-2);
+      font-weight: 500;
+    }
+
+    /* segmented control: theme.css */
+    .app .seg {
+      display: flex;
+      gap: 2px;
+      margin-top: 8px;
+      padding: 3px;
+      border-radius: 12px;
+      background: var(--seg-track);
+    }
+
+    .app .seg label {
+      display: flex;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .app .seg input {
+      position: absolute;
+      width: 0;
+      height: 0;
+      opacity: 0;
+    }
+
+    .app .seg .seg-item {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: center;
+      height: 30px;
+      border-radius: 8px;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .app .seg input:checked + .seg-item {
+      background: var(--seg-on);
+      color: var(--ink-1);
+      font-weight: 500;
+      box-shadow: inset 0 0 0 1px var(--seg-ring);
+    }
+
+    /* buttons: theme.css */
+    .app .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      height: 34px;
+      padding: 0 8px;
+      border: 1px solid var(--hair);
+      border-radius: 8px;
+      background: none;
+      color: var(--ink-1);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1.2;
+      cursor: pointer;
+      transition:
+        background-color 150ms ease,
+        color 150ms ease,
+        opacity 150ms ease;
+    }
+
+    .app .btn:hover {
+      background: var(--seg-track);
+    }
+
+    .app .btn.primary {
+      border-color: var(--ink-1);
+      background: var(--ink-1);
+      color: var(--paper);
+    }
+
+    .app .btn.primary:hover {
+      background: var(--ink-1);
+      opacity: 0.86;
+    }
+
+    .app .btn:disabled {
+      cursor: default;
+    }
+
+    .app .btn:disabled:hover {
+      background: none;
+      opacity: 1;
+    }
+
+    /* switch: settings.css */
+    .app .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 20px;
+      padding-top: 12px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .app .switch-row input {
+      position: absolute;
+      width: 0;
+      height: 0;
+      opacity: 0;
+    }
+
+    .app .switch {
+      position: relative;
+      flex: none;
+      width: 38px;
+      height: 20px;
+      border: 1px solid var(--ink-2);
+      border-radius: 9999px;
+      background: transparent;
+    }
+
+    .app .switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--ink-2);
+      transition: transform 150ms ease;
+    }
+
+    .app .switch-row input:checked + .switch {
+      border-color: var(--ink-1);
+      background: var(--ink-1);
+    }
+
+    .app .switch-row input:checked + .switch::after {
+      background: var(--paper);
+      transform: translateX(18px);
+    }
+
+    /* settings sections: settings.css */
+    .app .sect {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .app .sect > .label + .row {
+      padding-top: 6px;
+      border-top: 0;
+    }
+
+    .app .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .app .update-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .app .more {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .app .more summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--ink-2);
+      font-size: 11px;
+      font-weight: 500;
+      list-style: none;
+    }
+
+    .app .more summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .app .more summary::after {
+      content: '+';
+      font-size: 12px;
+    }
+
+    .app .more[open] summary::after {
+      content: '\2212';
+    }
+
+    .app .cred-field {
+      display: grid;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .app .cred-field input {
+      width: 100%;
+      height: 30px;
+      padding: 0 9px;
+      border: 1px solid var(--hair);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink-1);
+      font-size: 12px;
+    }
+
+    .app .cred-field input::placeholder {
+      color: var(--ink-2);
+      opacity: 1;
+    }
+
+    .app .more .btn {
+      width: 100%;
+      margin-top: 10px;
+    }
+
+    /* new Local data block (proposal) */
+    .app .local-data {
+      display: flex;
+      flex-direction: column;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .app .local-data .note {
+      margin-top: 4px;
+    }
+
+    .app .local-data .local-btn {
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    .app .local-data .local-bad {
+      margin-top: 7px;
+    }
+
+    /* one-off success banner shown by the in-place reset */
+    .app .reset-banner {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 2px;
+      margin-bottom: 14px;
+      padding: 9px 10px;
+      border: 1px solid var(--hair);
+      border-radius: 8px;
+      background: var(--seg-track);
+    }
+
+    .app .reset-banner-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      line-height: 1.5;
+    }
+
+    .app .reset-banner-copy strong {
+      color: var(--ink-1);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .app .reset-banner .btn {
+      flex: none;
+      width: auto;
+      height: 26px;
+      padding: 0 9px;
+      font-size: 10.5px;
+    }
+
+    /* progress bar: theme.css .bar */
+    .app .bar {
+      height: 4px;
+      margin-top: 9px;
+      overflow: hidden;
+      border-radius: 2px;
+      background: var(--hair-soft);
+    }
+
+    .app .bar > i {
+      display: block;
+      width: 0;
+      height: 100%;
+      border-radius: 2px;
+      background: var(--accent-bar);
+      transition: width 220ms ease;
+    }
+
+    .app .bar.is-failed > i {
+      background: var(--danger);
+    }
+
+    /* dialog layer inside the 404px settings window */
+    .app .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: var(--scrim);
+    }
+
+    .app .dialog {
+      width: 100%;
+      max-height: 100%;
+      overflow-y: auto;
+      padding: 14px;
+      border: 1px solid var(--hair);
+      border-radius: 10px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+      color: var(--ink-1);
+    }
+
+    /* A dialog always shows which button holds the initial focus, even when it
+       was focused programmatically after a pointer click (default: Cancel). */
+    .app .overlay .btn:focus {
+      outline: 2px solid var(--accent-bar);
+      outline-offset: 2px;
+    }
+
+    .app .dialog h3 {
+      margin: 6px 0 0;
+      color: var(--ink-1);
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: -0.003em;
+    }
+
+    .app .lede-s {
+      margin: 6px 0 0;
+      color: var(--ink-2);
+      font-size: 11px;
+      line-height: 1.55;
+    }
+
+    .app .field-label {
+      margin-top: 11px;
+      color: var(--ink-2);
+      font-size: 9.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .app .dlist {
+      display: grid;
+      gap: 4px;
+      margin: 5px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .app .dlist li {
+      position: relative;
+      padding-left: 11px;
+      color: var(--ink-1);
+      font-size: 10.5px;
+      line-height: 1.45;
+    }
+
+    .app .dlist li::before {
+      content: '';
+      position: absolute;
+      top: 5px;
+      left: 1px;
+      width: 4px;
+      height: 4px;
+      border-radius: 1px;
+      background: var(--ink-3);
+    }
+
+    .app .dlist.keep li::before {
+      top: 4px;
+      border: 1px solid var(--ink-2);
+      background: transparent;
+    }
+
+    .app .dnote {
+      margin: 8px 0 0;
+      color: var(--ink-2);
+      font-size: 10px;
+      line-height: 1.5;
+    }
+
+    .app .caution {
+      margin-top: 9px;
+      padding: 7px 9px;
+      border-left: 2px solid var(--ink-1);
+      border-radius: 0 6px 6px 0;
+      background: var(--seg-track);
+      color: var(--ink-1);
+      font-size: 10px;
+      line-height: 1.5;
+    }
+
+    .app .caution.alert {
+      border-left-color: var(--danger);
+    }
+
+    .app .dialog-actions,
+    .app .helper-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .app .dialog-actions .btn,
+    .app .helper-actions .btn {
+      height: 34px;
+      padding: 0 6px;
+    }
+
+    /* progress checklist */
+    .app .pbar {
+      margin-top: 11px;
+    }
+
+    .app .plist {
+      display: grid;
+      gap: 7px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .app .plist li {
+      display: grid;
+      grid-template-columns: 13px minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: 6px;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      line-height: 1.45;
+    }
+
+    .app .plist li.is-active {
+      color: var(--ink-1);
+      font-weight: 500;
+    }
+
+    .app .p-mark::before {
+      content: '';
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      border: 1px solid var(--ink-2);
+      border-radius: 50%;
+      vertical-align: 1px;
+    }
+
+    .app .plist li.is-active .p-mark::before {
+      border-color: var(--ink-1);
+      background: var(--ink-1);
+      box-shadow: 0 0 0 2px var(--hair);
+    }
+
+    .app .plist li.is-done .p-mark::before {
+      content: '\2713';
+      width: auto;
+      height: auto;
+      border: 0;
+      border-radius: 0;
+      color: var(--ink-2);
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    .app .plist li.is-failed .p-mark::before {
+      content: '!';
+      width: auto;
+      height: auto;
+      border: 0;
+      border-radius: 0;
+      color: var(--danger);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .app .p-state {
+      color: var(--ink-2);
+      font-size: 9.5px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .app .plist li.is-active .p-state {
+      color: var(--ink-1);
+    }
+
+    .app .plist li.is-failed .p-state {
+      color: var(--danger);
+      font-weight: 500;
+    }
+
+    /* helper window (auto height, same chrome) */
+    .app .helper-body {
+      padding: 0 14px 16px;
+    }
+
+    .app .helper-body h3 {
+      margin: 5px 0 0;
+      color: var(--ink-1);
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: -0.005em;
+    }
+
+    .app .helper-lead {
+      margin: 6px 0 0;
+      color: var(--ink-2);
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .app .helper-body .field-label {
+      margin-top: 12px;
+    }
+
+    .app .rlist {
+      display: grid;
+      gap: 5px;
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .app .rlist li {
+      position: relative;
+      padding-left: 15px;
+      color: var(--ink-1);
+      font-size: 10.5px;
+      line-height: 1.5;
+    }
+
+    .app .rlist li::before {
+      content: '\2713';
+      position: absolute;
+      top: 0;
+      left: 0;
+      color: var(--ink-2);
+      font-size: 10px;
+    }
+
+    .app .rlist li.bad::before {
+      content: '!';
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    .app .helper-body .dnote {
+      margin-top: 9px;
+    }
+
+    .app .helper-body .bar {
+      margin-top: 12px;
+    }
+
+    .app .helper-actions {
+      margin-top: 14px;
+    }
+
+    /* helper closed: no window is open */
+    .app .gone {
+      width: 404px;
+      max-width: 100%;
+      margin: 0 auto;
+      padding: 78px 26px 30px;
+      color: var(--ink-1);
+      text-align: center;
+    }
+
+    .app .gone-mark {
+      display: block;
+      width: 34px;
+      height: 34px;
+      margin: 0 auto 14px;
+      color: var(--ink-1);
+    }
+
+    .app .gone .label {
+      color: var(--ink-2);
+    }
+
+    .app .gone h3 {
+      margin: 8px 0 0;
+      color: var(--ink-1);
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+    }
+
+    .app .gone p {
+      max-width: 300px;
+      margin: 8px auto 0;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      line-height: 1.7;
+    }
+
+    .app .gone-actions {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 16px;
+    }
+
+    .app .gone .btn {
+      width: auto;
+      padding: 0 14px;
+    }
+
+    @media (max-width: 1120px) {
+      .work {
+        grid-template-columns: minmax(0, 1fr) 288px;
+      }
+
+      .rail {
+        position: static;
+        grid-column: 1 / -1;
+      }
+
+      .steps {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .rail-note {
+        display: none;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .hero {
+        grid-template-columns: 1fr;
+        align-items: start;
+      }
+
+      .work {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .notes {
+        max-width: 640px;
+      }
+
+      .steps {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .scope {
+        grid-template-columns: 1fr;
+        gap: 26px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .page {
+        padding: 16px 14px 26px;
+      }
+
+      .prefs {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .flow-tabs {
+        grid-template-columns: 1fr;
+      }
+
+      .viewport {
+        min-height: 0;
+        padding: 0;
+      }
+
+      .app .win {
+        width: 100%;
+      }
+
+      .app .card {
+        margin: 12px 6px;
+      }
+
+      .app .card.settings {
+        height: 590px;
+      }
+
+      .app .gone {
+        padding-top: 54px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="idmark">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="1" y="1" width="22" height="22" rx="6" fill="var(--ink-1)" />
+          <rect x="7" y="10.6" width="3" height="7" rx="1.2" fill="var(--paper)" />
+          <rect x="14" y="6.4" width="3" height="11.2" rx="1.2" fill="var(--paper)" />
+        </svg>
+        <span>Quota Tray</span>
+        <span class="idsep">/</span>
+        <span class="idsub">清理本机数据 · 交互原型</span>
+      </div>
+      <div class="prefs">
+        <span class="pref-label">确认框范围</span>
+        <div class="pseg mode-seg" role="radiogroup" aria-label="清理范围（预览）">
+          <button type="button" role="radio" aria-checked="true" data-mode-set="normal">普通模式</button>
+          <button type="button" role="radio" aria-checked="false" data-mode-set="portable">便携模式</button>
+        </div>
+        <span class="pref-label">系统外观</span>
+        <div class="pseg" role="radiogroup" aria-label="系统外观（预览）">
+          <button type="button" role="radio" aria-checked="true" data-theme-set="light">浅色</button>
+          <button type="button" role="radio" aria-checked="false" data-theme-set="dark">深色</button>
+        </div>
+        <label class="pcheck" title="每个流程的第一次清理会在 WebView2 步骤失败，用于查看错误态；重试会成功。">
+          <input type="checkbox" id="simFail" />
+          <span>模拟一次清理失败</span>
+        </label>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="kicker">Clear local data — path A selected</span>
+        <h1>同一个入口，<br />两种“清完”的方式。</h1>
+        <p class="lede">
+          从 <strong>Settings → App → Local data</strong> 出发。<strong>已选定方案 A · 一键 helper</strong>：确认后应用退出，
+          由独立进程按清单真正删除数据；下面保留 <strong>方案 B · 应用内就地重置</strong> 作为对照，它不删除目录。
+          顶部可切换<strong>普通模式</strong>与<strong>便携模式</strong>，确认框与范围说明随之更新（2026-12-27 两套范围均已确认）。
+        </p>
+      </div>
+      <div class="flow-tabs" role="radiogroup" aria-label="清理方案">
+        <button type="button" class="flow-tab is-on" role="radio" aria-checked="true" tabindex="0" data-flow="helper">
+          <span class="tab-top">
+            <span class="tab-letter">A</span>
+            <span class="tab-name">一键 helper</span>
+            <span class="tab-tag">已选定 · 删除目录</span>
+          </span>
+          <span class="tab-sub">确认 → 应用退出<br />独立 helper 清理 → 结果窗</span>
+        </button>
+        <button type="button" class="flow-tab" role="radio" aria-checked="false" tabindex="-1" data-flow="reset">
+          <span class="tab-top">
+            <span class="tab-letter">B</span>
+            <span class="tab-name">应用内就地重置</span>
+            <span class="tab-tag">应用保持打开</span>
+          </span>
+          <span class="tab-sub">确认 → 界面锁定原位清空<br />回到默认，应用保持打开</span>
+        </button>
+      </div>
+    </section>
+
+    <main class="work">
+      <aside class="rail" aria-label="流程步骤">
+        <div class="rail-head">
+          <span class="kicker">流程</span>
+          <button type="button" class="textbtn" data-action="replay">重播本流程</button>
+        </div>
+        <ol class="steps" id="steps"></ol>
+        <p class="rail-note">点步骤可以直接跳转；也可以只在右侧窗口里点击，按真实顺序走完整个流程。</p>
+      </aside>
+
+      <section class="bench" aria-label="交互演示区">
+        <div class="bench-bar">
+          <span class="bench-kicker" id="stageKicker"></span>
+          <span class="bench-flag">HTML 原型 · 不执行真实清理</span>
+        </div>
+        <div class="viewport" id="viewport"></div>
+      </section>
+
+      <aside class="notes" aria-label="步骤说明">
+        <div class="notes-head">
+          <span class="kicker">此刻发生什么</span>
+          <span class="notes-no" id="noteIndex"></span>
+        </div>
+        <h2 class="notes-title" id="noteTitle"></h2>
+        <div class="notes-body" id="noteBody"></div>
+        <div id="noteAlert"></div>
+        <dl class="facts" id="facts"></dl>
+      </aside>
+    </main>
+
+    <section class="compare" aria-labelledby="compareTitle">
+      <span class="kicker">Side by side</span>
+      <h2 class="section-title" id="compareTitle">差别集中在按下确认之后</h2>
+      <div class="table-wrap">
+        <table class="ctable">
+          <colgroup>
+            <col class="dim" />
+            <col />
+            <col />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">维度</th>
+              <th scope="col"><span class="th-tag">A</span>一键 helper</th>
+              <th scope="col"><span class="th-tag">B</span>应用内就地重置</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">应用进程</th>
+              <td>确认后关闭全部窗口并退出；清理完成后由用户选择是否重新打开。</td>
+              <td>始终保持打开；清理期间界面锁定，完成后自动重载为默认状态。</td>
+            </tr>
+            <tr>
+              <th scope="row">谁在清理</th>
+              <td>独立 helper 进程。先等主程序退出，释放文件锁，再开始删除。</td>
+              <td>当前进程。先停 poller 与新写入，再调用 WebView2 API，并清空内存与磁盘内容。</td>
+            </tr>
+            <tr>
+              <th scope="row">清除方式</th>
+              <td>删除应用数据目录、WebView2 profile 与 HKCU 启动项；保留 exe 与 <code>portable.dat</code>。</td>
+              <td>逐项清空并重置凭证、缓存、设置；WebView2 调 <code>ClearBrowsingDataAll</code> 清浏览数据。</td>
+            </tr>
+            <tr>
+              <th scope="row">磁盘结果</th>
+              <td>数据目录与 WebView2 profile 被真正删除；未删掉的项目会在结果窗里点名。</td>
+              <td>目录保留；可能留下默认设置文件、空目录与 WebView2 缓存槽位，不能承诺零残留。</td>
+            </tr>
+            <tr>
+              <th scope="row">结束后</th>
+              <td>停在 helper 结果窗：<code>Close</code> 结束，<code>Open Quota Tray</code> 重新启动；下次启动是全新配置。</td>
+              <td>自动展示默认设置并提示 <code>Local data was reset.</code>；主面板与托盘继续运行。</td>
+            </tr>
+            <tr>
+              <th scope="row">失败怎么呈现</th>
+              <td>结果窗列出未删除项，提供 <code>Try again</code>；关闭 helper 后程序仍未运行。</td>
+              <td>错误对话框说明已清与未清项；关闭后 <code>Local data</code> 下方保留未完成提示，可重试。</td>
+            </tr>
+            <tr>
+              <th scope="row">主要难点</th>
+              <td>helper 如何可靠启动并等待父进程退出；锁文件与权限错误必须逐项如实回报。</td>
+              <td>异步清理 API 的完成与失败判定；清完后全量重建内存状态并重载窗口，防止旧状态被写回。</td>
+            </tr>
+            <tr>
+              <th scope="row">更适合</th>
+              <td>想让磁盘上不再留下 Quota Tray 数据，愿意多点一次“重新打开”。</td>
+              <td>只想一键恢复初始状态，不希望应用退出，并接受目录与少量文件留下。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="scope" aria-label="范围与备注">
+      <div class="scope-col">
+        <span class="kicker">范围 · 普通模式（已确认）</span>
+        <h2>清什么，不清什么</h2>
+        <dl class="scope-list">
+          <div>
+            <dt>删除 / 清空</dt>
+            <dd><code>%APPDATA%\QuotaTray</code>（含 <code>shared\</code>）、<code>%LOCALAPPDATA%\com.shawnqi.quotatray</code>、<code>HKCU\…\Run</code> 下的 <code>QuotaTray</code> 值。</dd>
+          </div>
+          <div>
+            <dt>保留</dt>
+            <dd><code>QuotaTray.exe</code>、<code>portable.dat</code>（便携模式）、<code>%USERPROFILE%\.kimi-code</code> 以及其他目录。</dd>
+          </div>
+          <div>
+            <dt>共用账号</dt>
+            <dd><code>shared\</code> 里的 DeepSeek 凭证与其他 Quota Tray 构建共用。两种方案都会让它需要重新登录，所以确认框里必须写明。</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="scope-col">
+        <span class="kicker">范围 · 便携模式（2026-12-27 已确认）</span>
+        <h2>只按白名单删，不整目录删</h2>
+        <dl class="scope-list">
+          <div>
+            <dt>清理（exe 同级）</dt>
+            <dd><code>settings.json</code>、<code>deepseek-credentials.json</code>、<code>deepseek-endpoints.json</code>、<code>deepseek-models.json</code>、<code>kimi-usage.json</code>、<code>deepseek-cache.json</code>、<code>webview.log</code>，以及原子写入可能遗留的 <code>&lt;上述文件名&gt;.tmp-&lt;pid&gt;</code>。</dd>
+          </div>
+          <div>
+            <dt>清理（账户共享）</dt>
+            <dd><code>%LOCALAPPDATA%\com.shawnqi.quotatray</code>，即 WebView2 profile（<code>EBWebView</code> 等浏览器缓存）与 <code>login-profile-cleanup.v1</code> 标记。它跟着 Windows 账户走，同一账户下使用同一应用标识的 Quota Tray 副本共用；其他副本只是重建缓存，不受其自身设置或凭证影响。</dd>
+          </div>
+          <div>
+            <dt>条件清理</dt>
+            <dd><code>HKCU\…\Run</code> 的 <code>QuotaTray</code> 值仅在它指向当前 exe 时删除；指向其他 exe、无法解析或不存在时不删，避免误删其他副本的自启。</dd>
+          </div>
+          <div>
+            <dt>保留</dt>
+            <dd>exe 同级的 <code>QuotaTray.exe</code>、<code>portable.dat</code>、其他无关文件；<code>%APPDATA%\QuotaTray</code>（正常模式数据，便携模式本身不写入）；<code>%USERPROFILE%\.kimi-code</code>。</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="scope-col">
+        <span class="kicker">原型假设与实现备注</span>
+        <h2>看 Demo 时请留意</h2>
+        <ul class="scope-notes">
+          <li><strong>模式切换：</strong>顶部“确认框范围”切换普通 / 便携，确认框会换成对应的删除与保留清单（也可用 <code>?mode=portable</code> 直接打开）。两套范围以 HANDOFF 2026-12-27 的确认结果为准。</li>
+          <li><strong>启动项：</strong>普通模式移除 <code>QuotaTray</code> 启动项；便携模式只在它指向当前 exe 时移除。两者都与清理后默认“开机自启关闭”一致。</li>
+          <li><strong>失败模拟：</strong>右上角开关让每个流程的第一次清理在 WebView2 步骤失败，用来检查错误态；<code>Try again</code> 会成功。生产实现必须真实地报告失败，不能照搬演示里的固定成功。</li>
+          <li><strong>范围与文案：</strong>正式实现以 <code>PLAN.md</code> 与确认过的范围为准。本页只是交互原型：不执行清理、不读写注册表、不读取任何凭证。</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer class="pagefoot">
+      <span>Quota Tray · 清理本机数据交互原型 · 2026-12-27</span>
+      <span>窗口沿用 E 版 token 与设置窗布局；界面保持英文，数值为示例。</span>
+    </footer>
+  </div>
+  <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const params = new URLSearchParams(location.search);
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const SPEED = reduceMotion ? 0.12 : 1;
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, Math.round(ms * SPEED)));
+
+      // Sample "current" state before cleanup vs the defaults after it. Kimi is
+      // never touched: its credential comes from ~/.kimi-code, not app data.
+      const SAMPLE = Object.freeze({
+        theme: 'system',
+        interval: '30',
+        autoStart: true,
+        ds: true,
+        kimiVersion: '0.39.1',
+        kimiCredential: 'OAuth token · expires 17:20',
+        appVersion: '1.0.11',
+      });
+      const DEFAULTS = Object.freeze({ ...SAMPLE, interval: '5', autoStart: false, ds: false });
+
+      const HELPER_STEPS = Object.freeze([
+        { label: 'Wait for Quota Tray to exit', active: 'Waiting…', ms: 850 },
+        { label: 'Remove settings, credentials and caches', active: 'Removing…', ms: 950 },
+        { label: 'Delete the WebView2 profile', active: 'Deleting…', ms: 1100 },
+        { label: 'Remove the startup entry', active: 'Removing…', ms: 650 },
+      ]);
+      const RESET_STEPS = Object.freeze([
+        { label: 'Pause refreshes and new writes', active: 'Pausing…', ms: 350 },
+        { label: 'Clear saved DeepSeek credentials', active: 'Clearing…', ms: 500 },
+        { label: 'Clear WebView2 browsing data', active: 'Clearing…', ms: 1250 },
+        { label: 'Clear caches and reset settings', active: 'Resetting…', ms: 700 },
+        { label: 'Remove the startup entry', active: 'Removing…', ms: 400 },
+        { label: 'Reload windows with defaults', active: 'Reloading…', ms: 450 },
+      ]);
+      const HELPER_FAIL_AT = 2; // the WebView2 profile
+      const RESET_FAIL_AT = 2; // ClearBrowsingDataAll
+
+      const STEPS = {
+        helper: [
+          { title: '入口', sub: 'Settings → App' },
+          { title: '确认', sub: '初始焦点 Cancel' },
+          { title: '清理中（helper）', sub: '主程序退出后动手' },
+          { title: '结果', sub: 'Close 或重新打开' },
+        ],
+        reset: [
+          { title: '入口', sub: 'Settings → App' },
+          { title: '确认', sub: '初始焦点 Cancel' },
+          { title: '重置中（界面锁定）', sub: '应用保持打开' },
+          { title: '回到默认', sub: '应用仍在托盘运行' },
+        ],
+      };
+
+      const STEP_OF = {
+        helper: { entry: 0, confirm: 1, progress: 2, result: 3, closed: 3, fresh: 3 },
+        reset: { entry: 0, confirm: 1, progress: 2, error: 2, defaults: 3 },
+      };
+
+      const NOTES = {
+        helper: [
+          {
+            title: '入口：App 分区里的本地数据块',
+            body: `<p>沿用现有 Settings 窗口与 <code>App</code> 分区。在版本检查下方新增 <code>Local data</code> 小块：一句范围说明，加一个次按钮 <code>Clear local data…</code>。省略号表示后面还有确认，点一下不会开始清理。</p>
+              <ul class="points">
+                <li><strong>说明写清范围与保留项：</strong>设置、已保存的登录、缓存与启动项会被删，程序本体保留。</li>
+                <li><strong>与 <code>Sign in… / Clear</code> 分开：</strong>后者只清 DeepSeek 凭证，不是“清空本机数据”。</li>
+              </ul>`,
+          },
+          {
+            title: '确认：一次讲清范围，初始焦点落在 Cancel',
+            body: `<p>点击后在设置窗口上盖一层确认对话框：上半部列出会被删除的内容，下半部列出明确保留的 <code>QuotaTray.exe</code> 与 <code>~/.kimi-code</code>。范围随模式切换（顶部“确认框范围”）：便携模式只删 exe 旁白名单文件、共享 WebView2 profile 与指向当前 exe 的启动项。</p>
+              <ul class="points">
+                <li><strong>提前说明应用会退出：</strong>确认按钮写成 <code>Clear data and exit</code>，与普通的应用内操作区分开。</li>
+                <li><strong>点名共用状态：</strong>普通模式的 <code>shared\\</code> 随 <code>%APPDATA%\\QuotaTray</code> 一起删除，其他 Quota Tray 构建需要重新登录；便携模式的 WebView2 profile 与同一 Windows 账户下的其他副本共用，它们只会重建缓存。</li>
+                <li><strong>初始焦点在 <code>Cancel</code>：</strong><code>Esc</code> 或点遮罩都能取消；取消不产生任何写入或删除。</li>
+              </ul>`,
+          },
+          {
+            title: '清理：主程序退出，helper 接手',
+            body: `<p>确认后，主程序先关闭全部窗口、停止 poller 并退出，释放单实例 mutex、日志与 WebView2 文件锁。独立 helper 等主进程退出后，再按清单逐项删除。</p>
+              <ul class="points">
+                <li><strong>单独的结果窗口：</strong>等待退出 → 删设置、凭证和缓存 → 删 WebView2 profile → 删启动项。应用窗口此时已不在。</li>
+                <li><strong>只能有一个写入者：</strong>helper 不能和正在运行的主进程同时写同一批文件；等待退出与超时都要有明确上限。</li>
+                <li><strong>失败不吞掉：</strong>失败项留在结果窗里并允许重试，绝不把未删完显示成“已清除”。</li>
+              </ul>`,
+          },
+          {
+            title: '结果：应用已退出，可选择重新打开',
+            body: `<p>helper 的同一窗口切到结果态：列出已删除的项目，确认 <code>QuotaTray.exe</code> 仍保留。<code>Close</code> 结束 helper；<code>Open Quota Tray</code> 重新启动程序。</p>
+              <ul class="points">
+                <li><strong>数据目录被真正删除：</strong>这是两种方案里磁盘上更彻底的那个；结束后没有 Quota Tray 进程在运行，除非用户选择重新打开。</li>
+                <li><strong>重新打开是全新用户：</strong>默认设置、DeepSeek 未配置、自启关闭；Kimi 仍从 <code>~/.kimi-code</code> 读到原凭证，它不属于 Quota Tray 的数据。</li>
+                <li><strong>失败分支：</strong>未删除的项目单独标出，保留 <code>Try again</code> 与 <code>Close</code>；关闭时如实说明仍有残留。</li>
+              </ul>`,
+          },
+        ],
+        reset: [
+          {
+            title: '入口：同一个位置，同一种确认习惯',
+            body: `<p>入口、按钮位置与范围说明和方案 A 相同。差别从确认之后开始：应用不退出，数据由当前进程就地清理，界面随后回到默认。</p>
+              <ul class="points">
+                <li><strong>页面结构不变：</strong>用户不需要在点按钮前先理解“清理方式”。</li>
+                <li><strong>仍先进入确认：</strong>不会单击即重置；范围变化时先改的是确认框，不是入口。</li>
+              </ul>`,
+          },
+          {
+            title: '确认：同样的清单，多一句“不会删目录”',
+            body: `<p>确认框仍逐项列出清理范围与保留项（范围随顶部模式切换），但必须诚实说明：这是 in-place reset，数据目录不会被删除，部分文件和 WebView2 缓存槽位可能留下。</p>
+              <ul class="points">
+                <li><strong>确认按钮写 <code>Reset local data</code>：</strong>不写“删除”或“抹除”，避免把清空内容说成删盘。</li>
+                <li><strong><code>Cancel</code> 仍是初始焦点：</strong><code>Esc</code> 或点遮罩取消，零改动。</li>
+                <li><strong>共用状态同样被清空：</strong>普通模式的 <code>shared\\</code> 共用凭证会让其他构建需要重新登录；便携模式的共享 WebView2 profile 同样被清。</li>
+              </ul>`,
+          },
+          {
+            title: '重置：窗口保持打开，界面锁定后原地清空',
+            body: `<p>同一个窗口里显示阻塞式进度层，设置项不再响应操作。先停轮询与写入，再清凭证、调 <code>ICoreWebView2Profile2::ClearBrowsingDataAll</code> 清浏览数据、清缓存并重置设置、移除启动项，最后重载界面。</p>
+              <ul class="points">
+                <li><strong>WebView2 清理是异步的：</strong>必须等它确认完成；失败就停在错误态，不能把超时或异常当成功。</li>
+                <li><strong>内外一起清：</strong>除了磁盘与浏览数据，还要清掉内存里的 last-good、缓存、登录状态和设置快照；否则下一次刷新或保存会把旧状态写回来。</li>
+                <li><strong>失败对话框说明部分完成：</strong>已清与未清项分开写；关闭后 <code>Local data</code> 下方留下未完成提示，可再次尝试。</li>
+              </ul>`,
+          },
+          {
+            title: '完成：应用没退出，只是回到了初始状态',
+            body: `<p>重载后窗口使用默认值：System 主题、5 分钟刷新、自启关闭、DeepSeek 未配置；顶部出现一次性提示 <code>Local data was reset.</code>。主面板、托盘 tooltip 与 poller 也一起以空缓存回到默认。</p>
+              <ul class="points">
+                <li><strong>Kimi 不受影响：</strong>它仍从 <code>~/.kimi-code</code> 读取；DeepSeek 需要重新 <code>Sign in…</code> 或粘贴凭证。</li>
+                <li><strong>目录仍然在：</strong>可能留下空目录、默认设置文件与 WebView2 profile 缓存槽位；适合“恢复初始状态”，不适合承诺“抹掉磁盘痕迹”。</li>
+                <li><strong>应用继续运行：</strong>不需要重新打开，托盘图标和主面板直接可用，只是状态全新。</li>
+              </ul>`,
+          },
+        ],
+      };
+
+      let state = {
+        flow: params.get('flow') === 'reset' ? 'reset' : 'helper',
+        mode: params.get('mode') === 'portable' ? 'portable' : 'normal',
+        theme: params.get('theme') === 'dark' ? 'dark' : 'light',
+        simulateFail: params.get('fail') === '1',
+        helper: newHelperState(),
+        reset: newResetState(),
+      };
+      let runId = 0;
+
+      const viewport = document.getElementById('viewport');
+      const stepsEl = document.getElementById('steps');
+      const stageKicker = document.getElementById('stageKicker');
+      const noteIndex = document.getElementById('noteIndex');
+      const noteTitle = document.getElementById('noteTitle');
+      const noteBody = document.getElementById('noteBody');
+      const noteAlert = document.getElementById('noteAlert');
+      const factsEl = document.getElementById('facts');
+      const failBox = document.getElementById('simFail');
+      const announcer = document.getElementById('announcer');
+
+      function newHelperState() {
+        return { screen: 'entry', data: { ...SAMPLE }, outcome: null, failedOnce: false };
+      }
+
+      function newResetState() {
+        return { screen: 'entry', data: { ...SAMPLE }, banner: false, failedOnce: false, partial: false };
+      }
+
+      function announce(text) {
+        announcer.textContent = text;
+      }
+
+      /* ---------- static mock views ---------- */
+      function settingsView(data, opts = {}) {
+        const overlay = opts.overlay || '';
+        const banner = opts.banner
+          ? `<div class="reset-banner" role="status">
+              <div class="reset-banner-copy"><strong>Local data was reset.</strong><span>Defaults restored. Quota Tray is still running.</span></div>
+              <button type="button" class="btn" data-action="dismiss-banner">Dismiss</button>
+            </div>`
+          : '';
+        const themeSeg = ['system', 'light', 'dark']
+          .map(
+            (v) =>
+              `<label><input type="radio" name="mock-theme" value="${v}" ${data.theme === v ? 'checked' : ''} disabled /><span class="seg-item">${v[0].toUpperCase() + v.slice(1)}</span></label>`,
+          )
+          .join('');
+        const intervalSeg = ['1', '5', '10', '30']
+          .map(
+            (v) =>
+              `<label><input type="radio" name="mock-interval" value="${v}" ${String(data.interval) === v ? 'checked' : ''} disabled /><span class="seg-item">${v} min</span></label>`,
+          )
+          .join('');
+        const dsValue = data.ds ? 'Configured' : 'Not configured';
+        const partialNote = opts.partialNote
+          ? '<div class="note bad local-bad" role="status">The last reset did not finish. Some local data may remain.</div>'
+          : '';
+        return `<div class="app"><div class="win"><div class="card settings">
+          <div class="base"${overlay ? ' inert' : ''}>
+            <div class="hdr">
+              <div class="hdr-top">
+                <span class="brand">Quota Tray Settings</span>
+                <button type="button" class="chrome-close" disabled aria-hidden="true" tabindex="-1">&#10005;</button>
+              </div>
+            </div>
+            <div class="pane" id="app-settings-pane" tabindex="-1">
+              ${banner}
+              <div class="label">Theme</div>
+              <div class="seg" inert>${themeSeg}</div>
+              <div class="label" style="margin-top:18px">Refresh interval</div>
+              <div class="seg" inert>${intervalSeg}</div>
+              <label class="switch-row" inert>
+                <span class="row-label">Launch at Windows startup</span>
+                <input type="checkbox" ${data.autoStart ? 'checked' : ''} disabled />
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <div class="sect">
+                <div class="label">Kimi</div>
+                <div class="row"><div class="row-main"><span class="row-label">CLI version</span><span class="row-value muted">${data.kimiVersion}</span></div></div>
+                <div class="row"><div class="row-main"><span class="row-label">Credential</span><span class="row-value muted">${data.kimiCredential}</span></div></div>
+              </div>
+              <div class="sect">
+                <div class="label">DeepSeek</div>
+                <div class="row"><div class="row-main"><span class="row-label">API key</span><span class="row-value muted">${dsValue}</span></div></div>
+                <div class="row"><div class="row-main"><span class="row-label">Usage token</span><span class="row-value muted">${dsValue}</span></div></div>
+                <div class="actions">
+                  <button type="button" class="btn" disabled>Sign in…</button>
+                  <button type="button" class="btn" disabled>Clear</button>
+                </div>
+                <details class="more" inert>
+                  <summary>Paste a credential instead</summary>
+                  <label class="cred-field"><span class="row-label">API key</span><input type="password" placeholder="Verified before it is saved" disabled autocomplete="off" /></label>
+                  <label class="cred-field"><span class="row-label">Usage token</span><input type="password" placeholder="JSON.parse(localStorage.userToken).value" disabled autocomplete="off" /></label>
+                  <button type="button" class="btn" disabled>Save credentials</button>
+                </details>
+              </div>
+              <div class="sect">
+                <div class="label">App</div>
+                <div class="row"><div class="row-main"><span class="row-label">Quota Tray</span><span class="row-value muted">${data.appVersion}</span></div></div>
+                <div class="update-actions"><button type="button" class="btn" disabled>Check for updates</button></div>
+                <div class="note">Up to date.</div>
+                <div class="local-data">
+                  <div class="label">Local data</div>
+                  <div class="note">Settings, saved sign-ins, caches and the startup entry on this PC. Quota Tray stays installed.</div>
+                  <button type="button" class="btn local-btn" id="open-local" data-action="open-clear">Clear local data…</button>
+                  ${partialNote}
+                </div>
+              </div>
+            </div>
+            <div class="footer"><button type="button" class="btn" disabled>Save settings</button></div>
+          </div>
+          ${overlay}
+        </div></div></div>`;
+      }
+
+      function dialogWrap(inner, opts = {}) {
+        const role = opts.role || 'dialog';
+        return `<div class="overlay"${opts.scrim ? ` data-scrim="${opts.scrim}"` : ''}>
+          <div class="dialog" role="${role}" aria-modal="true" aria-labelledby="dialog-title"${opts.busy ? ' aria-busy="true"' : ''} tabindex="-1">${inner}</div>
+        </div>`;
+      }
+
+      function confirmOverlay(kind) {
+        const helper = kind === 'helper';
+        const portable = state.mode === 'portable';
+        const removed = portable
+          ? [
+              'These app files beside <code>QuotaTray.exe</code>: <code>settings.json</code>, <code>deepseek-credentials.json</code>, <code>deepseek-endpoints.json</code>, <code>deepseek-models.json</code>, <code>kimi-usage.json</code>, <code>deepseek-cache.json</code>, <code>webview.log</code>, and atomic-write leftovers named <code>&lt;one of those&gt;.tmp-&lt;pid&gt;</code>',
+              'WebView2 browsing data for Quota Tray (<code>%LOCALAPPDATA%\\com.shawnqi.quotatray</code>)',
+              'The <code>QuotaTray</code> startup entry, only if it points to this copy',
+            ]
+          : [
+              'Settings and window preferences',
+              'Saved DeepSeek credentials',
+              'Cached quota and usage data',
+              'WebView2 browsing data for Quota Tray',
+              'The <code>QuotaTray</code> startup entry',
+            ];
+        const kept = portable
+          ? [
+              '<code>QuotaTray.exe</code> and <code>portable.dat</code>',
+              'Other files beside the exe and <code>%APPDATA%\\QuotaTray</code> (normal-mode data)',
+              'Kimi Code CLI data in <code>%USERPROFILE%\\.kimi-code</code>',
+            ]
+          : [
+              '<code>QuotaTray.exe</code>',
+              'Kimi Code CLI data in <code>%USERPROFILE%\\.kimi-code</code>',
+            ];
+        const intro = helper
+          ? "Remove Quota Tray's local data for this Windows user. Quota Tray closes first; a helper finishes the cleanup. <code>QuotaTray.exe</code> stays installed."
+          : "Clear Quota Tray's local data for this Windows user. Quota Tray stays open and returns to defaults.";
+        const caution = helper
+          ? ''
+          : '<div class="caution">Files are cleared in place. Data folders and some files may remain on disk.</div>';
+        const sharedNote = portable
+          ? '<p class="dnote">The WebView2 profile is shared by other Quota Tray copies under this Windows account. They rebuild their cache on the next start; their own settings and credentials are not touched.</p>'
+          : '<p class="dnote">Shared sign-in data in <code>%APPDATA%\\QuotaTray\\shared</code> is included. Other Quota Tray builds will need to sign in again.</p>';
+        return dialogWrap(
+          `<div class="label">Local data</div>
+          <h3 id="dialog-title">${helper ? 'Clear local data?' : 'Reset local data?'}</h3>
+          <p class="lede-s">${intro}</p>
+          <div class="field-label">${helper ? 'This will remove' : 'This will be cleared'}</div>
+          <ul class="dlist">${removed.map((t) => `<li>${t}</li>`).join('')}</ul>
+          ${caution}
+          ${sharedNote}
+          <div class="field-label">Kept</div>
+          <ul class="dlist keep">${kept.map((t) => `<li>${t}</li>`).join('')}</ul>
+          <div class="dialog-actions">
+            <button type="button" class="btn" data-action="cancel-dialog">Cancel</button>
+            <button type="button" class="btn primary" data-action="${helper ? 'confirm-helper' : 'confirm-reset'}">${helper ? 'Clear data and exit' : 'Reset local data'}</button>
+          </div>`,
+          { scrim: 'cancel' },
+        );
+      }
+
+      function progressBody(steps, note) {
+        const rows = steps
+          .map(
+            (step, i) =>
+              `<li data-i="${i}"${i === 0 ? ' class="is-active"' : ''}><span class="p-mark" aria-hidden="true"></span><span class="p-text">${step.label}</span><span class="p-state">${i === 0 ? step.active : 'Waiting'}</span></li>`,
+          )
+          .join('');
+        return `<div class="bar pbar" id="progress-bar" role="progressbar" aria-label="Cleanup progress" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="0"><i style="width:0%"></i></div>
+          <ul class="plist" id="progress-list">${rows}</ul>
+          <p class="dnote">${note}</p>`;
+      }
+
+      function helperProgressView() {
+        return `<div class="app"><div class="win"><div class="card helper"><div class="base">
+          <div class="hdr"><div class="hdr-top"><span class="brand">Quota Tray</span><span class="stamp">Local data</span></div></div>
+          <div class="helper-body" id="progress-focus" tabindex="-1" role="region" aria-label="Cleaning up local data">
+            <div class="label">Local data · Helper</div>
+            <h3>Clearing local data…</h3>
+            <p class="helper-lead">Quota Tray is closing. This helper removes its local data once the app has exited.</p>
+            ${progressBody(HELPER_STEPS, 'The helper waits until the app has exited, then deletes files that were locked while it was running.')}
+          </div>
+        </div></div></div></div>`;
+      }
+
+      function helperResultView(failed) {
+        const rows = failed
+          ? '<li>Settings, credentials and caches — removed</li><li>The startup entry — removed</li><li class="bad">WebView2 profile — could not be removed (in use or access denied)</li>'
+          : '<li>Settings, credentials and caches — removed</li><li>WebView2 profile — removed</li><li>The startup entry — removed</li>';
+        return `<div class="app"><div class="win"><div class="card helper"><div class="base">
+          <div class="hdr"><div class="hdr-top"><span class="brand">Quota Tray</span><span class="stamp">Local data</span></div></div>
+          <div class="helper-body" id="helper-result" tabindex="-1" role="region" aria-label="${failed ? 'Cleanup incomplete' : 'Local data cleared'}">
+            <div class="label">Local data · ${failed ? 'Incomplete' : 'Done'}</div>
+            <h3>${failed ? 'Cleanup incomplete' : 'Local data cleared'}</h3>
+            <p class="helper-lead">${failed ? 'Some local data could not be removed. Quota Tray is still installed.' : 'Quota Tray is still installed. It will start with defaults next time.'}</p>
+            <div class="field-label">${failed ? 'Result' : 'Removed'}</div>
+            <ul class="rlist">${rows}</ul>
+            <p class="dnote">${failed ? 'Try again, or close the helper. Data that could not be removed stays on this PC.' : 'Kimi Code CLI data in <code>%USERPROFILE%\\.kimi-code</code> was not touched.'}</p>
+            <div class="helper-actions">
+              <button type="button" class="btn" data-action="helper-close">Close</button>
+              <button type="button" class="btn primary" data-action="${failed ? 'helper-retry' : 'helper-open'}">${failed ? 'Try again' : 'Open Quota Tray'}</button>
+            </div>
+          </div>
+        </div></div></div></div>`;
+      }
+
+      function resetProgressOverlay() {
+        const inner = `<div class="label">Local data · In-place reset</div>
+          <h3 id="dialog-title">Resetting local data…</h3>
+          <p class="lede-s">Quota Tray stays open. Keep this window in front until the reset finishes.</p>
+          ${progressBody(RESET_STEPS, 'Settings and windows reload with defaults when this finishes. The app does not exit.')}`;
+        return dialogWrap(inner, { busy: true });
+      }
+
+      function resetErrorOverlay() {
+        const inner = `<div class="label">Local data</div>
+          <h3 id="dialog-title">Reset incomplete</h3>
+          <p class="lede-s">WebView2 did not confirm that its browsing data was cleared. Quota Tray is still running.</p>
+          <div class="caution alert">Saved DeepSeek credentials were cleared. Settings, caches and the startup entry were not reset.</div>
+          <div class="dialog-actions">
+            <button type="button" class="btn" data-action="reset-close-error">Close</button>
+            <button type="button" class="btn primary" data-action="reset-retry">Try again</button>
+          </div>`;
+        return dialogWrap(inner, { role: 'alertdialog' });
+      }
+
+      function goneView(failed) {
+        return `<div class="app"><div class="gone" id="helper-closed" tabindex="-1" role="region" aria-label="Helper closed">
+          <svg class="gone-mark" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="1" y="1" width="22" height="22" rx="6" fill="currentColor" />
+            <rect x="7" y="10.6" width="3" height="7" rx="1.2" fill="var(--paper)" />
+            <rect x="14" y="6.4" width="3" height="11.2" rx="1.2" fill="var(--paper)" />
+          </svg>
+          <div class="label">Helper closed</div>
+          <h3>Quota Tray is not running.</h3>
+          <p>${failed ? 'Cleanup was incomplete. Remaining local data stays on this PC.' : 'Local data was removed and Quota Tray is still installed. Open it again whenever you need it.'}</p>
+          <div class="gone-actions">
+            <button type="button" class="btn" data-action="replay">Replay</button>
+            <button type="button" class="btn primary" data-action="helper-open">Open Quota Tray</button>
+          </div>
+        </div></div>`;
+      }
+
+      function viewportHtml(flow, screen) {
+        if (flow === 'helper') {
+          switch (screen) {
+            case 'entry':
+              return settingsView(state.helper.data, {});
+            case 'confirm':
+              return settingsView(state.helper.data, { overlay: confirmOverlay('helper') });
+            case 'progress':
+              return helperProgressView();
+            case 'result':
+              return helperResultView(state.helper.outcome === 'failure');
+            case 'closed':
+              return goneView(state.helper.outcome === 'failure');
+            case 'fresh':
+              return settingsView(state.helper.data, {});
+          }
+        } else {
+          const r = state.reset;
+          switch (screen) {
+            case 'entry':
+              return settingsView(r.data, { partialNote: r.partial });
+            case 'confirm':
+              return settingsView(r.data, { overlay: confirmOverlay('reset') });
+            case 'progress':
+              return settingsView(r.data, { overlay: resetProgressOverlay() });
+            case 'error':
+              return settingsView(r.data, { overlay: resetErrorOverlay() });
+            case 'defaults':
+              return settingsView(r.data, { banner: r.banner });
+          }
+        }
+        return '';
+      }
+
+      /* ---------- review chrome ---------- */
+      function renderSteps(flow, stepIdx) {
+        stepsEl.innerHTML = STEPS[flow]
+          .map(
+            (s, i) =>
+              `<li><button type="button" class="step${i === stepIdx ? ' is-on' : ''}" data-step="${i}"${i === stepIdx ? ' aria-current="step"' : ''}>
+                <span class="step-no">0${i + 1}</span>
+                <span class="step-txt"><span class="step-title">${s.title}</span><span class="step-sub">${s.sub}</span></span>
+              </button></li>`,
+          )
+          .join('');
+        stageKicker.textContent = `方案 ${flow === 'helper' ? 'A' : 'B'} · 步骤 ${stepIdx + 1} / 4`;
+        noteIndex.textContent = `0${stepIdx + 1} / 04`;
+      }
+
+      function dynamicAlert(flow, screen) {
+        if (flow === 'helper') {
+          const failed = state.helper.outcome === 'failure';
+          if (failed && (screen === 'result' || screen === 'closed' || screen === 'fresh')) {
+            return '当前在失败分支：WebView2 profile 未能删除，其余项目已处理。helper 还开着时可以点 <code>Try again</code>；模拟开关只影响当前流程实例的第一次尝试。';
+          }
+          return '';
+        }
+        const r = state.reset;
+        if (screen === 'error') {
+          return '当前在失败分支：WebView2 浏览数据未清，凭证已清，但设置、缓存和启动项没有重置。';
+        }
+        if (screen === 'entry' && r.partial) {
+          return '上次重置未完成：凭证已清，其余仍是旧值。<code>Local data</code> 下方的提示会保留到下一次重置成功。';
+        }
+        return '';
+      }
+
+      function dynamicFacts(flow, screen) {
+        if (flow === 'helper') {
+          const h = state.helper;
+          const failed = h.outcome === 'failure';
+          if (screen === 'entry') {
+            return [['应用进程', '运行中'], ['数据', '尚未改动'], ['入口', 'Settings → App']];
+          }
+          if (screen === 'confirm') {
+            return [['应用进程', '运行中'], ['数据', '尚未改动'], ['初始焦点', 'Cancel']];
+          }
+          if (screen === 'progress') {
+            return [['应用进程', '正在退出 / 已退出'], ['执行者', '独立 helper 进程'], ['主窗口', '已关闭']];
+          }
+          if (screen === 'result') {
+            return [['应用进程', '已退出'], ['helper', '等待选择'], ['数据目录', failed ? '部分保留' : '已删除']];
+          }
+          if (screen === 'closed') {
+            return [['应用进程', '未运行'], ['helper', '已关闭'], ['数据目录', failed ? '部分保留' : '已删除']];
+          }
+          if (screen === 'fresh') {
+            return [['应用进程', '已重新启动'], ['设置', '全部为默认值'], ['DeepSeek', '未配置']];
+          }
+        }
+
+        const r = state.reset;
+        if (screen === 'entry') {
+          return r.partial
+            ? [['应用进程', '保持运行'], ['上次重置', '未完成'], ['DeepSeek', '凭证已清']]
+            : [['应用进程', '运行中'], ['数据', '尚未改动'], ['入口', 'Settings → App']];
+        }
+        if (screen === 'confirm') {
+          return [['应用进程', '运行中'], ['数据', '尚未改动'], ['初始焦点', 'Cancel']];
+        }
+        if (screen === 'progress') {
+          return [['应用进程', '保持打开'], ['执行者', '当前进程'], ['界面', '阻塞式进度层']];
+        }
+        if (screen === 'error') {
+          return [['应用进程', '保持打开'], ['WebView2', '未清（失败）'], ['设置', '部分仍为旧值']];
+        }
+        if (screen === 'defaults') {
+          return [['应用进程', '仍在托盘运行'], ['设置', '已回到默认值'], ['数据目录', '保留，可能有余留']];
+        }
+        return [];
+      }
+
+      function renderNotes(flow, stepIdx, screen) {
+        const note = NOTES[flow][stepIdx];
+        noteTitle.textContent = note.title;
+        noteBody.innerHTML = note.body;
+        const alert = dynamicAlert(flow, screen);
+        noteAlert.innerHTML = alert ? `<div class="note-alert">${alert}</div>` : '';
+        factsEl.innerHTML = dynamicFacts(flow, screen)
+          .map(([k, v]) => `<div class="fact"><dt>${k}</dt><dd>${v}</dd></div>`)
+          .join('');
+      }
+
+      function updateTabs() {
+        document.querySelectorAll('.flow-tab').forEach((btn) => {
+          const on = btn.dataset.flow === state.flow;
+          btn.classList.toggle('is-on', on);
+          btn.setAttribute('aria-checked', String(on));
+          btn.tabIndex = on ? 0 : -1;
+        });
+      }
+
+      function updateThemeUI() {
+        document.documentElement.dataset.theme = state.theme;
+        document.querySelectorAll('[data-theme-set]').forEach((btn) => {
+          const on = btn.dataset.themeSet === state.theme;
+          btn.classList.toggle('is-on', on);
+          btn.setAttribute('aria-checked', String(on));
+          btn.tabIndex = on ? 0 : -1;
+        });
+      }
+
+      function updateModeUI() {
+        document.querySelectorAll('[data-mode-set]').forEach((btn) => {
+          const on = btn.dataset.modeSet === state.mode;
+          btn.classList.toggle('is-on', on);
+          btn.setAttribute('aria-checked', String(on));
+          btn.tabIndex = on ? 0 : -1;
+        });
+      }
+
+      function setMode(mode) {
+        if (mode !== 'normal' && mode !== 'portable') return;
+        if (state.mode === mode) return;
+        state.mode = mode;
+        updateModeUI();
+        // Only the confirmation dialog changes with the previewed scope.
+        if (state[state.flow].screen === 'confirm') render();
+      }
+
+      function focusStage(flow, screen) {
+        const q = (sel) => document.querySelector(sel);
+        let target = null;
+        if (flow === 'helper') {
+          target = {
+            entry: () => q('#open-local'),
+            confirm: () => q('.app .overlay [data-action="cancel-dialog"]'),
+            progress: () => q('#progress-focus'),
+            result: () => q('#helper-result'),
+            closed: () => q('#helper-closed'),
+            fresh: () => q('#app-settings-pane'),
+          }[screen]?.();
+        } else {
+          target = {
+            entry: () => q('#open-local'),
+            confirm: () => q('.app .overlay [data-action="cancel-dialog"]'),
+            progress: () => q('.app .overlay .dialog'),
+            error: () => q('.app .overlay [data-action="reset-close-error"]'),
+            defaults: () => q('.app .reset-banner .btn') || q('#app-settings-pane'),
+          }[screen]?.();
+        }
+        if (target) target.focus({ preventScroll: true });
+      }
+
+      /* ---------- render loop ---------- */
+      function render(opts = {}) {
+        runId += 1;
+        const flow = state.flow;
+        const screen = state[flow].screen;
+        const stepIdx = STEP_OF[flow][screen];
+
+        updateTabs();
+        renderSteps(flow, stepIdx);
+        viewport.innerHTML = viewportHtml(flow, screen);
+
+        const pane = document.getElementById('app-settings-pane');
+        if (pane) {
+          const atTop = (flow === 'reset' && screen === 'defaults') || (flow === 'helper' && screen === 'fresh');
+          pane.scrollTop = atTop ? 0 : pane.scrollHeight;
+        }
+
+        renderNotes(flow, stepIdx, screen);
+        if (opts.focus !== false) focusStage(flow, screen);
+
+        if (screen === 'progress') {
+          const id = runId;
+          if (flow === 'helper') runHelperProgress(id);
+          else runResetProgress(id);
+        }
+      }
+
+      /* ---------- simulated cleanup runs ---------- */
+      function paintProgress(steps, states) {
+        const list = document.getElementById('progress-list');
+        const bar = document.getElementById('progress-bar');
+        if (!list || !bar) return;
+        list.querySelectorAll('li').forEach((li, i) => {
+          const st = states[i];
+          li.className = st === 'done' ? 'is-done' : st === 'active' ? 'is-active' : st === 'failed' ? 'is-failed' : '';
+          const stateEl = li.querySelector('.p-state');
+          if (stateEl) {
+            stateEl.textContent =
+              st === 'done' ? 'Done' : st === 'active' ? steps[i].active : st === 'failed' ? 'Failed' : 'Waiting';
+          }
+        });
+        const done = states.filter((s) => s === 'done').length;
+        const hasActive = states.includes('active');
+        const failed = states.includes('failed');
+        bar.classList.toggle('is-failed', failed);
+        bar.setAttribute('aria-valuenow', String(done));
+        const pct = Math.min(100, ((done + (hasActive ? 0.45 : 0)) / steps.length) * 100);
+        bar.firstElementChild.style.width = `${pct}%`;
+      }
+
+      async function runHelperProgress(id) {
+        const steps = HELPER_STEPS;
+        const failFirst = state.simulateFail && !state.helper.failedOnce;
+        const states = steps.map((_, i) => (i === 0 ? 'active' : 'pending'));
+        paintProgress(steps, states);
+        announce(`Clearing local data: ${steps[0].label}`);
+        for (let i = 0; i < steps.length; i += 1) {
+          const failsHere = failFirst && i === HELPER_FAIL_AT;
+          await wait(steps[i].ms * (failsHere ? 1.1 : 1));
+          if (id !== runId) return;
+          if (failsHere) {
+            states[i] = 'failed';
+            state.helper.failedOnce = true;
+          } else {
+            states[i] = 'done';
+          }
+          if (i + 1 < steps.length) {
+            states[i + 1] = 'active';
+            paintProgress(steps, states);
+            announce(steps[i + 1].label);
+          } else {
+            paintProgress(steps, states);
+          }
+        }
+        await wait(500);
+        if (id !== runId) return;
+        const failed = states.includes('failed');
+        state.helper.outcome = failed ? 'failure' : 'success';
+        state.helper.data = { ...DEFAULTS };
+        state.helper.screen = 'result';
+        render();
+        announce(failed ? 'Cleanup incomplete' : 'Local data cleared');
+      }
+
+      async function runResetProgress(id) {
+        const steps = RESET_STEPS;
+        const failFirst = state.simulateFail && !state.reset.failedOnce;
+        const states = steps.map((_, i) => (i === 0 ? 'active' : 'pending'));
+        paintProgress(steps, states);
+        announce(`Resetting local data: ${steps[0].label}`);
+        for (let i = 0; i < steps.length; i += 1) {
+          const failsHere = failFirst && i === RESET_FAIL_AT;
+          await wait(steps[i].ms * (failsHere ? 1.15 : 1));
+          if (id !== runId) return;
+          if (failsHere) {
+            states[i] = 'failed';
+            state.reset.failedOnce = true;
+            paintProgress(steps, states);
+            await wait(650);
+            if (id !== runId) return;
+            state.reset.data = { ...state.reset.data, ds: false };
+            state.reset.partial = true;
+            state.reset.screen = 'error';
+            render();
+            announce('Reset incomplete. WebView2 browsing data was not cleared.');
+            return;
+          }
+          states[i] = 'done';
+          if (i + 1 < steps.length) {
+            states[i + 1] = 'active';
+            paintProgress(steps, states);
+            announce(steps[i + 1].label);
+          } else {
+            paintProgress(steps, states);
+          }
+        }
+        await wait(450);
+        if (id !== runId) return;
+        state.reset.data = { ...DEFAULTS };
+        state.reset.screen = 'defaults';
+        state.reset.banner = true;
+        state.reset.partial = false;
+        render();
+        announce('Local data was reset. Default settings are now in use.');
+      }
+
+      /* ---------- actions ---------- */
+      function prepareStep(flow, step) {
+        state.flow = flow;
+        if (flow === 'helper') {
+          state.helper = newHelperState();
+          if (step === 1) state.helper.screen = 'confirm';
+          if (step === 2) state.helper.screen = 'progress';
+          if (step === 3) {
+            state.helper.screen = 'result';
+            state.helper.outcome = 'success';
+            state.helper.data = { ...DEFAULTS };
+          }
+        } else {
+          state.reset = newResetState();
+          if (step === 1) state.reset.screen = 'confirm';
+          if (step === 2) state.reset.screen = 'progress';
+          if (step === 3) {
+            state.reset.screen = 'defaults';
+            state.reset.data = { ...DEFAULTS };
+            state.reset.banner = true;
+          }
+        }
+      }
+
+      function gotoStep(step) {
+        if (!Number.isInteger(step) || step < 0 || step > 3) return;
+        prepareStep(state.flow, step);
+        render();
+      }
+
+      function switchFlow(flow) {
+        if (flow !== 'helper' && flow !== 'reset') return;
+        if (flow === state.flow) return;
+        state.flow = flow;
+        if (flow === 'helper') state.helper = newHelperState();
+        else state.reset = newResetState();
+        render({ focus: false });
+      }
+
+      function setTheme(theme) {
+        if (theme !== 'light' && theme !== 'dark') return;
+        state.theme = theme;
+        updateThemeUI();
+      }
+
+      function handleAction(action) {
+        const flow = state.flow;
+        if (action === 'open-clear') {
+          state[flow].screen = 'confirm';
+          render();
+        } else if (action === 'cancel-dialog') {
+          if (state[flow].screen === 'confirm') {
+            state[flow].screen = 'entry';
+            render();
+          }
+        } else if (action === 'confirm-helper') {
+          state.flow = 'helper';
+          state.helper.screen = 'progress';
+          render();
+        } else if (action === 'confirm-reset') {
+          state.flow = 'reset';
+          state.reset.screen = 'progress';
+          render();
+        } else if (action === 'helper-close') {
+          state.helper.screen = 'closed';
+          render();
+        } else if (action === 'helper-open') {
+          state.helper.screen = 'fresh';
+          state.helper.data = { ...DEFAULTS };
+          render();
+        } else if (action === 'helper-retry') {
+          state.helper.screen = 'progress';
+          render();
+        } else if (action === 'reset-close-error') {
+          state.reset.screen = 'entry';
+          render();
+        } else if (action === 'reset-retry') {
+          state.reset.screen = 'progress';
+          render();
+        } else if (action === 'dismiss-banner') {
+          state.reset.banner = false;
+          render();
+        } else if (action === 'replay') {
+          prepareStep(state.flow, 0);
+          render();
+        }
+      }
+
+      /* ---------- events ---------- */
+      document.addEventListener('click', (e) => {
+        const t = e.target;
+        if (!(t instanceof Element)) return;
+        const themeBtn = t.closest('[data-theme-set]');
+        if (themeBtn) {
+          setTheme(themeBtn.dataset.themeSet);
+          themeBtn.focus({ preventScroll: true });
+          return;
+        }
+        const modeBtn = t.closest('[data-mode-set]');
+        if (modeBtn) {
+          setMode(modeBtn.dataset.modeSet);
+          modeBtn.focus({ preventScroll: true });
+          return;
+        }
+        const flowBtn = t.closest('[data-flow]');
+        if (flowBtn) {
+          switchFlow(flowBtn.dataset.flow);
+          updateTabs();
+          flowBtn.focus({ preventScroll: true });
+          return;
+        }
+        const stepBtn = t.closest('[data-step]');
+        if (stepBtn) {
+          gotoStep(Number(stepBtn.dataset.step));
+          return;
+        }
+        if (t.matches('[data-scrim="cancel"]')) {
+          handleAction('cancel-dialog');
+          return;
+        }
+        const actionEl = t.closest('[data-action]');
+        if (actionEl) handleAction(actionEl.dataset.action);
+      });
+
+      failBox.checked = state.simulateFail;
+      failBox.addEventListener('change', () => {
+        state.simulateFail = failBox.checked;
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const flow = state.flow;
+          const screen = state[flow].screen;
+          if (screen === 'confirm') {
+            e.preventDefault();
+            handleAction('cancel-dialog');
+          } else if (flow === 'reset' && screen === 'error') {
+            e.preventDefault();
+            handleAction('reset-close-error');
+          }
+          return;
+        }
+
+        if (e.key === 'Tab') {
+          const overlay = document.querySelector('.app .overlay');
+          if (!overlay) return;
+          const dialog = overlay.querySelector('.dialog');
+          const items = [...overlay.querySelectorAll('button:not([disabled]), [href], input:not([disabled])')].filter(
+            (el) => el.offsetParent !== null,
+          );
+          if (items.length === 0) {
+            e.preventDefault();
+            dialog?.focus({ preventScroll: true });
+            return;
+          }
+          const first = items[0];
+          const last = items[items.length - 1];
+          const active = document.activeElement;
+          if (e.shiftKey) {
+            if (active === first || active === dialog || !overlay.contains(active)) {
+              e.preventDefault();
+              last.focus();
+            }
+          } else if (active === last || !overlay.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+          return;
+        }
+
+        const group = e.target instanceof Element ? e.target.closest('.flow-tabs, .pseg') : null;
+        if (group && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+          e.preventDefault();
+          const items = [...group.querySelectorAll('button')];
+          const idx = items.indexOf(document.activeElement);
+          if (idx < 0) return;
+          const dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+          const next = items[(idx + dir + items.length) % items.length];
+          if (group.classList.contains('mode-seg')) {
+            setMode(next.dataset.modeSet);
+          } else if (group.classList.contains('flow-tabs')) {
+            switchFlow(next.dataset.flow);
+            updateTabs();
+          } else {
+            setTheme(next.dataset.themeSet);
+          }
+          next.focus({ preventScroll: true });
+        }
+      });
+
+      /* ---------- init ---------- */
+      updateModeUI();
+      updateThemeUI();
+      const stepParam = params.get('step');
+      if (stepParam !== null && /^[0-3]$/.test(stepParam)) {
+        prepareStep(state.flow, Number(stepParam));
+      }
+      render({ focus: false });
+    })();
+  </script>
+</body>
+</html>

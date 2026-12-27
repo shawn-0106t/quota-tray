@@ -45,15 +45,33 @@ The threat model is small on purpose; these are the boundaries worth checking.
   injected — it lives in the hook's closure, not on `window`, so a frame that
   navigates to the scheme on its own cannot produce it. The token is verified with a
   real request before it replaces the stored one.
-- **The four app windows** (panel, settings, skills, tray menu) are local pages and each
-  gets its own application-command surface: `src-tauri/permissions/app.toml` defines the
+- **The app windows** (panel, settings, skills, tray menu) are local pages and each gets
+  its own application-command surface: `src-tauri/permissions/app.toml` defines the
   per-window command sets and `src-tauri/capabilities/*.json` grant each window only the
-  set its page calls. Tauri 2 enforces that ACL for the app's own commands as well, and
+  set its page calls. The cleanup helper window (`cleanup`, created only by a
+  `--cleanup-helper` process) is the fifth command surface: `cleanup_state` / `cleanup_run`
+  / `cleanup_height` / `cleanup_close` / `cleanup_open_app`, no arbitrary paths or
+  arguments, because the deletion plan is computed in Rust from fixed locations and the
+  mode. Tauri 2 enforces that ACL for the app's own commands as well, and
   `scripts/check_command_acl.py` keeps the two sides in step, failing the build when a
   page invokes a command its capability does not grant. The sign-in window has no
   capability at all. The boundary that matters is the one above — remote content never
   gets a command surface — so anything that would let untrusted text reach those pages as
   markup would be a real finding.
+- **Local-data cleanup** (`Settings → App → Clear local data…`) only deletes Quota Tray's
+  own data after a confirmation: `%APPDATA%\QuotaTray` (with `shared\`), the WebView2
+  profile `%LOCALAPPDATA%\com.shawnqi.quotatray`, and the HKCU Run value `QuotaTray` in
+  normal mode; in portable mode only the seven whitelisted app files beside the exe plus
+  their `.tmp-<pid>` leftovers, the shared profile, and the Run value only when it
+  provably points at the current exe. The helper runs the same exe after the main process
+  exits, must hold `QuotaTray.SingleInstance` before deleting anything, uses a throwaway
+  WebView2 profile under `%TEMP%`, never touches `QuotaTray.exe`, `portable.dat`, other
+  files beside the exe, `%APPDATA%\QuotaTray` in portable mode or `%USERPROFILE%\.kimi-code`,
+  and refuses any directory target that contains the running exe (compared
+  case-insensitively and on canonical paths). `--test-cleanup` requires
+  `QUOTA_TRAY_CLEANUP_TEST_ROOT` to contain every deletion target and otherwise refuses
+  (`isolation-required`) without deleting anything; it never touches HKCU. Anything that
+  lets cleanup delete outside those targets is a real finding.
 - **No telemetry, and no automatic install of anything.** The app makes two unrelated
   version checks, each a plain anonymous GET carrying nothing about the user or this
   machine: one compares the local Kimi CLI version with its own latest release, the other
@@ -120,6 +138,7 @@ visual problems (a normal issue is fine).
   带出原始 `Authorization` 头。每次捕获还必须携带宿主注入的 per-window nonce（保存在
   hook 的闭包里而不是 `window` 上，非注入帧自行导航到该 scheme 无法伪造）。候选 token
   必须先通过一次真实请求验证才会替换已存凭证。
+- **本地数据清理**（*Settings → App → Clear local data…*）在确认后只删 Quota Tray 自己的数据：普通模式删 `%APPDATA%\QuotaTray`（含 `shared\`）、WebView2 profile `%LOCALAPPDATA%\com.shawnqi.quotatray` 与 HKCU Run 值 `QuotaTray`；便携模式只删 exe 同级白名单里的七个应用文件及其 `.tmp-<pid>` 残留、共享的 WebView2 profile，以及仅在可证明指向当前 exe 时才删的 Run 值。helper 由同一 exe 在主进程退出后运行，删除前必须取得并持有 `QuotaTray.SingleInstance`，自己的 WebView2 profile 放在 `%TEMP%`；绝不触碰 `QuotaTray.exe`、`portable.dat`、exe 旁其他文件、便携模式下的 `%APPDATA%\QuotaTray` 或 `%USERPROFILE%\.kimi-code`，并拒绝任何包含运行中 exe 的目录目标（大小写不敏感并比对规范化路径）。`--test-cleanup` 要求 `QUOTA_TRAY_CLEANUP_TEST_ROOT` 包含全部删除目标，否则以 `isolation-required` 拒绝且不删任何东西；永不触碰 HKCU。任何能让清理删到这些目标之外的缺陷都是真实问题。
 - **没有遥测，也没有任何自动安装**。程序做两次互不相干的版本检查，各自都是一次匿名 GET，
   不带任何用户或本机信息：一次比较本机 Kimi CLI 版本与它自己的最新 release，另一次比较
   Quota Tray 自身的构建版本与本仓库最新已发布的 release。两者都不下载、不执行——有新版本

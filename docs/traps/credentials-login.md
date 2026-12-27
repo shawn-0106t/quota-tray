@@ -54,7 +54,10 @@
   sharing any of those makes one app refuse to start, silently take over the
   other's autostart, or corrupt the other's browser profile. A pre-split
   `config_dir()/deepseek-credentials.json` is copied into the shared dir on
-  the first `load()` and left in place; `Clear` blanks every copy it can see,
+  the first `load()` that actually needs the files and left in place; when both
+  `DEEPSEEK_API_KEY` and `DEEPSEEK_USER_TOKEN` are set, `load()`/`status()`
+  return the env pair before any migration or file read, so env-first really is
+  "no file read, no file written"; `Clear` blanks every copy it can see,
   so a build that has not been mirrored onto `shared_dir()` yet cannot answer
   with the values the user just removed. There is **no cross-process lock**: the
   shared files are written as a per-process temp plus a rename, so a reader

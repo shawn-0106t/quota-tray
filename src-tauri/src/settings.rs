@@ -57,8 +57,14 @@ fn portable_mode() -> bool {
     }
     std::env::current_exe()
         .ok()
-        .and_then(|p| p.parent().map(|d| d.join("portable.dat").exists()))
+        .and_then(|p| p.parent().map(portable_marker))
         .unwrap_or(false)
+}
+
+/// Whether `dir` holds the portable-mode marker. Shared with the cleanup
+/// helper so both sides agree on which directory is the app's config dir.
+pub(crate) fn portable_marker(dir: &Path) -> bool {
+    dir.join("portable.dat").exists()
 }
 
 /// Account-side state shared with the other Quota Tray build (the Slint spike in
@@ -340,6 +346,44 @@ fn read_run_value() -> Option<String> {
         .ok()?
         .get_value(RUN_VALUE)
         .ok()
+}
+
+/// Read the Run value while keeping the difference between "not there" and
+/// "could not be read": local-data cleanup reports a failure honestly and, in
+/// portable mode, must not delete an entry it cannot judge. A missing Run key
+/// or value is `Ok(None)`.
+pub(crate) fn read_run_value_result() -> std::io::Result<Option<String>> {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_QUERY_VALUE};
+    use winreg::RegKey;
+    let key =
+        match RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(RUN_KEY, KEY_QUERY_VALUE) {
+            Ok(key) => key,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+    match key.get_value::<String, _>(RUN_VALUE) {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Remove the Run value. `Ok(true)` means it existed and is gone; `Ok(false)`
+/// means there was nothing to remove; `Err` is a real failure to report.
+pub(crate) fn delete_run_value() -> std::io::Result<bool> {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
+    use winreg::RegKey;
+    let key = match RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(RUN_KEY, KEY_SET_VALUE)
+    {
+        Ok(key) => key,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    match key.delete_value(RUN_VALUE) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 fn write_run_value(value: &str) -> Result<(), ()> {

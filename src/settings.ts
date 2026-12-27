@@ -13,6 +13,7 @@ import {
   appVersionText,
   initTheme,
 } from './common';
+import type { LocalDataInfo } from './cleanup-view';
 
 function el<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -298,6 +299,171 @@ function showCredNote(text: string, bad: boolean): void {
   reportHeight();
 }
 
+// ---- Local data cleanup (PLAN §5.5) ----
+//
+// The button opens a confirmation dialog whose scope list depends on the
+// backend-reported mode (normal vs portable). Nothing is written until
+// "Clear data and exit": the backend then spawns the helper, closes every
+// window and exits; the helper window reports the actual result. Cancel, Esc
+// and a scrim click leave through the same door with no side effects.
+
+let clearBusy = false;
+
+function setClearBaseInert(inert: boolean): void {
+  const root = document.getElementById('root');
+  if (!root) return;
+  root
+    .querySelectorAll<HTMLElement>(':scope > .hdr, :scope > .pane, :scope > .footer')
+    .forEach((node) => {
+      node.inert = inert;
+    });
+}
+
+function clearDialogElements(): {
+  overlay: HTMLElement;
+  dialog: HTMLElement;
+  cancel: HTMLButtonElement;
+  confirm: HTMLButtonElement;
+  error: HTMLElement;
+} {
+  const overlay = el('clear-local-overlay');
+  return {
+    overlay,
+    dialog: overlay.querySelector<HTMLElement>('.dialog') as HTMLElement,
+    cancel: el<HTMLButtonElement>('btn-clear-cancel'),
+    confirm: el<HTMLButtonElement>('btn-clear-confirm'),
+    error: el('clear-dialog-error'),
+  };
+}
+
+function resetClearDialogButtons(): void {
+  const { dialog, cancel, confirm } = clearDialogElements();
+  clearBusy = false;
+  cancel.disabled = false;
+  confirm.disabled = false;
+  confirm.textContent = 'Clear data and exit';
+  dialog.removeAttribute('aria-busy');
+}
+
+function openClearDialog(mode: 'normal' | 'portable'): void {
+  const { overlay, cancel, error } = clearDialogElements();
+  overlay.querySelectorAll<HTMLElement>('[data-clear-mode]').forEach((panel) => {
+    panel.hidden = panel.dataset.clearMode !== mode;
+  });
+  error.hidden = true;
+  error.textContent = '';
+  resetClearDialogButtons();
+  overlay.hidden = false;
+  setClearBaseInert(true);
+  // Initial focus is Cancel: Enter or Space on open cannot confirm a delete.
+  cancel.focus({ preventScroll: true });
+}
+
+function closeClearDialog(returnFocus: boolean): void {
+  const { overlay, error } = clearDialogElements();
+  if (overlay.hidden) return;
+  overlay.hidden = true;
+  setClearBaseInert(false);
+  resetClearDialogButtons();
+  error.hidden = true;
+  error.textContent = '';
+  if (returnFocus) el<HTMLButtonElement>('btn-clear-local').focus({ preventScroll: true });
+}
+
+async function promptClearLocalData(): Promise<void> {
+  const note = el('local-data-error');
+  note.hidden = true;
+  note.textContent = '';
+  const trigger = el<HTMLButtonElement>('btn-clear-local');
+  trigger.disabled = true;
+  try {
+    const info = await invoke<LocalDataInfo>('local_data_info');
+    openClearDialog(info.mode === 'portable' ? 'portable' : 'normal');
+  } catch {
+    // Backend unavailable (or IPC gone): stay on the sheet, do not open a
+    // dialog that cannot describe the scope honestly.
+    note.textContent = 'Could not read the local data details. Try again.';
+    note.hidden = false;
+    reportHeight();
+  } finally {
+    trigger.disabled = false;
+  }
+}
+
+function showClearConfirmError(message: string): void {
+  const { error } = clearDialogElements();
+  resetClearDialogButtons();
+  error.textContent = message;
+  error.hidden = false;
+}
+
+async function confirmClearLocalData(): Promise<void> {
+  if (clearBusy) return;
+  const { dialog, cancel, confirm, error } = clearDialogElements();
+  clearBusy = true;
+  error.hidden = true;
+  error.textContent = '';
+  cancel.disabled = true;
+  confirm.disabled = true;
+  confirm.textContent = 'Closing…';
+  dialog.setAttribute('aria-busy', 'true');
+  try {
+    await invoke('clear_local_data');
+    // The backend only answers after the helper proved its window exists, then
+    // hides every window and exits ~120 ms later. The fallback is longer than
+    // the backend's 8 s helper-ready wait, so it only fires when a ready helper
+    // failed to make the app exit; restore the buttons instead of leaving the
+    // dialog stuck.
+    window.setTimeout(() => {
+      if (clearBusy) {
+        showClearConfirmError(
+          'Quota Tray did not close. Start it again if needed, then retry the cleanup.',
+        );
+      }
+    }, 12000);
+  } catch (errorCode) {
+    const code = String(errorCode);
+    showClearConfirmError(
+      code === 'helper-start-failed'
+        ? 'Could not start the cleanup helper. Nothing was removed.'
+        : code === 'already-started'
+          ? 'Cleanup is already starting. Nothing else was changed.'
+          : 'Cleanup could not start. Nothing was removed.',
+    );
+  }
+}
+
+function clearDialogKeydown(event: KeyboardEvent): void {
+  const { overlay, dialog } = clearDialogElements();
+  if (overlay.hidden) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    if (!clearBusy) closeClearDialog(true);
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const items = Array.from(overlay.querySelectorAll<HTMLElement>('button:not([disabled])')).filter(
+    (node) => !node.hidden && node.offsetParent !== null,
+  );
+  if (items.length === 0) {
+    event.preventDefault();
+    dialog.focus({ preventScroll: true });
+    return;
+  }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey) {
+    if (active === first || active === dialog || !overlay.contains(active)) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (active === last || !overlay.contains(active)) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 /** A successful credential change makes an earlier failed Clear's note stale. */
 function dropClearFailedNote(): void {
   const note = el('ds-note');
@@ -355,6 +521,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   // two round trips would be dropped (the same rule panel-show follows).
   await Promise.allSettled([
     listen('settings-show', () => {
+      // A sheet hidden and reopened starts clean: no stale confirmation layer.
+      closeClearDialog(false);
       backfill().catch(() => undefined);
       refreshStatus().catch(() => undefined);
     }),
@@ -444,6 +612,26 @@ window.addEventListener('DOMContentLoaded', async () => {
   el('btn-open-release').addEventListener('click', () => {
     invoke('open_latest_release').catch(() => undefined);
   });
+
+  el('btn-clear-local').addEventListener('click', () => {
+    promptClearLocalData().catch(() => undefined);
+  });
+
+  el('btn-clear-cancel').addEventListener('click', () => {
+    closeClearDialog(true);
+  });
+
+  el('btn-clear-confirm').addEventListener('click', () => {
+    confirmClearLocalData().catch(() => undefined);
+  });
+
+  el('clear-local-overlay').addEventListener('click', (event) => {
+    // Only a click on the scrim itself cancels; clicks inside the dialog bubble
+    // here with the dialog as their target and must not dismiss it.
+    if (event.target === el('clear-local-overlay') && !clearBusy) closeClearDialog(true);
+  });
+
+  document.addEventListener('keydown', clearDialogKeydown);
 
   // The manual block is a disclosure: opening it grows the window.
   el('manual').addEventListener('toggle', () => {

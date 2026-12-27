@@ -10,9 +10,15 @@
 // alone uses a different name and would not cover this case.
 fn acquire_single_instance_mutex() -> bool {
     use windows::core::w;
-    use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+    use windows::Win32::Foundation::{
+        GetLastError, SetLastError, ERROR_ALREADY_EXISTS, ERROR_SUCCESS,
+    };
     use windows::Win32::System::Threading::CreateMutexW;
     unsafe {
+        // CreateMutexW reports "already existed" through GetLastError, which is
+        // only meaningful when it was cleared first: a stale 183 left by an
+        // earlier call would make a brand-new mutex look taken.
+        SetLastError(ERROR_SUCCESS);
         match CreateMutexW(None, true, w!("QuotaTray.SingleInstance")) {
             Ok(h) => {
                 if GetLastError() == ERROR_ALREADY_EXISTS {
@@ -47,8 +53,22 @@ fn block_on<F: std::future::Future>(fut: F) -> F::Output {
 }
 
 fn main() {
-    quota_tray_lib::install_panic_log();
     let args: Vec<String> = std::env::args().skip(1).collect();
+
+    // Cleanup helper ("Clear data and exit"): a separate process of this same
+    // exe. Dispatched BEFORE the normal panic log and single-instance check:
+    // the helper waits for the main process to release QuotaTray.SingleInstance
+    // and takes the mutex over itself, and its panic log must not recreate the
+    // app-data directory it is about to delete (PLAN §5.5).
+    if args.iter().any(|a| a == "--cleanup-helper") {
+        let wait_pid = arg_value(&args, "--wait-pid").and_then(|v| v.parse::<u32>().ok());
+        let theme = arg_value(&args, "--theme").map(str::to_string);
+        let ready_file = arg_value(&args, "--ready-file").map(std::path::PathBuf::from);
+        quota_tray_lib::cleanup::run_helper(wait_pid, theme, ready_file);
+        return;
+    }
+
+    quota_tray_lib::install_panic_log();
 
     // Headless quota self-check: fetch once, print indented JSON, exit
     if args.iter().any(|a| a == "--test-fetch") {
@@ -117,6 +137,14 @@ fn main() {
         return;
     }
 
+    // Headless local-data cleanup self-check: removes only an isolated fixture
+    // (QUOTA_TRAY_APP_DATA_DIR or a copied exe beside portable.dat), never the
+    // real registry or the real profile. Prints JSON.
+    if args.iter().any(|a| a == "--test-cleanup") {
+        quota_tray_lib::cleanup::run_test();
+        return;
+    }
+
     // Headless DeepSeek sign-in self-check (PLAN §8): verify the configured
     // token, then build the sign-in window and prove its capture channel
     if args.iter().any(|a| a == "--test-login") {
@@ -129,4 +157,10 @@ fn main() {
     }
 
     quota_tray_lib::run();
+}
+
+/// `--flag value` from the argument list (the cleanup helper's own parser).
+fn arg_value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
+    let position = args.iter().position(|arg| arg == flag)?;
+    args.get(position + 1).map(String::as_str)
 }

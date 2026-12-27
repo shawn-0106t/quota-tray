@@ -4,6 +4,7 @@
 // (docs/SPEC.md section 20). Self-check command line args are handled in
 // main.rs BEFORE the single-instance check.
 
+pub mod cleanup;
 pub mod credentials;
 pub mod deepseek;
 pub mod kimi_usage;
@@ -196,6 +197,15 @@ pub struct CredentialStatusDto {
     pub cli_version: Option<String>,
     pub latest_version: Option<String>,
     pub update_available: bool,
+}
+
+/// Which cleanup scope the settings sheet's confirmation dialog should
+/// describe: `normal` / `portable` (PLAN §5.5). Read-only; the helper decides
+/// the real scope again from its own exe, never from a frontend string.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalDataInfoDto {
+    pub mode: String,
 }
 
 // ---- Commands ----
@@ -608,6 +618,57 @@ fn open_latest_release(app: AppHandle) {
         .open_url(format!("{}/latest", selfupdate::RELEASES_URL), None::<&str>);
 }
 
+/// The confirmation copy for "Clear local data…" depends on portable vs
+/// normal mode; the backend owns the decision (HANDOFF 2026-12-27).
+#[tauri::command]
+fn local_data_info() -> LocalDataInfoDto {
+    LocalDataInfoDto {
+        mode: cleanup::current_mode().as_str().to_string(),
+    }
+}
+
+/// Confirmed "Clear data and exit": spawn the cleanup helper and wait until its
+/// page reports ready (it called `cleanup_run`), then hide every window and
+/// leave. The helper waits for this process to exit and takes over the
+/// single-instance mutex before deleting anything (PLAN §5.5 / §7). A helper
+/// that exits early or never becomes ready is killed and reported as
+/// `helper-start-failed`; the app keeps running and nothing was removed.
+#[tauri::command]
+async fn clear_local_data(app: AppHandle) -> Result<(), String> {
+    let st = app.state::<AppState>();
+    if st.cleanup_started.swap(true, Ordering::SeqCst) {
+        return Err("already-started".to_string());
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        st.cleanup_started.store(false, Ordering::SeqCst);
+        return Err("helper-start-failed".to_string());
+    };
+    let theme = st.effective_theme.read().unwrap().clone();
+    let main_pid = std::process::id();
+    let ready_file = cleanup::helper_ready_path(main_pid);
+    let launched = tauri::async_runtime::spawn_blocking(move || {
+        cleanup::spawn_helper(&exe, main_pid, &theme, &ready_file)
+    })
+    .await;
+    if !matches!(launched, Ok(Ok(()))) {
+        st.cleanup_started.store(false, Ordering::SeqCst);
+        return Err("helper-start-failed".to_string());
+    }
+    recovery::log("cleanup: helper ready; closing windows and exiting");
+    for window in app.webview_windows().values() {
+        let _ = window.hide();
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // Give the command's Ok a moment to reach the page (it disables the
+        // dialog buttons while the helper takes over), then leave. Window
+        // teardown and process exit release the single-instance mutex.
+        tokio::time::sleep(Duration::from_millis(120)).await;
+        handle.exit(0);
+    });
+    Ok(())
+}
+
 #[tauri::command]
 fn finish_hide_panel(app: AppHandle) {
     panel::finish_hide(&app);
@@ -885,14 +946,27 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
 /// looks like "the window opened but does nothing". Deliberately does not use
 /// `recovery::log`: the panic may have happened while that lock was held.
 pub fn install_panic_log() {
-    std::panic::set_hook(Box::new(|info| {
+    install_panic_log_to(None);
+}
+
+/// Panic hook with an explicit log file. The cleanup helper passes its temp
+/// profile path: writing to `config_dir()/webview.log` there would recreate the
+/// directory the helper is deleting (PLAN §5.5).
+pub fn install_panic_log_to(log_file: Option<std::path::PathBuf>) {
+    std::panic::set_hook(Box::new(move |info| {
         use std::io::Write;
-        let dir = app_data_dir_override().unwrap_or_else(settings::config_dir);
-        let _ = std::fs::create_dir_all(&dir);
+        let path = log_file.clone().unwrap_or_else(|| {
+            app_data_dir_override()
+                .unwrap_or_else(settings::config_dir)
+                .join("webview.log")
+        });
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
         if let Ok(mut file) = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .open(dir.join("webview.log"))
+            .open(&path)
         {
             let location = info
                 .location()
@@ -929,6 +1003,8 @@ fn invoke_handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         open_console,
         check_app_update,
         open_latest_release,
+        local_data_info,
+        clear_local_data,
         finish_hide_panel,
         quit_app,
         menu_action,

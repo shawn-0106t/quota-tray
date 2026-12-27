@@ -102,11 +102,13 @@ def build() -> str:
     # comments, which quote `body.panel > #root` themselves.
     main_css = re.sub(r"body\.panel > \.root[^{}*/]*\{[^}]*\}", "", main_css)
     settings_css = read("src/settings.css").replace("#root", ".root")
+    cleanup_css = read("src/cleanup.css").replace("#root", ".root")
     skills_css = read("src/skills.css").replace("#root", ".root")
     menu_css = read("src/menu.css").replace("#root", ".root")
 
     panel = body_of(read("index.html"))
     settings = body_of(read("settings.html"))
+    cleanup = body_of(read("cleanup.html"))
     skills = body_of(read("skills.html"))
     menu = body_of(read("menu.html"))
 
@@ -355,6 +357,62 @@ def build() -> str:
           show(settings, 'btn-open-release', true);
         }
 
+        // ---- cleanup helper windows (PLAN §5.5) ----
+        // The shipped helper page renders from cleanup_state; the demo draws
+        // the same DOM with the shipped classes for the two result states.
+        function drawCleanup(scope, failed) {
+          const body = scope.querySelector('.helper-body');
+          if (!body) return;
+          body.replaceChildren();
+          const el = (tag, className, text) => {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
+          };
+          body.append(el('div', 'label', failed ? 'Local data · Incomplete' : 'Local data · Done'));
+          body.append(el('h3', '', failed ? 'Cleanup incomplete' : 'Local data cleared'));
+          body.append(el('p', 'helper-lead', failed
+            ? 'Some local data could not be removed. Quota Tray is still installed.'
+            : 'Quota Tray is still installed. It will start with defaults next time.'));
+          body.append(el('div', 'field-label', failed ? 'Result' : 'Removed'));
+          const list = el('ul', 'rlist');
+          const rows = ['Settings, credentials and caches', 'WebView2 profile', 'Startup entry'];
+          rows.forEach((label, index) => {
+            const bad = failed && index === 1;
+            const row = el('li', bad ? 'bad' : '');
+            const mark = el('span', 'r-mark');
+            mark.setAttribute('aria-hidden', 'true');
+            row.append(mark, el('span', 'r-text', label),
+              el('span', 'r-state', bad ? 'Failed — in use' : 'Removed'));
+            list.append(row);
+          });
+          body.append(list);
+          if (failed) {
+            body.append(el('p', 'dnote', 'Try again, or close the helper. Data that could not be removed stays on this PC.'));
+          } else {
+            const note = el('p', 'dnote');
+            note.append('Kimi Code CLI data in ');
+            note.append(el('code', '', '%USERPROFILE%\\\\.kimi-code'));
+            note.append(' was not touched.');
+            body.append(note);
+          }
+          const actions = el('div', 'helper-actions');
+          const close = el('button', 'btn', 'Close');
+          const primary = el('button', 'btn primary', failed ? 'Try again' : 'Open Quota Tray');
+          for (const button of [close, primary]) {
+            button.type = 'button';
+            button.tabIndex = -1;
+          }
+          actions.append(close, primary);
+          body.append(actions);
+          body.setAttribute('role', 'region');
+          body.setAttribute('aria-label', failed ? 'Cleanup incomplete' : 'Local data cleared');
+        }
+        for (const scope of document.querySelectorAll('.win-cleanup')) {
+          drawCleanup(scope, scope.classList.contains('win-cleanup-failed'));
+        }
+
         // ---- skills ----
         const skills = document.querySelector('.win-skills');
         if (skills) {
@@ -403,6 +461,8 @@ def build() -> str:
           ['main-kimi-legacy', '.win-kimi-legacy', 56],
           ['main-deepseek', '.win-deepseek', 56],
           ['settings', '.win-settings', 56],
+          ['cleanup-done', '.win-cleanup-done', 56],
+          ['cleanup-failed', '.win-cleanup-failed', 56],
           ['skills', '.win-skills', 56],
           ['menu', '.win-menu', 48],
         ]) {
@@ -496,6 +556,9 @@ def build() -> str:
     /* ---------- settings.css ---------- */
     {prefix_selectors(settings_css, '.win-settings')}
 
+    /* ---------- cleanup.css ---------- */
+    {prefix_selectors(cleanup_css, '.win-cleanup')}
+
     /* ---------- skills.css ---------- */
     {prefix_selectors(skills_css, '.win-skills')}
 
@@ -586,7 +649,9 @@ def build() -> str:
   <main class="stack">
     {window('Main panel - Kimi', 'Provider tab on Kimi with the current 5-hour + Monthly readout, the local cache/decode block, Extra usage and the CLI row.', 'win-main win-kimi', panel_kimi, 424)}
     {window('Main panel - DeepSeek', 'Provider tab on DeepSeek: balance, four model rows (token-share bars) and the month total.', 'win-main win-deepseek', panel_ds, 424)}
-    {window('Settings', 'General preferences, the read-only Kimi section, the DeepSeek credentials block with its manual fallback, and the App section with the version check.', 'win-settings', settings, 404)}
+    {window('Settings', 'General preferences, the read-only Kimi section, the DeepSeek credentials block with its manual fallback, and the App section with the version check and the Local data entry.', 'win-settings', settings, 404)}
+    {window('Cleanup helper - cleared', 'The helper window (PLAN §5.5) after a clean run: per-target outcomes, the Kimi data left untouched, and Close / Open Quota Tray. The same card shows the checklist while it works.', 'win-cleanup win-cleanup-done', cleanup, 404)}
+    {window('Cleanup helper - incomplete', 'The failure state: only the failed target turns red and names its reason (in use / access denied); Try again retries, Close leaves the remaining data in place.', 'win-cleanup win-cleanup-failed', cleanup, 404)}
 {window('Main panel - Kimi (legacy three-window)', 'An older plan that still returns Weekly beside Monthly: 5-hour + Monthly stay on the top row and Weekly becomes a compact full-width card below.', 'win-main win-kimi-legacy', panel_kimi_legacy, 424)}
     {window('Skills', 'Kimi skills, read-only and lazy-loaded. Fixed 404x520 window.', 'win-skills', skills, 404)}
     {window('Tray menu', 'Right click on the tray icon; 188px wide, height follows the five rows.', 'win-menu', menu, 188)}
@@ -641,6 +706,9 @@ money_note = "16:42 on 2026-11-14"
 def main() -> None:
     out = ROOT / "demo" / "ui-demo.html"
     html = build().replace("{money_note}", money_note)
+    # Template indentation and scoped CSS blank lines leave trailing spaces;
+    # strip them so `git diff --check` stays clean.
+    html = "\n".join(line.rstrip() for line in html.splitlines()) + "\n"
     # The template is a format string: an un-doubled brace in a comment gets
     # interpolated (a `<function ... at 0x...>` repr once shipped this way) and
     # makes the output differ on every run.

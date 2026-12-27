@@ -140,6 +140,20 @@
             <button class="btn" id="btn-open-release" hidden>Open release page</button>
           </div>
           <div class="note" id="app-update-note" hidden></div>
+
+          <!-- Local data cleanup (PLAN §5.5): one entry, a confirmation dialog
+               that lists exactly what the chosen mode removes, then the helper
+               takes over after this app exits. The ellipsis means the click
+               only opens that dialog. -->
+          <div class="local-data" id="local-data">
+            <div class="label">Local data</div>
+            <div class="note">
+              Settings, saved sign-ins, caches and the startup entry on this PC. Quota Tray stays
+              installed.
+            </div>
+            <button class="btn local-btn" id="btn-clear-local">Clear local data…</button>
+            <div class="note" id="local-data-error" role="status" hidden></div>
+          </div>
         </div>
       </div>
 
@@ -148,6 +162,90 @@
            be the thing that scrolls under the fold. -->
       <div class="footer">
         <button class="btn save" id="btn-save">Save settings</button>
+      </div>
+
+      <!-- Confirmation layer inside the card. One dialog, two scope panels:
+           the backend reports normal or portable mode and only the matching
+           panel is shown. `#clear-local-overlay` is never a focus target; the
+           TS opens it with initial focus on Cancel, traps Tab, and closes on
+           Esc or a scrim click with no write of any kind. -->
+      <div class="overlay" id="clear-local-overlay" hidden>
+        <div
+          class="dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="clear-dialog-title"
+          aria-describedby="clear-dialog-intro"
+          tabindex="-1"
+        >
+          <div class="label">Local data</div>
+          <h3 id="clear-dialog-title">Clear local data?</h3>
+          <p class="lede-s" id="clear-dialog-intro">
+            Remove Quota Tray's local data for this Windows user. Quota Tray closes first; a
+            helper finishes the cleanup. <code>QuotaTray.exe</code> stays installed.
+          </p>
+
+          <div class="clear-mode" data-clear-mode="normal">
+            <div class="field-label">This will remove</div>
+            <ul class="dlist">
+              <li>Settings and window preferences</li>
+              <li>Saved DeepSeek credentials</li>
+              <li>Cached quota and usage data</li>
+              <li>WebView2 browsing data for Quota Tray</li>
+              <li>The <code>QuotaTray</code> startup entry</li>
+            </ul>
+            <p class="dnote">
+              Shared sign-in data in <code>%APPDATA%\QuotaTray\shared</code> is included. Other
+              Quota Tray builds will need to sign in again.
+            </p>
+            <div class="field-label">Kept</div>
+            <ul class="dlist keep">
+              <li><code>QuotaTray.exe</code></li>
+              <li>Kimi Code CLI data in <code>%USERPROFILE%\.kimi-code</code></li>
+            </ul>
+          </div>
+
+          <div class="clear-mode" data-clear-mode="portable" hidden>
+            <div class="field-label">This will remove</div>
+            <ul class="dlist">
+              <li>
+                These app files beside <code>QuotaTray.exe</code>: <code>settings.json</code>,
+                <code>deepseek-credentials.json</code>, <code>deepseek-endpoints.json</code>,
+                <code>deepseek-models.json</code>, <code>kimi-usage.json</code>,
+                <code>deepseek-cache.json</code>, <code>webview.log</code>, and atomic-write
+                leftovers named <code>&lt;one of those&gt;.tmp-&lt;pid&gt;</code>
+              </li>
+              <li>
+                WebView2 browsing data for Quota Tray
+                (<code>%LOCALAPPDATA%\com.shawnqi.quotatray</code>)
+              </li>
+              <li>
+                The <code>QuotaTray</code> startup entry, only if it points to this copy
+              </li>
+            </ul>
+            <p class="dnote">
+              The WebView2 profile is shared by other Quota Tray copies under this Windows account.
+              They rebuild their cache on the next start; their own settings and credentials are
+              not touched.
+            </p>
+            <div class="field-label">Kept</div>
+            <ul class="dlist keep">
+              <li><code>QuotaTray.exe</code> and <code>portable.dat</code></li>
+              <li>
+                Other files beside the exe and <code>%APPDATA%\QuotaTray</code> (normal-mode data)
+              </li>
+              <li>Kimi Code CLI data in <code>%USERPROFILE%\.kimi-code</code></li>
+            </ul>
+          </div>
+
+          <div class="note bad dialog-error" id="clear-dialog-error" role="alert" hidden></div>
+          <div class="dialog-actions">
+            <button type="button" class="btn" id="btn-clear-cancel">Cancel</button>
+            <button type="button" class="btn primary" id="btn-clear-confirm">
+              Clear data and exit
+            </button>
+          </div>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/settings.ts"></script>

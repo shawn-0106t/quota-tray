@@ -24,6 +24,7 @@ export default defineConfig({
         settings: resolve(import.meta.dirname, 'settings.html'),
         skills: resolve(import.meta.dirname, 'skills.html'),
         menu: resolve(import.meta.dirname, 'menu.html'),
+        cleanup: resolve(import.meta.dirname, 'cleanup.html'),
       },
     },
   },

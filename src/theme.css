@@ -27,6 +27,9 @@
   --seg-ring: #7d61a6;
   --danger: #b42318;
   --shadow: 0 8px 18px #0000001f;
+  /* Dialog scrim inside the card (PLAN §3.2 / §5.5). Only the local-data
+     confirmation uses it; it is not a text colour and has no contrast pair. */
+  --scrim: #10101070;
 }
 
 :root[data-theme='dark'] {
@@ -47,6 +50,7 @@
   --seg-ring: #9d88bc;
   --danger: #ff6b6b;
   --shadow: 0 8px 18px #00000059;
+  --scrim: #000000a6;
 }
 
 * {
@@ -139,6 +143,18 @@ body {
   margin-top: 7px;
   font-size: 10.5px;
   color: var(--ink-2);
+}
+
+/* Inline code in dialog / helper copy: tokens, not browser defaults, so the
+   text keeps the sheet's type scale and wraps inside the narrow card. */
+code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--hair-soft);
+  color: var(--ink-1);
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- readout field ---------- */
@@ -313,6 +329,29 @@ button.badge {
 }
 .btn:hover {
   background: var(--seg-track);
+}
+
+/* Primary action (confirmation dialog / helper result): monochrome ink, not
+   the accent — the accent stays usage + selection (PLAN §3.5). */
+.btn.primary {
+  border-color: var(--ink-1);
+  background: var(--ink-1);
+  color: var(--paper);
+}
+.btn.primary:hover {
+  background: var(--ink-1);
+  opacity: 0.86;
+}
+.btn:disabled {
+  cursor: default;
+}
+.btn:disabled:hover {
+  background: none;
+  opacity: 1;
+}
+.btn.primary:hover:disabled {
+  background: var(--ink-1);
+  opacity: 0.55;
 }
 
 /* ---------- window close (settings / skills title bar) ---------- */

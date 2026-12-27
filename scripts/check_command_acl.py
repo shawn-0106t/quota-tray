@@ -43,8 +43,12 @@ PAGES = {
     "settings": "src/settings.ts",
     "skills": "src/skills.ts",
     "menu": "src/menu.ts",
+    "cleanup": "src/cleanup.ts",
 }
-# Every page calls `initTheme()` from common.ts, which invokes this.
+# The four app pages call `initTheme()` from common.ts, which invokes this.
+# The cleanup helper page does not import common.ts (it runs in a separate
+# helper process with its own command set), so SHARED only counts for pages
+# that actually import it — see the `uses_shared` check in main().
 SHARED = ROOT / "src" / "common.ts"
 # Labels a capability may name. `login` is here so the check can *reject* it: the
 # sign-in window loads third-party content and must stay IPC-free.
@@ -273,7 +277,8 @@ def main() -> int:
             problems.append(f"{window}: capability names unknown permission(s) {sorted(missing_sets)}")
             continue
         allowed = set().union(*(sets[name] for name in owned))
-        used = invoked([ROOT / page, SHARED], problems)
+        uses_shared = re.search(r"from\s+['\"]\./common['\"]", page_text) is not None
+        used = invoked([ROOT / page] + ([SHARED] if uses_shared else []), problems)
         for command in sorted(used - allowed):
             problems.append(f"{window}: calls `{command}` but it is not granted")
         # Least privilege is an invariant here, not a style choice: a grant the

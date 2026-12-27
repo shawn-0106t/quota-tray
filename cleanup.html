@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quota Tray — Local data</title>
+  </head>
+  <body>
+    <div id="root">
+      <!-- Helper window (PLAN §5.5): created only by the --cleanup-helper
+           process after the main app exits. The body is rendered by
+           src/cleanup.ts with textContent only; progress and result share this
+           one card. -->
+      <div class="hdr">
+        <div class="hdr-top">
+          <span class="brand">Quota Tray</span>
+          <span class="stamp">Local data</span>
+        </div>
+      </div>
+      <div class="helper-body" id="helper-body" tabindex="-1"></div>
+      <div class="sr-only" id="announcer" aria-live="polite" aria-atomic="true"></div>
+    </div>
+    <script type="module" src="/src/cleanup.ts"></script>
+  </body>
+</html>

@@ -219,6 +219,10 @@ pub struct AppState {
     pub settings_open: AtomicBool,
     /// While the skills window is open, panel focus-loss hide is suppressed
     pub skills_open: AtomicBool,
+    /// The settings window's "Clear data and exit" has already spawned the
+    /// cleanup helper. One-way: the process is about to exit, and a second
+    /// click must not spawn a second helper.
+    pub cleanup_started: AtomicBool,
     /// Lazy one-shot cache for the skills window (no background scanning)
     pub skills_cache: RwLock<Option<Vec<SkillInfo>>>,
     /// Content-measured menu height in DIP (WPF SizeToContent equivalent)
@@ -263,6 +267,7 @@ impl AppState {
             deepseek_gate: tokio::sync::Mutex::new(()),
             settings_open: AtomicBool::new(false),
             skills_open: AtomicBool::new(false),
+            cleanup_started: AtomicBool::new(false),
             skills_cache: RwLock::new(None),
             menu_height: Mutex::new(160.0),
             panel_height: Mutex::new(520.0),
