@@ -7,6 +7,8 @@ the English notes first, then the Chinese mirror.
 
 ## [Unreleased]
 
+## [1.0.12] — 2026-12-27
+
 ### Added
 
 - **Clear local data…** in *Settings → App → Local data* (PLAN §5.5): a
