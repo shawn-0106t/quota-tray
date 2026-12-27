@@ -248,6 +248,39 @@ def main() -> int:
             fail("--test-cleanup deleted a target without a declared fixture root")
         print("PASS --test-cleanup: refused without an isolated fixture root, deleted nothing")
 
+        # 4b. The guard is not merely "the variable is set": an existing but
+        #     unrelated fixture root must also refuse, deleting neither the
+        #     override target nor the unrelated directory. This is the code
+        #     path a too-narrow root (covering some targets but not all) hits.
+        unrelated = root / "cleanup-unrelated-fixture"
+        unrelated.mkdir(parents=True, exist_ok=True)
+        (unrelated / "keep.txt").write_text("unrelated", encoding="utf-8")
+        narrow_env = env.copy()
+        narrow_env["QUOTA_TRAY_APP_DATA_DIR"] = str(victim)
+        narrow_env["QUOTA_TRAY_CLEANUP_TEST_ROOT"] = str(unrelated)
+        narrow = run(exe, narrow_env, "--test-cleanup")
+        if narrow.returncode == 0:
+            fail(
+                "--test-cleanup with an existing but non-covering fixture root "
+                f"must fail; stdout: {narrow.stdout}"
+            )
+        try:
+            verdict = json.loads(narrow.stdout)
+        except json.JSONDecodeError:
+            fail(f"--test-cleanup non-covering-root refusal did not print JSON: {narrow.stdout!r}")
+        if verdict.get("ok") is not False or verdict.get("error") != "isolation-required":
+            fail(f"--test-cleanup non-covering-root refusal reported {verdict!r}")
+        if not (victim / "settings.json").is_file() or not (
+            victim / "shared" / "deepseek-credentials.json"
+        ).is_file():
+            fail("--test-cleanup deleted a target outside the declared fixture root")
+        if not (unrelated / "keep.txt").is_file():
+            fail("--test-cleanup touched the unrelated fixture root")
+        print(
+            "PASS --test-cleanup: refused an existing non-covering fixture root, "
+            "deleted nothing"
+        )
+
         # 5. Local-data cleanup, normal mode: under QUOTA_TRAY_APP_DATA_DIR the
         #    config dir and the app-local dir both collapse to the override
         #    root, which is also the declared fixture root. Everything in that

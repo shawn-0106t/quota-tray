@@ -286,10 +286,6 @@
   width: 100%;
   margin-top: 8px;
 }
-.local-data .local-bad {
-  margin-top: 7px;
-}
-
 /* Confirmation layer inside the card (the 28px shadow margin stays clear).
    The dialog scrolls inside the card when its two scope lists are taller than
    a short work area; the scrim is painted with --scrim. */

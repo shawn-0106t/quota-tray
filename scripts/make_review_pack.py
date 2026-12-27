@@ -11,6 +11,10 @@ Excluded on purpose: lockfiles, vendored/generated trees (`node_modules`,
 `dist`, `src-tauri/target`, `src-tauri/gen`), screenshots and the frozen design
 demos. They are not reviewable line by line and would multiply the size.
 
+Generation refuses to write the pack when a tracked source, test, script or
+config file under the primary review roots is missing from `SECTIONS`: an
+omitted file would otherwise read as nonexistent to a pack-only reviewer.
+
 Run: PYTHONUTF8=1 python scripts/make_review_pack.py [--out PATH]
                                                    [--diff-from REV]
 """
@@ -26,14 +30,36 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SECTIONS: list[tuple[str, list[str]]] = [
     (
         "Contracts (read first)",
-        ["AGENTS.md", "PLAN.md", "docs/SPEC.md", "HANDOFF.md", "SECURITY.md", "NOTICE"],
+        [
+            "AGENTS.md",
+            "PLAN.md",
+            "docs/SPEC.md",
+            "HANDOFF.md",
+            "SECURITY.md",
+            "NOTICE",
+            "docs/README.md",
+        ],
+    ),
+    (
+        "Behavioural traps",
+        [
+            "docs/traps/README.md",
+            "docs/traps/credentials-login.md",
+            "docs/traps/deepseek-data.md",
+            "docs/traps/kimi-quota.md",
+            "docs/traps/runtime-storage.md",
+            "docs/traps/updates.md",
+            "docs/traps/window-ui.md",
+        ],
     ),
     ("Release history", ["CHANGELOG.md"]),
     (
         "Rust backend",
         [
+            "src-tauri/build.rs",
             "src-tauri/src/main.rs",
             "src-tauri/src/lib.rs",
+            "src-tauri/src/cleanup.rs",
             "src-tauri/src/panel.rs",
             "src-tauri/src/polling.rs",
             "src-tauri/src/state.rs",
@@ -61,17 +87,34 @@ SECTIONS: list[tuple[str, list[str]]] = [
             "src/settings.ts",
             "src/skills.ts",
             "src/menu.ts",
+            "src/cleanup.ts",
             "src/common.ts",
+            "src/format.ts",
+            "src/view.ts",
+            "src/cleanup-view.ts",
             "src/vite-env.d.ts",
             "src/theme.css",
             "src/main.css",
             "src/settings.css",
             "src/skills.css",
             "src/menu.css",
+            "src/cleanup.css",
             "index.html",
             "settings.html",
             "skills.html",
             "menu.html",
+            "cleanup.html",
+        ],
+    ),
+    (
+        "Frontend tests",
+        [
+            "tests/frontend/run.ts",
+            "tests/frontend/format.test.ts",
+            "tests/frontend/login-hook.test.ts",
+            "tests/frontend/view.test.ts",
+            "tests/frontend/quota-layout.test.ts",
+            "tests/frontend/cleanup-view.test.ts",
         ],
     ),
     (
@@ -82,6 +125,7 @@ SECTIONS: list[tuple[str, list[str]]] = [
             "src-tauri/capabilities/menu.json",
             "src-tauri/capabilities/settings.json",
             "src-tauri/capabilities/skills.json",
+            "src-tauri/capabilities/cleanup.json",
             "src-tauri/tauri.conf.json",
             "src-tauri/Cargo.toml",
         ],
@@ -90,7 +134,10 @@ SECTIONS: list[tuple[str, list[str]]] = [
         "Scripts and CI",
         [
             "scripts/check_command_acl.py",
+            "scripts/check_docs.py",
             "scripts/gates.sh",
+            "scripts/make_review_pack.py",
+            "scripts/runtime_smoke.py",
             "scripts/release/check_versions.py",
             "scripts/release/make_release_zip.py",
             ".github/workflows/ci.yml",
@@ -100,7 +147,13 @@ SECTIONS: list[tuple[str, list[str]]] = [
     ),
     (
         "Build configuration",
-        ["package.json", "tsconfig.json", "vite.config.ts"],
+        [
+            "package.json",
+            "tsconfig.json",
+            "tsconfig.test.json",
+            "tsconfig.node.json",
+            "vite.config.ts",
+        ],
     ),
     (
         "Test fixtures",
@@ -112,9 +165,41 @@ SECTIONS: list[tuple[str, list[str]]] = [
             "src-tauri/tests/fixtures/cost_today.json",
             "src-tauri/tests/fixtures/balance_ok.json",
             "src-tauri/tests/fixtures/gh-release.json",
+            "src-tauri/tests/fixtures/kimi_usages_managed_mixed.json",
         ],
     ),
 ]
+
+# Tracked files under these roots / listed here are the pack's review surface.
+# `uncovered_tracked_files` refuses to write a pack when SECTIONS misses one:
+# an omitted file reads as "not in the repository" to a pack-only reviewer.
+COVERED_ROOTS = (
+    "src-tauri/src/",
+    "src-tauri/capabilities/",
+    "src-tauri/permissions/",
+    "src-tauri/tests/fixtures/",
+    "src/",
+    "tests/frontend/",
+    "scripts/",
+    "docs/traps/",
+    ".github/workflows/",
+)
+COVERED_FILES = (
+    "src-tauri/build.rs",
+    "src-tauri/Cargo.toml",
+    "src-tauri/tauri.conf.json",
+    "package.json",
+    "tsconfig.json",
+    "tsconfig.test.json",
+    "tsconfig.node.json",
+    "vite.config.ts",
+    ".github/dependabot.yml",
+    "index.html",
+    "settings.html",
+    "skills.html",
+    "menu.html",
+    "cleanup.html",
+)
 
 LANG = {
     ".rs": "rust",
@@ -143,6 +228,22 @@ def git(*args: str) -> str:
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
+
+
+def uncovered_tracked_files() -> list[str]:
+    """Tracked review-surface files that SECTIONS does not list."""
+    listing = git("ls-files")
+    if listing == "unknown":
+        return []
+    listed = {rel for _, paths in SECTIONS for rel in paths}
+    uncovered: list[str] = []
+    for rel in (line.strip() for line in listing.splitlines()):
+        if not rel:
+            continue
+        covered = rel in COVERED_FILES or rel.startswith(COVERED_ROOTS)
+        if covered and rel not in listed:
+            uncovered.append(rel)
+    return uncovered
 
 
 def fence_for(text: str) -> str:
@@ -243,6 +344,13 @@ def main() -> int:
     ]
     if missing:
         print("missing files:", ", ".join(missing), file=sys.stderr)
+        return 1
+    uncovered = uncovered_tracked_files()
+    if uncovered:
+        print(
+            "SECTIONS misses tracked reviewable file(s): " + ", ".join(uncovered),
+            file=sys.stderr,
+        )
         return 1
 
     branch = git("branch", "--show-current") or "detached"

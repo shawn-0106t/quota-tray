@@ -63,7 +63,8 @@ fn main() {
     if args.iter().any(|a| a == "--cleanup-helper") {
         let wait_pid = arg_value(&args, "--wait-pid").and_then(|v| v.parse::<u32>().ok());
         let theme = arg_value(&args, "--theme").map(str::to_string);
-        quota_tray_lib::cleanup::run_helper(wait_pid, theme);
+        let ready_file = arg_value(&args, "--ready-file").map(std::path::PathBuf::from);
+        quota_tray_lib::cleanup::run_helper(wait_pid, theme, ready_file);
         return;
     }
 

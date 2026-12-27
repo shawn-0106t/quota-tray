@@ -49,6 +49,12 @@ const WEBVIEW_DIR_NAME: &str = "com.shawnqi.quotatray";
 const WAIT_TIMEOUT: Duration = Duration::from_secs(15);
 /// Poll interval while waiting for the main instance.
 const WAIT_POLL: Duration = Duration::from_millis(80);
+/// How long the main process waits for the helper's page to report readiness
+/// (it calls `cleanup_run`, which writes the ready flag) before refusing with
+/// `helper-start-failed`. The settings page's own fallback is longer than this
+/// plus the exit grace.
+const HELPER_READY_TIMEOUT: Duration = Duration::from_secs(8);
+const HELPER_READY_POLL: Duration = Duration::from_millis(40);
 /// The profile can stay locked for a moment after WebView2 child processes
 /// wind down; retry inside one helper run before reporting a failure.
 const PROFILE_REMOVE_ATTEMPTS: u32 = 20;
@@ -908,6 +914,9 @@ fn wait_for_instance(wait_pid: Option<u32>, timeout: Duration) -> Option<Instanc
 struct CleanupRuntime {
     context: CleanupContext,
     wait_pid: Option<u32>,
+    /// Temp flag the page writes when `cleanup_run` really arrives; the main
+    /// process waits for it before hiding its windows and exiting (PLAN §5.5).
+    ready_file: Option<PathBuf>,
     snapshot: Mutex<CleanupSnapshot>,
     running: AtomicBool,
     guard: Mutex<Option<InstanceGuard>>,
@@ -916,11 +925,12 @@ struct CleanupRuntime {
 }
 
 impl CleanupRuntime {
-    fn new(context: CleanupContext, wait_pid: Option<u32>) -> Self {
+    fn new(context: CleanupContext, wait_pid: Option<u32>, ready_file: Option<PathBuf>) -> Self {
         let snapshot = CleanupSnapshot::initial(context.mode);
         CleanupRuntime {
             context,
             wait_pid,
+            ready_file,
             snapshot: Mutex::new(snapshot),
             running: AtomicBool::new(false),
             guard: Mutex::new(None),
@@ -1065,6 +1075,12 @@ fn cleanup_run(app: AppHandle) {
             step.state = "pending".to_string();
         }
     }
+    if let Some(path) = &runtime.ready_file {
+        // The page really loaded and asked to run: tell the waiting main
+        // process that the helper window exists so it may hide its windows
+        // and exit (otherwise it times out and leaves the app running).
+        let _ = fs::write(path, b"ready");
+    }
     let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || run_cleanup(&handle));
 }
@@ -1197,26 +1213,130 @@ fn spawn_detached(
     command.spawn()
 }
 
-/// Spawn the helper for a confirmed cleanup. Called by `clear_local_data`
-/// before the main instance exits; never blocks on the child.
-pub fn spawn_helper(exe: &Path, main_pid: u32, theme: &str) -> io::Result<()> {
-    let pid = main_pid.to_string();
+/// Temp flag the helper writes when its cleanup page has loaded and called
+/// `cleanup_run`. Named after the waiting main process.
+pub fn helper_ready_path(main_pid: u32) -> PathBuf {
+    std::env::temp_dir().join(format!("quota-tray-cleanup-ready-{main_pid}.flag"))
+}
+
+/// Wait until the helper's ready flag appears, the child exits, or `timeout`
+/// elapses. Kept path/predicate-parameterised so the unit tests can drive all
+/// three outcomes without a desktop process.
+fn wait_for_helper_ready(
+    ready: &Path,
+    timeout: Duration,
+    mut exited: impl FnMut() -> bool,
+) -> bool {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if ready.exists() {
+            return true;
+        }
+        if exited() {
+            return false;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(HELPER_READY_POLL);
+    }
+}
+
+/// Spawn the helper for a confirmed cleanup and wait (bounded) until its page
+/// has loaded and called `cleanup_run`, signalled by the ready flag the helper
+/// writes. A helper that exits early or never becomes ready is killed and
+/// reported as an error, so the caller leaves the app running with
+/// `helper-start-failed` instead of hiding its windows and exiting into
+/// nothing (full review 2026-12-27, IR-01). Returns once the helper is ready;
+/// the child continues to run independently of the caller.
+pub fn spawn_helper(exe: &Path, main_pid: u32, theme: &str, ready_file: &Path) -> io::Result<()> {
+    use std::process::{Command, Stdio};
     let theme = if theme == "dark" { "dark" } else { "light" };
-    spawn_detached(
-        exe,
-        &[HELPER_FLAG, "--wait-pid", &pid, "--theme", theme],
-        exe.parent(),
-    )
-    .map(|_child| ())
+    let _ = fs::remove_file(ready_file);
+    let mut command = Command::new(exe);
+    command
+        .arg(HELPER_FLAG)
+        .arg("--wait-pid")
+        .arg(main_pid.to_string())
+        .arg("--theme")
+        .arg(theme)
+        .arg("--ready-file")
+        .arg(ready_file)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(dir) = exe.parent() {
+        command.current_dir(dir);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NEW_PROCESS_GROUP: the helper survives the main process's exit
+        // and cannot be reached by a Ctrl+Break aimed at the parent's group.
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        command.creation_flags(CREATE_NEW_PROCESS_GROUP);
+    }
+    let mut child = command.spawn()?;
+    let ready = wait_for_helper_ready(ready_file, HELPER_READY_TIMEOUT, || {
+        match child.try_wait() {
+            Ok(Some(_)) => true,
+            Ok(None) => false,
+            Err(_) => true,
+        }
+    });
+    if ready {
+        let _ = fs::remove_file(ready_file);
+        return Ok(());
+    }
+    // Never became ready: kill it so it cannot later find the mutex free and
+    // delete data without a visible result window.
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = fs::remove_file(ready_file);
+    Err(io::Error::new(
+        io::ErrorKind::TimedOut,
+        "cleanup helper did not become ready",
+    ))
 }
 
 fn helper_temp_dir(pid: u32) -> PathBuf {
     std::env::temp_dir().join(format!("{HELPER_TEMP_PREFIX}{pid}"))
 }
 
+/// The pid encoded in a helper profile directory name. Only
+/// `quota-tray-cleanup-<digits>` is ours; anything else is left alone.
+fn helper_dir_pid(name: &str) -> Option<u32> {
+    let suffix = name.strip_prefix(HELPER_TEMP_PREFIX)?;
+    if suffix.is_empty() || !suffix.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    suffix.parse::<u32>().ok()
+}
+
+/// A leftover helper profile may be swept only when its owning helper process
+/// is gone and the directory has not been touched for ten minutes. The pid
+/// check matters: a live helper keeps its temporary profile (and its result
+/// window) open for as long as the user leaves it, so age alone is not proof
+/// that the owner is dead.
+fn helper_dir_is_stale(
+    name: &str,
+    modified: std::time::SystemTime,
+    now: std::time::SystemTime,
+    alive: impl Fn(u32) -> bool,
+) -> bool {
+    let Some(pid) = helper_dir_pid(name) else {
+        return false;
+    };
+    if alive(pid) {
+        return false;
+    }
+    now.duration_since(modified)
+        .map(|age| age > STALE_HELPER_TEMP_AGE)
+        .unwrap_or(false)
+}
+
 /// Best-effort sweep of helper temp profiles left behind by a killed or
-/// crashed helper. Only directories with our prefix older than ten minutes —
-/// a live helper's profile was created at its start and is never that old.
+/// crashed helper (only stale directories whose pid no longer runs).
 fn sweep_stale_helper_dirs() {
     let Ok(entries) = fs::read_dir(std::env::temp_dir()) else {
         return;
@@ -1224,7 +1344,13 @@ fn sweep_stale_helper_dirs() {
     let now = std::time::SystemTime::now();
     for entry in entries.flatten() {
         let name = entry.file_name();
-        if !name.to_string_lossy().starts_with(HELPER_TEMP_PREFIX) {
+        let name = name.to_string_lossy();
+        // Only real directories are profiles; never follow a link put under a
+        // matching name and never delete a plain file here.
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if !kind.is_dir() {
             continue;
         }
         let Ok(meta) = entry.metadata() else {
@@ -1233,11 +1359,7 @@ fn sweep_stale_helper_dirs() {
         let Ok(modified) = meta.modified() else {
             continue;
         };
-        let stale = now
-            .duration_since(modified)
-            .map(|age| age > STALE_HELPER_TEMP_AGE)
-            .unwrap_or(false);
-        if stale {
+        if helper_dir_is_stale(&name, modified, now, |pid| !process_exited(pid)) {
             let _ = fs::remove_dir_all(entry.path());
         }
     }
@@ -1309,7 +1431,11 @@ fn cleanup_invoke_handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Syn
 /// no recovery, no app-data writes. Never acquires the normal startup path's
 /// single-instance mutex up front — it waits for the main instance to release
 /// that mutex and takes it over (see `wait_for_instance`).
-pub fn run_helper(wait_pid: Option<u32>, requested_theme: Option<String>) {
+pub fn run_helper(
+    wait_pid: Option<u32>,
+    requested_theme: Option<String>,
+    ready_file: Option<PathBuf>,
+) {
     sweep_stale_helper_dirs();
     let temp_root = helper_temp_dir(std::process::id());
     let _ = fs::create_dir_all(&temp_root);
@@ -1330,7 +1456,8 @@ pub fn run_helper(wait_pid: Option<u32>, requested_theme: Option<String>) {
         .invoke_handler(cleanup_invoke_handlers())
         .setup(move |app| {
             let handle = app.handle().clone();
-            let runtime = CleanupRuntime::new(context_for_helper(&handle, wait_pid), wait_pid);
+            let runtime =
+                CleanupRuntime::new(context_for_helper(&handle, wait_pid), wait_pid, ready_file);
             app.manage(runtime);
             let window = WebviewWindowBuilder::new(
                 &handle,
@@ -1934,6 +2061,83 @@ mod tests {
         assert!(!test_fixture_is_isolated(
             &portable_elsewhere,
             Some(root.path())
+        ));
+    }
+
+    #[test]
+    fn the_sweep_skips_live_helpers_and_foreign_names() {
+        use std::time::SystemTime;
+
+        let now = SystemTime::now();
+        let old = now - Duration::from_secs(11 * 60);
+        let fresh = now - Duration::from_secs(60);
+        assert_eq!(helper_dir_pid("quota-tray-cleanup-1234"), Some(1234));
+        assert_eq!(helper_dir_pid("quota-tray-cleanup-"), None);
+        // Old and the owner is gone: sweepable.
+        assert!(helper_dir_is_stale(
+            "quota-tray-cleanup-1234",
+            old,
+            now,
+            |pid| pid == 9999
+        ));
+        // Old, but the owning helper is still alive (for example its result
+        // window is still open): keep its profile.
+        assert!(!helper_dir_is_stale(
+            "quota-tray-cleanup-1234",
+            old,
+            now,
+            |pid| pid == 1234
+        ));
+        // Owner gone, but not old enough yet.
+        assert!(!helper_dir_is_stale(
+            "quota-tray-cleanup-1234",
+            fresh,
+            now,
+            |_| false
+        ));
+        // Foreign or malformed names are never swept.
+        for name in [
+            "quota-tray-cleanup-",
+            "quota-tray-cleanup-12a",
+            "quota-tray-cleanup-1234-extra",
+            "quota-tray-testui-12",
+            "other",
+        ] {
+            assert!(
+                !helper_dir_is_stale(name, old, now, |_| false),
+                "{name} must not be swept"
+            );
+        }
+    }
+
+    #[test]
+    fn helper_readiness_wait_is_bounded_and_detects_both_outcomes() {
+        let root = TempRoot::new("ready");
+        let flag = root.path().join("ready.flag");
+        // Neither the flag appears nor the child exits: bounded timeout.
+        assert!(!wait_for_helper_ready(
+            &flag,
+            Duration::from_millis(25),
+            || false
+        ));
+        // The flag lands shortly after the wait starts: ready.
+        let writer = flag.clone();
+        let handle = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(20));
+            fs::write(&writer, b"ready").expect("write ready flag");
+        });
+        assert!(wait_for_helper_ready(
+            &flag,
+            Duration::from_millis(1500),
+            || false
+        ));
+        handle.join().expect("writer thread");
+        // An exited child is not ready even though there is time left.
+        fs::remove_file(&flag).expect("remove flag");
+        assert!(!wait_for_helper_ready(
+            &flag,
+            Duration::from_millis(1500),
+            || true
         ));
     }
 }

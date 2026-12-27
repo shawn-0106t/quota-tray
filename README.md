@@ -166,7 +166,7 @@ a live tray instance:
 | `QuotaTray.exe --test-update` | one line: `local=… latest=… updateAvailable=… checkFailed=…` |
 | `QuotaTray.exe --test-app-update` | one line: `current=… latest=… updateAvailable=… checkFailed=…` for this app (needs network; offline reports `checkFailed=True`) |
 | `QuotaTray.exe --test-usage` | Kimi local usage aggregated twice (tree walk, then stat-only) — the two request counts must match |
-| `QuotaTray.exe --test-ui` | builds every window and prints `… OK` lines |
+| `QuotaTray.exe --test-ui` | builds the four app windows and prints `… OK` lines |
 | `QuotaTray.exe --test-cleanup` | runs the local-data cleanup against a fixture inside `QUOTA_TRAY_CLEANUP_TEST_ROOT` (normal mode under `QUOTA_TRAY_APP_DATA_DIR`, portable mode from a copied exe beside `portable.dat`) and prints JSON; refuses with `isolation-required`, deleting nothing, when that root is missing or does not cover every target; never touches HKCU |
 | `QuotaTray.exe --test-login [--verbose]` | credential source, a real token verification and a probe through the sign-in window's capture channel |
 

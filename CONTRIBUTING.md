@@ -53,7 +53,7 @@ no fixture root — or one that does not cover every target — it refuses with
 credentials. `--test-deepseek --verbose` prints a credential
 *source*, never a value — keep it that way. Most flags need network (`--test-fetch`,
 `--test-deepseek`, `--test-update`, `--test-app-update`, `--test-login`); only
-`--test-usage` and `--test-ui` run offline. The two update flags ask GitHub (and the Kimi
+`--test-usage`, `--test-ui` and `--test-cleanup` run offline. The two update flags ask GitHub (and the Kimi
 Code changelog) for the latest version and never download anything; offline they report
 `checkFailed`, which is expected.
 
@@ -189,7 +189,7 @@ npx tauri build          # 产物在 src-tauri/target/release/quota-tray.exe
 
 `--test-cleanup` 是例外：它只删除 `QUOTA_TRAY_CLEANUP_TEST_ROOT` 指定的夹具根内的路径（普通模式走 `QUOTA_TRAY_APP_DATA_DIR`，或复制到同一根内、旁有 `portable.dat` 的 exe 并使用夹具内 `LOCALAPPDATA`），永不触碰 HKCU；没有夹具根或夹具根未覆盖全部删除目标时会以 `isolation-required` 拒绝且不删任何东西。其余参数读的是**你自己的**本地凭证。`--test-deepseek --verbose` 只打印凭证**来源**，从不打
 印值——这条别破。多数参数需要联网（`--test-fetch`、`--test-deepseek`、`--test-update`、
-`--test-app-update`、`--test-login`），只有 `--test-usage` 和 `--test-ui` 可离线运行。
+`--test-app-update`、`--test-login`），只有 `--test-usage`、`--test-ui` 和 `--test-cleanup` 可离线运行。
 两个版本检查参数会问 GitHub（以及 Kimi Code changelog）最新版本，从不下载任何东西；
 离线时报 `checkFailed`，属预期。
 

@@ -627,12 +627,14 @@ fn local_data_info() -> LocalDataInfoDto {
     }
 }
 
-/// Confirmed "Clear data and exit": spawn the cleanup helper, then hide every
-/// window and leave. The helper waits for this process to exit and takes over
-/// the single-instance mutex before deleting anything (PLAN §5.5 / §7).
-/// Failure returns a wire code and leaves the app running; nothing was removed.
+/// Confirmed "Clear data and exit": spawn the cleanup helper and wait until its
+/// page reports ready (it called `cleanup_run`), then hide every window and
+/// leave. The helper waits for this process to exit and takes over the
+/// single-instance mutex before deleting anything (PLAN §5.5 / §7). A helper
+/// that exits early or never becomes ready is killed and reported as
+/// `helper-start-failed`; the app keeps running and nothing was removed.
 #[tauri::command]
-fn clear_local_data(app: AppHandle) -> Result<(), String> {
+async fn clear_local_data(app: AppHandle) -> Result<(), String> {
     let st = app.state::<AppState>();
     if st.cleanup_started.swap(true, Ordering::SeqCst) {
         return Err("already-started".to_string());
@@ -642,11 +644,17 @@ fn clear_local_data(app: AppHandle) -> Result<(), String> {
         return Err("helper-start-failed".to_string());
     };
     let theme = st.effective_theme.read().unwrap().clone();
-    if cleanup::spawn_helper(&exe, std::process::id(), &theme).is_err() {
+    let main_pid = std::process::id();
+    let ready_file = cleanup::helper_ready_path(main_pid);
+    let launched = tauri::async_runtime::spawn_blocking(move || {
+        cleanup::spawn_helper(&exe, main_pid, &theme, &ready_file)
+    })
+    .await;
+    if !matches!(launched, Ok(Ok(()))) {
         st.cleanup_started.store(false, Ordering::SeqCst);
         return Err("helper-start-failed".to_string());
     }
-    recovery::log("cleanup: helper spawned; closing windows and exiting");
+    recovery::log("cleanup: helper ready; closing windows and exiting");
     for window in app.webview_windows().values() {
         let _ = window.hide();
     }

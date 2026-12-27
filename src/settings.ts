@@ -409,16 +409,18 @@ async function confirmClearLocalData(): Promise<void> {
   dialog.setAttribute('aria-busy', 'true');
   try {
     await invoke('clear_local_data');
-    // The backend hides every window and exits ~120 ms after answering. If
-    // this page is somehow still alive after the grace period the exit did not
-    // happen; restore the buttons instead of leaving the dialog stuck.
+    // The backend only answers after the helper proved its window exists, then
+    // hides every window and exits ~120 ms later. The fallback is longer than
+    // the backend's 8 s helper-ready wait, so it only fires when a ready helper
+    // failed to make the app exit; restore the buttons instead of leaving the
+    // dialog stuck.
     window.setTimeout(() => {
       if (clearBusy) {
         showClearConfirmError(
           'Quota Tray did not close. Start it again if needed, then retry the cleanup.',
         );
       }
-    }, 4000);
+    }, 12000);
   } catch (errorCode) {
     const code = String(errorCode);
     showClearConfirmError(

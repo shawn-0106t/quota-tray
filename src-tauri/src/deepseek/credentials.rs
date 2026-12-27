@@ -72,16 +72,48 @@ pub struct Credentials {
     pub user_token_unreadable: bool,
 }
 
+/// Both halves from the environment: env wins outright — no file is read and
+/// no migration is attempted (PLAN §5.2 "命中即用，不读也不写文件").
+fn env_credentials(env_key: Option<String>, env_token: Option<String>) -> Credentials {
+    Credentials {
+        api_key: env_key,
+        user_token: env_token,
+        source: Source::Env,
+        env: true,
+        api_key_unreadable: false,
+        user_token_unreadable: false,
+    }
+}
+
+/// Resolve the credentials plus whether the pre-split copy still holds values
+/// (the flag `status()` reports). A complete environment pair returns before
+/// any file access — no migration, no read, no write. Only a half-configured
+/// env falls through to the files, which may complete its missing half.
+fn resolve_with(
+    shared: &Path,
+    private: &Path,
+    env_key: Option<String>,
+    env_token: Option<String>,
+) -> (Credentials, bool) {
+    if env_key.is_some() && env_token.is_some() {
+        return (env_credentials(env_key, env_token), false);
+    }
+    migrate_with_lock(shared, private);
+    let creds = load_from(shared, private, env_key, env_token);
+    let private_copy = file_holds_values(private);
+    (creds, private_copy)
+}
+
 /// Resolve both values. A credential is never logged, printed or persisted
 /// outside `credential_file()`.
 pub fn load() -> Credentials {
-    migrate_to_shared();
-    load_from(
+    resolve_with(
         &shared_file(),
         &private_file(),
         env_value("DEEPSEEK_API_KEY"),
         env_value("DEEPSEEK_USER_TOKEN"),
     )
+    .0
 }
 
 fn load_from(
@@ -170,7 +202,12 @@ pub struct Status {
 }
 
 pub fn status() -> Status {
-    let creds = load();
+    let (creds, private_copy) = resolve_with(
+        &shared_file(),
+        &private_file(),
+        env_value("DEEPSEEK_API_KEY"),
+        env_value("DEEPSEEK_USER_TOKEN"),
+    );
     Status {
         api_key: creds.api_key.is_some(),
         user_token: creds.user_token.is_some(),
@@ -178,7 +215,7 @@ pub fn status() -> Status {
         env: creds.env,
         api_key_unreadable: creds.api_key_unreadable,
         user_token_unreadable: creds.user_token_unreadable,
-        private_copy_holds_values: file_holds_values(&private_file()),
+        private_copy_holds_values: private_copy,
     }
 }
 
@@ -303,9 +340,9 @@ static FILE_LOCK: Mutex<()> = Mutex::new(());
 /// old copy stays untouched — a build that has not been mirrored onto the
 /// shared path yet keeps working. Re-serialise through today's shape so retired
 /// fields (`importedFrom`) are dropped while the sealed blobs stay verbatim.
-fn migrate_to_shared() {
+fn migrate_with_lock(shared: &Path, private: &Path) {
     let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    migrate_between(&shared_file(), &private_file());
+    migrate_between(shared, private);
 }
 
 fn migrate_between(shared: &Path, private: &Path) {
@@ -494,6 +531,55 @@ mod tests {
             "the blob must not contain the plaintext"
         );
         assert_eq!(dpapi::unprotect(&blob).as_deref(), Some("secret-token"));
+    }
+
+    /// Both env halves present: env wins without reading, migrating or writing
+    /// any file, and `status()` does not inspect the private copy either. Half
+    /// an env pair still falls through to the files and migrates them.
+    #[test]
+    fn complete_env_skips_files_and_migration() {
+        let dir = std::env::temp_dir().join(format!("quota-tray-env-first-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("temp dir");
+        let shared = dir.join("shared.json");
+        let private = dir.join("private.json");
+        let legacy = r#"{"v":1,"apiKey":"file-key","userToken":"file-token"}"#;
+        fs::write(&private, legacy).expect("private");
+
+        let (creds, private_copy) = resolve_with(
+            &shared,
+            &private,
+            Some("env-key".to_string()),
+            Some("env-token".to_string()),
+        );
+        assert_eq!(creds.source, Source::Env);
+        assert_eq!(creds.api_key.as_deref(), Some("env-key"));
+        assert_eq!(creds.user_token.as_deref(), Some("env-token"));
+        assert!(creds.env);
+        assert!(
+            !private_copy,
+            "status must not read the private copy either"
+        );
+        assert!(
+            !shared.exists(),
+            "a complete env pair must not migrate the pre-split file"
+        );
+        assert_eq!(
+            fs::read_to_string(&private).expect("private stays"),
+            legacy,
+            "the pre-split copy is left untouched"
+        );
+
+        // Half an env pair still completes from the files and migrates them.
+        let (creds, private_copy) =
+            resolve_with(&shared, &private, Some("env-key".to_string()), None);
+        assert_eq!(creds.api_key.as_deref(), Some("env-key"));
+        assert_eq!(creds.user_token.as_deref(), Some("file-token"));
+        assert_eq!(creds.source, Source::File);
+        assert!(creds.env);
+        assert!(private_copy);
+        assert!(shared.exists(), "a half env pair still migrates the file");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// Exercises the real path-based credential operations end to end in a temp

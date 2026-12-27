@@ -20,7 +20,10 @@ credentials and the account-shared WebView2 profile.
 
 `Settings → App → Local data → Clear local data…` opens an in-page confirmation
 listing what is removed and kept. Confirming spawns the same exe with
-`--cleanup-helper --wait-pid <pid> --theme …`, closes every window and exits.
+`--cleanup-helper --wait-pid <pid> --theme … --ready-file <flag>`, waits (8 s
+bound) for the helper page to write that ready flag, and only then closes every
+window and exits; a helper that exits early or never becomes ready is killed and
+reported as `helper-start-failed`, leaving the app running.
 The helper waits (15 s bound) for that pid to exit and the
 `QuotaTray.SingleInstance` mutex to be free, holds that mutex for its whole run,
 and deletes only the confirmed scope. Its own WebView2 profile is a throwaway
@@ -56,8 +59,9 @@ uninstalled and there is no uninstaller.
   cannot trust its caller); the helper UI itself remains a local,
   desktop-verified path.
 - Residual: the helper's temp `%TEMP%\quota-tray-cleanup-<pid>` profile is
-  removed best-effort on exit and swept when older than 10 minutes at the next
-  helper start; a hard kill immediately before another helper is launched can
-  therefore leave a small temp folder for up to ten minutes.
+  removed best-effort on exit; the next helper start sweeps it only when its
+  embedded pid is no longer alive and it is older than 10 minutes (a live
+  helper's profile is never swept); a hard-killed helper can therefore leave a
+  small temp folder until a later helper start after that age.
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
