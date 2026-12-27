@@ -7,7 +7,7 @@
 - **基线**：`main` `954cab1`（上一轮全量 review 基线；本轮 `main` 为 `f973676`）。**审查对象**：分支 `feat/clear-local-data` 的 HEAD `b9d0565`（未合并的 PR #80；工作树干净）。
 - **范围**：整个仓库；重点 `954cab1..HEAD` 的 87 个文件、+10765/-836（Kimi 月额度迁移 #71、移除 legacy 凭证导入 #79、清理用户数据 helper #80、P4 文档拆分、依赖升级 #77/#78）。
 - **方式**：主审先跑 `bash scripts/gates.sh`（全绿：前端 41、Rust 150、runtime smoke 7 项、对比度 20/20 等）；独立只读审查员 `full-reviewer`（`dsh-opencode-go/deepseek-v4.1-flash`，reasoning effort `max`，加载 `code-review` skill）审查全仓并独立复跑门禁；主审逐条复算并补充验证。
-- **结论**：独立审查员 **Request Changes**——**1 Medium（IR-01）+ 7 Low（IR-02..IR-08）**，0 Critical / 0 High；主审复核后全部成立。
+- **结论**：独立审查员首轮 **Request Changes**——**1 Medium（IR-01）+ 7 Low（IR-02..IR-08）**，0 Critical / 0 High；主审复核后全部成立；修复后复审 **Approve**（IR-01..IR-08 全 Closed，新增 4 个不阻断的 Low 并已处理，见下）。
 - **用户决定（2026-12-27）**：修复全部 8 条（直接改当前分支、提交到 PR #80）、归档本轮 review、删除根目录过期 `REVIEW-PACK.md`。
 
 ## 发现与处置
@@ -47,9 +47,18 @@
   - IR-07：CONTRIBUTING 中英文离线清单加 `--test-cleanup`；README 英文与 AGENTS 的 `--test-ui` 改为四个应用窗口。
   - IR-08：`scripts/runtime_smoke.py` 增加「夹具根存在但为无关目录」的拒绝用例（退出 1、`isolation-required`、受害文件与无关目录都在）。
   - 契约/文档同步：PLAN §4/§5.5、T11/T31/T43、ADR 0001、实施记录、CHANGELOG `[Unreleased]`（Added/Changed/Fixed 与中文段）、HANDOFF。
-- **验证**：`cargo test --locked --lib` **153 passed**（+3）；`npm run test:frontend` **41 passed**；`bash scripts/gates.sh` **all gates passed**（版本载体、tsc ×3、Vite build、对比度 20/20、ACL、fmt/clippy/build/test 153、docs、runtime smoke 8 项含新增拒绝用例）；`make_review_pack.py --out <TEMP>` 通过；`git diff --check` 干净；提交后工作树干净。
-- **复审**：待独立审查员完成后补记（原文将存为本目录的 `REVIEW-FULL-2026-12-27-fixes-raw.md`）。
+- **复审**：独立审查员对 `b898136` 复审 → **Approve**：IR-01..IR-08 **全部 Closed**，未发现新的 Critical/High/Medium；提出 4 个不阻断的新 Low（NF-01..NF-04），已全部处理（见“复审新 Low 与处置”）。原文见 [REVIEW-FULL-2026-12-27-fixes-raw.md](REVIEW-FULL-2026-12-27-fixes-raw.md)。
+- **验证（含复审后的 NF 修复）**：`cargo test --locked --lib` **154 passed**（首轮修复 +3，复审 NF-01 新增 1 条 ready-flag/三态 liveness 测试）；`npm run test:frontend` **41 passed**；`bash scripts/gates.sh` **all gates passed**（版本载体、tsc ×3、Vite build、对比度 20/20、ACL、fmt/clippy/build/test 154、docs、runtime smoke 8 项含新增拒绝用例）；`make_review_pack.py --out <TEMP>` 通过（95 个内容节，cleanup 文件在内）；`demo/build_ui_demo.py` 重生后 `demo/ui-demo.html` 与源码同步（截图重算后字节未变）；`git diff --check` 干净；提交后工作树干净。
 - **未合并、未发版**：PR #80 是否合并/发版由用户决定。
+
+### 复审新 Low 与处置（NF-01..NF-04）
+
+| ID | 级别 | 问题 | 处置 |
+|---|---|---|---|
+| NF-01 | Low | retry 会重新创建已删除的 ready flag 并在 `%TEMP%` 永久残留；flag 检查也用 `exists()`，同名的目录/不可删对象会被误判为就绪；清扫只处理目录 | **已修**：`CleanupRuntime.ready_file` 改为 `Mutex<Option<PathBuf>>`，首次 `cleanup_run` 用 `.take()` 只写一次（`Try again` 不重建）；`spawn_helper` 启动前删除 flag，非 `NotFound` 错误直接失败；`wait_for_helper_ready` 改用 `is_file()`；`helper_ready_flag_pid` / `helper_ready_flag_is_stale` 让清扫同时删除陈旧 flag（同样要求 pid 已退出 + mtime > 10 分钟）。新增 `stale_ready_flags_are_cleared_only_for_dead_owners` 测试并在 readiness 测试中加入“目录占位不算就绪”。 |
+| NF-02 | Low | 清扫复用 `process_exited` 把 `OpenProcess` 失败一律当已退出，高权限存活 helper 可被低权限新 helper 误清扫 | **已修**：新增三态 `process_is_gone`（`WAIT_OBJECT_0` → 退出；`WAIT_TIMEOUT` → 存活；`ACCESS_DENIED` 等 → 未知；仅 Win32 87/无此进程算退出），清扫把“未知”当存活跳过；`process_exited` 只留给互斥锁等待。 |
+| NF-03 | Low | 修改 `settings.html` / `settings.css` 后未重生 `demo/ui-demo.html` | **已修**：运行 `demo/build_ui_demo.py` 重生并提交；`make_readme_shots.py` 重算两主题截图结果字节未变，无需更新截图。 |
+| NF-04 | Low | 归档索引、README、HANDOFF 的“复审完成”与“待填占位符”自相矛盾 | **已修**：本 README、复审原文、文件表、HANDOFF 与 `docs/reviews/README.md` 已按复审实际结果回填。 |
 
 ## 验证记录（审查轮，HEAD `b9d0565`）
 
@@ -77,6 +86,7 @@
 |---|---|---|
 | [README.md](README.md) | 本页：状态入口、逐条复核、修复与复审、残余与边界 | — |
 | [REVIEW-FULL-2026-12-27-independent-raw.md](REVIEW-FULL-2026-12-27-independent-raw.md) | 独立审查员 `full-reviewer` 审查轮完整原文 | 正文原样；仅把本机绝对路径链接重写为仓库相对链接（见下） |
+| [REVIEW-FULL-2026-12-27-fixes-raw.md](REVIEW-FULL-2026-12-27-fixes-raw.md) | 同一审查员对修复提交 `b898136` 的复审原文（Approve + NF-01..NF-04） | 正文原样；链接改写规则同上 |
 
 > 路径脱敏说明：raw 文件在归档时只把原文里的本机仓库绝对路径前缀改写为相对链接（`../../../…`），并按归档约定在文末追加 dsh badge；正文其余文字未改。
 

@@ -59,9 +59,10 @@ uninstalled and there is no uninstaller.
   cannot trust its caller); the helper UI itself remains a local,
   desktop-verified path.
 - Residual: the helper's temp `%TEMP%\quota-tray-cleanup-<pid>` profile is
-  removed best-effort on exit; the next helper start sweeps it only when its
-  embedded pid is no longer alive and it is older than 10 minutes (a live
-  helper's profile is never swept); a hard-killed helper can therefore leave a
-  small temp folder until a later helper start after that age.
+  removed best-effort on exit; the next helper start sweeps it (and stray ready
+  flags) only when the embedded pid provably exited and the entry is older than
+  10 minutes (unknown liveness counts as alive; a live helper's profile is
+  never swept); a hard-killed helper can therefore leave a small temp folder
+  until a later helper start after that age.
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

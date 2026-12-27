@@ -67,6 +67,10 @@ const HELPER_WIDTH: f64 = 404.0;
 /// Temp directory prefix of the helper's own WebView2 profile. Never the app's
 /// real profile: the helper deletes that one.
 const HELPER_TEMP_PREFIX: &str = "quota-tray-cleanup-";
+/// Temp flag the helper page writes once (`cleanup_run`) so the main process
+/// knows the helper window exists before it hides its windows and exits.
+const HELPER_READY_PREFIX: &str = "quota-tray-cleanup-ready-";
+const HELPER_READY_SUFFIX: &str = ".flag";
 /// How long the helper keeps trying to remove its temp profile after its
 /// window closed; WebView2 child processes can hold files for a few seconds.
 const HELPER_TEMP_REMOVE_ATTEMPTS: u32 = 40;
@@ -874,7 +878,9 @@ fn acquire_instance_mutex() -> Option<InstanceGuard> {
 
 /// Whether `pid` has exited. An unopenable pid counts as gone (ERROR_INVALID_
 /// PARAMETER is what Windows answers after the process vanished; a SYNCHRONIZE
-/// open of our own user's process does not fail with access denied).
+/// open of our own user's process does not fail with access denied). This is
+/// only for the mutex wait: the temp sweep uses `process_is_gone`, where
+/// "could not tell" must mean alive.
 fn process_exited(pid: u32) -> bool {
     use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
     use windows::Win32::System::Threading::{
@@ -888,6 +894,39 @@ fn process_exited(pid: u32) -> bool {
                 exited
             }
             Err(_) => true,
+        }
+    }
+}
+
+/// Three-state liveness for the temp sweep: `Some(true)` = definitely exited,
+/// `Some(false)` = definitely still running, `None` = could not tell (access
+/// denied and other failures). Only `Some(true)` permits a sweep: a
+/// lower-integrity helper cannot open an elevated helper's process, and must
+/// never take that refusal as proof the owner is gone.
+fn process_is_gone(pid: u32) -> Option<bool> {
+    use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0, WAIT_TIMEOUT};
+    use windows::Win32::System::Threading::{
+        OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,
+    };
+    unsafe {
+        match OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+            Ok(handle) => {
+                let status = WaitForSingleObject(handle, 0);
+                let gone = if status == WAIT_OBJECT_0 {
+                    Some(true)
+                } else if status == WAIT_TIMEOUT {
+                    Some(false)
+                } else {
+                    None
+                };
+                let _ = CloseHandle(handle);
+                gone
+            }
+            Err(error) => {
+                // Win32 ERROR_INVALID_PARAMETER (87) means there is no such
+                // process. Access denied and every other error are unknown.
+                ((error.code().0 as u32) & 0xFFFF == 87).then_some(true)
+            }
         }
     }
 }
@@ -916,7 +955,9 @@ struct CleanupRuntime {
     wait_pid: Option<u32>,
     /// Temp flag the page writes when `cleanup_run` really arrives; the main
     /// process waits for it before hiding its windows and exiting (PLAN §5.5).
-    ready_file: Option<PathBuf>,
+    /// Taken on the first run so a retry cannot recreate a flag the main
+    /// process already consumed and removed.
+    ready_file: Mutex<Option<PathBuf>>,
     snapshot: Mutex<CleanupSnapshot>,
     running: AtomicBool,
     guard: Mutex<Option<InstanceGuard>>,
@@ -930,7 +971,7 @@ impl CleanupRuntime {
         CleanupRuntime {
             context,
             wait_pid,
-            ready_file,
+            ready_file: Mutex::new(ready_file),
             snapshot: Mutex::new(snapshot),
             running: AtomicBool::new(false),
             guard: Mutex::new(None),
@@ -1075,10 +1116,16 @@ fn cleanup_run(app: AppHandle) {
             step.state = "pending".to_string();
         }
     }
-    if let Some(path) = &runtime.ready_file {
+    if let Some(path) = runtime
+        .ready_file
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .take()
+    {
         // The page really loaded and asked to run: tell the waiting main
         // process that the helper window exists so it may hide its windows
-        // and exit (otherwise it times out and leaves the app running).
+        // and exit (otherwise it times out and leaves the app running). The
+        // flag is one-shot: a later `Try again` does not recreate it.
         let _ = fs::write(path, b"ready");
     }
     let handle = app.clone();
@@ -1216,7 +1263,9 @@ fn spawn_detached(
 /// Temp flag the helper writes when its cleanup page has loaded and called
 /// `cleanup_run`. Named after the waiting main process.
 pub fn helper_ready_path(main_pid: u32) -> PathBuf {
-    std::env::temp_dir().join(format!("quota-tray-cleanup-ready-{main_pid}.flag"))
+    std::env::temp_dir().join(format!(
+        "{HELPER_READY_PREFIX}{main_pid}{HELPER_READY_SUFFIX}"
+    ))
 }
 
 /// Wait until the helper's ready flag appears, the child exits, or `timeout`
@@ -1229,7 +1278,7 @@ fn wait_for_helper_ready(
 ) -> bool {
     let deadline = Instant::now() + timeout;
     loop {
-        if ready.exists() {
+        if ready.is_file() {
             return true;
         }
         if exited() {
@@ -1252,7 +1301,13 @@ fn wait_for_helper_ready(
 pub fn spawn_helper(exe: &Path, main_pid: u32, theme: &str, ready_file: &Path) -> io::Result<()> {
     use std::process::{Command, Stdio};
     let theme = if theme == "dark" { "dark" } else { "light" };
-    let _ = fs::remove_file(ready_file);
+    match fs::remove_file(ready_file) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        // A directory (or an undeletable object) in the flag's place would
+        // masquerade as "ready" — refuse to start on any other failure.
+        Err(error) => return Err(error),
+    }
     let mut command = Command::new(exe);
     command
         .arg(HELPER_FLAG)
@@ -1313,6 +1368,34 @@ fn helper_dir_pid(name: &str) -> Option<u32> {
     suffix.parse::<u32>().ok()
 }
 
+/// The pid encoded in a ready-flag file name. Only
+/// `quota-tray-cleanup-ready-<digits>.flag` is ours.
+fn helper_ready_flag_pid(name: &str) -> Option<u32> {
+    let middle = name
+        .strip_prefix(HELPER_READY_PREFIX)?
+        .strip_suffix(HELPER_READY_SUFFIX)?;
+    if middle.is_empty() || !middle.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    middle.parse::<u32>().ok()
+}
+
+/// The shared rule for both temp leftovers: the owner must be gone (as judged
+/// by the caller; unknown counts as alive) and the entry older than ten minutes.
+fn owned_temp_is_stale(
+    pid: u32,
+    modified: std::time::SystemTime,
+    now: std::time::SystemTime,
+    alive: impl Fn(u32) -> bool,
+) -> bool {
+    if alive(pid) {
+        return false;
+    }
+    now.duration_since(modified)
+        .map(|age| age > STALE_HELPER_TEMP_AGE)
+        .unwrap_or(false)
+}
+
 /// A leftover helper profile may be swept only when its owning helper process
 /// is gone and the directory has not been touched for ten minutes. The pid
 /// check matters: a live helper keeps its temporary profile (and its result
@@ -1327,16 +1410,26 @@ fn helper_dir_is_stale(
     let Some(pid) = helper_dir_pid(name) else {
         return false;
     };
-    if alive(pid) {
-        return false;
-    }
-    now.duration_since(modified)
-        .map(|age| age > STALE_HELPER_TEMP_AGE)
-        .unwrap_or(false)
+    owned_temp_is_stale(pid, modified, now, alive)
 }
 
-/// Best-effort sweep of helper temp profiles left behind by a killed or
-/// crashed helper (only stale directories whose pid no longer runs).
+/// A ready flag left behind by a crashed main process is swept by the same
+/// rule as the profile directories.
+fn helper_ready_flag_is_stale(
+    name: &str,
+    modified: std::time::SystemTime,
+    now: std::time::SystemTime,
+    alive: impl Fn(u32) -> bool,
+) -> bool {
+    let Some(pid) = helper_ready_flag_pid(name) else {
+        return false;
+    };
+    owned_temp_is_stale(pid, modified, now, alive)
+}
+
+/// Best-effort sweep of helper temp profiles and ready flags left behind by a
+/// killed or crashed helper/main (only stale entries whose owner provably no
+/// longer runs; an unknown owner is left alone).
 fn sweep_stale_helper_dirs() {
     let Ok(entries) = fs::read_dir(std::env::temp_dir()) else {
         return;
@@ -1345,22 +1438,24 @@ fn sweep_stale_helper_dirs() {
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        // Only real directories are profiles; never follow a link put under a
-        // matching name and never delete a plain file here.
         let Ok(kind) = entry.file_type() else {
             continue;
         };
-        if !kind.is_dir() {
-            continue;
-        }
         let Ok(meta) = entry.metadata() else {
             continue;
         };
         let Ok(modified) = meta.modified() else {
             continue;
         };
-        if helper_dir_is_stale(&name, modified, now, |pid| !process_exited(pid)) {
-            let _ = fs::remove_dir_all(entry.path());
+        // A live or unprovable owner counts as alive (NF-02); never follow a
+        // link put under a matching name (file_type is the lstat-like kind).
+        let alive = |pid: u32| process_is_gone(pid) != Some(false);
+        if kind.is_dir() {
+            if helper_dir_is_stale(&name, modified, now, alive) {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        } else if kind.is_file() && helper_ready_flag_is_stale(&name, modified, now, alive) {
+            let _ = fs::remove_file(entry.path());
         }
     }
 }
@@ -2139,5 +2234,58 @@ mod tests {
             Duration::from_millis(1500),
             || true
         ));
+        // A directory squatting on the flag path is not a ready signal either.
+        fs::create_dir(&flag).expect("directory at flag path");
+        assert!(!wait_for_helper_ready(
+            &flag,
+            Duration::from_millis(25),
+            || false
+        ));
+        fs::remove_dir(&flag).expect("remove flag directory");
+    }
+
+    #[test]
+    fn stale_ready_flags_are_cleared_only_for_dead_owners() {
+        use std::time::SystemTime;
+
+        let now = SystemTime::now();
+        let old = now - Duration::from_secs(11 * 60);
+        let fresh = now - Duration::from_secs(60);
+        assert_eq!(
+            helper_ready_flag_pid("quota-tray-cleanup-ready-4321.flag"),
+            Some(4321)
+        );
+        for bad in [
+            "quota-tray-cleanup-ready-.flag",
+            "quota-tray-cleanup-ready-43x.flag",
+            "quota-tray-cleanup-ready-4321.txt",
+            "quota-tray-cleanup-4321",
+            "quota-tray-cleanup-ready-4321.flag.tmp",
+        ] {
+            assert_eq!(helper_ready_flag_pid(bad), None, "{bad}");
+        }
+        assert!(helper_ready_flag_is_stale(
+            "quota-tray-cleanup-ready-4321.flag",
+            old,
+            now,
+            |pid| pid != 4321
+        ));
+        // The owner is alive (for example the helper is still showing its
+        // result window): never sweep its flag.
+        assert!(!helper_ready_flag_is_stale(
+            "quota-tray-cleanup-ready-4321.flag",
+            old,
+            now,
+            |pid| pid == 4321
+        ));
+        assert!(!helper_ready_flag_is_stale(
+            "quota-tray-cleanup-ready-4321.flag",
+            fresh,
+            now,
+            |_| false
+        ));
+        // The current process is definitely alive; the sweep's "could not
+        // tell" state is not produced for our own pid.
+        assert_eq!(process_is_gone(std::process::id()), Some(false));
     }
 }
