@@ -7,6 +7,8 @@ the English notes first, then the Chinese mirror.
 
 ## [Unreleased]
 
+## [1.0.13] — 2027-01-01
+
 ### Fixed
 
 - CLI version checks (issue #84) no longer block the local `kimi --version`
