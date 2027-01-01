@@ -3,7 +3,7 @@
 ## 执行快照（2027-01-01）
 
 - **分支 / 基线**：`spike/avalonia-demo`，从 `main` @ `a06147d` 切出；独立 worktree `../quota-tray-avalonia`。`main` 与 `../quota-tray-slint` 不改动。
-- **当前状态**：S0 完成；S1 面板 POC、S2 两个可行性 spike（托盘右键、225% DPI/透明窗）与 S3 纯逻辑核心库已并行启动；S4 未获 owner 同意，不启动。
+- **当前状态（2027-01-01 23:10）**：S0 PASS、S1 PASS（提交 `886af32`）；S2 两个可行性 spike 均已 PASS/有结论，生产实现进行中；S3 核心库与 196 个单测已就绪待集成；S4 未获 owner 同意，不启动。证据以 `REPORT.md` 为准。
 - **环境（实测）**：Windows 11 家庭版 / 10.0.26300；.NET SDK 10.0.405；Avalonia 模板与包 12.2.2；主屏 2880×1800 物理像素、工作区 2880×1692、缩放 225%（系统 DPI 216）；系统当前为浅色主题。
 - **常用命令（worktree 根）**：`dotnet build avalonia`、`dotnet run --project avalonia`、`dotnet test avalonia/QuotaTray.Avalonia.Core.Tests`；截图/状态参数由 S1 在 `spike/avalonia/evidence/s1/NOTES.md` 记录。
 - **S0 取舍**：模板默认 `net11.0` 与 SDK 不符，按 D2 改为 `net10.0-windows`；移除模板的 `Avalonia.Fonts.Inter` / `WithInterFont()` 以符合无 Web 字体与计划字体链；保留模板内置 `Fluent2Theme`（12.2.2 模板默认的内置 Fluent 主题），并开启 `RestorePackagesWithLockFile`。详见 `REPORT.md`。
