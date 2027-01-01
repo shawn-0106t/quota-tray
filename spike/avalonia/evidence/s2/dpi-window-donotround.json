@@ -1,0 +1,141 @@
+{
+  "display": {
+    "os": "Microsoft Windows 10.0.26300",
+    "osVersion": "10.0.26300.0",
+    "dpiSystem": 216,
+    "dpiWindow": 216,
+    "scaleWin32": 2.25,
+    "renderScaling": 2.25,
+    "avaloniaPrimaryScaling": 2.25,
+    "avaloniaBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 2880,
+      "height": 1800,
+      "right": 2880,
+      "bottom": 1800
+    },
+    "avaloniaWorkingArea": {
+      "x": 0,
+      "y": 0,
+      "width": 2880,
+      "height": 1692,
+      "right": 2880,
+      "bottom": 1692
+    },
+    "win32WorkArea": {
+      "left": 0,
+      "top": 0,
+      "right": 2880,
+      "bottom": 1692,
+      "width": 2880,
+      "height": 1692
+    },
+    "screenWidth": 2880,
+    "screenHeight": 1800,
+    "captureRegion": {
+      "x": 1926,
+      "y": 808,
+      "width": 954,
+      "height": 884
+    }
+  },
+  "mode": "donotround",
+  "hwnd": "0x170A3E",
+  "cornerPreference": {
+    "setHr": "0x00000000",
+    "readBack": 1,
+    "getHr": "0x00000000"
+  },
+  "win32.windowRect": {
+    "left": 1962,
+    "top": 844,
+    "right": 2916,
+    "bottom": 1728,
+    "width": 954,
+    "height": 884
+  },
+  "win32.clientRect": {
+    "left": 0,
+    "top": 0,
+    "right": 954,
+    "bottom": 884,
+    "width": 954,
+    "height": 884
+  },
+  "win32.clientScreenOrigin": {
+    "x": 1962,
+    "y": 844
+  },
+  "dwm.extendedFrameBounds": {
+    "left": 1962,
+    "top": 844,
+    "right": 2916,
+    "bottom": 1728,
+    "width": 954,
+    "height": 884
+  },
+  "avalonia": {
+    "position": {
+      "x": 1962,
+      "y": 844
+    },
+    "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 424,
+      "height": 392.8888888888889
+    },
+    "clientSize": {
+      "width": 424,
+      "height": 392.8888888888889
+    },
+    "frameSize": {
+      "width": 424,
+      "height": 392.8888888888889
+    },
+    "cardDesired": {
+      "width": 424,
+      "height": 392.8888888888889
+    },
+    "cardBounds": {
+      "x": 28,
+      "y": 28,
+      "width": 368,
+      "height": 336.8888888888889
+    },
+    "cardOriginInWindow": {
+      "x": 28,
+      "y": 28
+    },
+    "windowHeightSetting": 392.8888888888889,
+    "widthSetting": 424,
+    "shadowRoom": 56,
+    "panelMargin": 28,
+    "panelGap": 12
+  },
+  "expected": {
+    "windowLeft": 1962,
+    "windowTop": 844,
+    "windowRight": 2916,
+    "windowBottom": 1728,
+    "cardRight": 2853,
+    "cardBottom": 1665
+  },
+  "errorsPx": {
+    "sizeW": 0,
+    "sizeH": 0,
+    "windowRight": 0,
+    "windowBottom": 0,
+    "cardRight": 0,
+    "cardBottom": 0,
+    "maxAbsAnchor": 0
+  },
+  "physicalSize": {
+    "actualWidth": 954,
+    "actualHeight": 884,
+    "idealWidth": 954,
+    "idealHeight": 884
+  },
+  "log": "constructor: provisional height=460, provisional position=(-10000,-10000); final size/position applied after first layout\r\nopened: hwnd=0x170A3E; waiting for first layout pass\r\nafterFirstLayout: cardBounds=28, 28, 368, 336.8888888888889; contentHeight=336.8889; finalWindowHeight=392.8889; scale=2.2500; workArea=(0,0,2880,1692); position=(1962,844)\r\nos=Microsoft Windows 10.0.26300; version=10.0.26300.0\r\nhwnd=0x170A3E\r\ndpi.GetDpiForSystem=216 (2.2500); dpi.GetDpiForWindow=216 (2.2500); RenderScaling=2.2500; Screens.Primary.Scaling=2.2500\r\navalonia.Screens.Primary.Bounds=0, 0, 2880, 1800; WorkingArea=0, 0, 2880, 1692\r\nwin32.SPI_GETWORKAREA=(0,0,2880,1692); GetSystemMetrics screen=2880x1800\r\navalonia.Position=1962, 844; Bounds=0, 0, 424, 392.8888888888889; ClientSize=424, 392.8888888888889; FrameSize=424, 392.8888888888889\r\ndwm.mode=donotround; DwmSetWindowAttribute(33, DONOTROUND=1) hr=0x00000000; read-back cornerPreference=1 hr=0x00000000\r\nwin32.GetWindowRect=(1962,844,2916,1728) size=954x884\r\ndwm.extendedFrameBounds=(1962,844,2916,1728) hr=0x00000000\r\nwin32.GetClientRect=(0,0,954,884) clientScreenOrigin=(1962,844)\r\navalonia.card: desired=(424.0000x392.8889) bounds=28, 28, 368, 336.8888888888889 originInWindow=(28.0000,28.0000)\r\nexpected: windowLeft=1962.00 top=844.00 right=2916.00 bottom=1728.00; cardRight=2853.00 cardBottom=1665.00\r\nerrors(px): sizeW=0.00 sizeH=0.00 windowRight=0.00 windowBottom=0.00 cardRight=0.00 cardBottom=0.00\r\nphysical size: actual=954x884; ideal=954.00x884.00; logical-from-rect=424.0000x392.8889\r\nclosing: stopRequested=True timeout=False\r\n"
+}
