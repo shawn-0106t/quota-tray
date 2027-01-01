@@ -13,6 +13,7 @@
 | worktree | `../quota-tray-avalonia`（相对主仓库） |
 | 分支 | `spike/avalonia-demo`，已推送 `origin/spike/avalonia-demo` |
 | 基点 | `main` @ `a06147d`；未改 `main`、未改 `../quota-tray-slint` |
+| 外部变化备注 | 停止时主工作区 `main` 已由外部合并前进到 `2447639`（PR #91，CodeQL 配置），不属本实验改动；本实验分支持续基于 `a06147d`，未触碰其产品文件 |
 | 提交 | `e463ee0` S0 骨架；`886af32` S1 面板 + 证据；`634a06f` S1 REPORT/HANDOFF；`a5df39f` S2 可行性 spike + S3 Core 库/196 测试检查点；其后一个提交保存本次暂停时的 HANDOFF/REPORT |
 | 当前可运行内容 | 只有 S1 的**样例数据面板**；没有托盘、单实例、失焦隐藏、tab 动效、夹取滚动、真实数据接入 |
 
