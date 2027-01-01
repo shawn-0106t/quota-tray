@@ -1,0 +1,55 @@
+{
+  "options": {
+    "theme": "dark",
+    "tab": "deepseek",
+    "kimi": "managed",
+    "deepseek": "Four"
+  },
+  "themeVariants": {
+    "requested": "dark",
+    "actual": "Dark"
+  },
+  "screen": {
+    "scaling": 2.25,
+    "renderScaling": 2.25,
+    "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 2880,
+      "height": 1800
+    },
+    "workArea": {
+      "x": 0,
+      "y": 0,
+      "width": 2880,
+      "height": 1692
+    }
+  },
+  "window": {
+    "handle": 1903126,
+    "dpi": 216,
+    "positionX": 1962,
+    "positionY": 376,
+    "clientWidthDip": 424,
+    "clientHeightDip": 600.8888888888889,
+    "clientWidthPx": 954,
+    "clientHeightPx": 1352,
+    "shellWidthDip": 424,
+    "shellHeightDip": 600.8888888888889,
+    "expectedX": 1962,
+    "expectedY": 376,
+    "dwmDisableRoundHr": 0
+  },
+  "card": {
+    "x": 28,
+    "y": 28,
+    "width": 368,
+    "height": 544.8888888888889,
+    "expectedWindowHeightDip": 600.8888888888889,
+    "shadowRoom": 56
+  },
+  "state": {
+    "tab": "deepseek",
+    "stamp": "Updated 16:42"
+  }
+}

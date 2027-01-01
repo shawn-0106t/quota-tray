@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:QuotaTray.Avalonia.Controls"
+             x:Class="QuotaTray.Avalonia.Views.KimiPane">
+  <!-- Kimi pane (index.html #pane-kimi). The quota readout host is filled from
+       KimiPanelData by KimiPane.axaml.cs (quotaLayout rules in Models/QuotaLayout.cs). -->
+  <StackPanel>
+    <Grid x:Name="QuotaHost" Margin="0,0,0,10" />
+
+    <!-- Cache / decode block (PLAN §5.1): shown only when the scan produced numbers. -->
+    <Border x:Name="CacheBlock"
+            BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0"
+            Margin="0,0,0,10">
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+        <StackPanel Grid.Column="0" Margin="0,10,0,11">
+          <TextBlock Classes="label" Text="CACHE 7D · LOCAL" />
+          <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,6,0,0">
+            <TextBlock x:Name="CacheWeekValue" Classes="num" VerticalAlignment="Bottom" />
+            <TextBlock Classes="num-unit" Text="%" VerticalAlignment="Bottom" />
+          </StackPanel>
+          <controls:MeterBar x:Name="CacheWeekBar" Classes="meter" Height="4" Margin="0,9,0,0" />
+          <TextBlock x:Name="CacheWeekNote" Classes="note" Margin="0,7,0,0" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Margin="0,10,0,11">
+          <TextBlock Classes="label" Text="CACHE TODAY" />
+          <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,6,0,0">
+            <TextBlock x:Name="CacheTodayValue" Classes="num" VerticalAlignment="Bottom" />
+            <TextBlock Classes="num-unit" Text="%" VerticalAlignment="Bottom" />
+          </StackPanel>
+          <controls:MeterBar x:Name="CacheTodayBar" Classes="meter" Height="4" Margin="0,9,0,0" />
+          <TextBlock x:Name="CacheTodayNote" Classes="note" Margin="0,7,0,0" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Decode row -->
+    <Border x:Name="SpeedRow"
+            BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+      <StackPanel Margin="0,9,0,9">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <TextBlock Classes="row-label" Text="Decode" VerticalAlignment="Bottom" />
+          <TextBlock x:Name="SpeedValue" Grid.Column="1" Classes="row-value muted" VerticalAlignment="Bottom" />
+        </Grid>
+        <TextBlock x:Name="SpeedNote" Classes="note" Margin="0,6,0,0" />
+      </StackPanel>
+    </Border>
+
+    <!-- Extra usage row (+ optional monthly charge sub-block) -->
+    <Border BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+      <StackPanel Margin="0,9,0,9">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <TextBlock Classes="row-label" Text="Extra usage" VerticalAlignment="Bottom" />
+          <TextBlock x:Name="ExtraBalance" Grid.Column="1" Classes="row-value muted" VerticalAlignment="Bottom" />
+        </Grid>
+        <StackPanel x:Name="ExtraMeta" Margin="0,9,0,0">
+          <controls:MeterBar x:Name="ExtraBar" Classes="meter" Height="4" />
+          <TextBlock x:Name="ExtraMonthlyText" Classes="extra-note" Margin="0,6,0,0" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- CLI version row: last child, so its padding-bottom is 10 (PLAN §3.4). -->
+    <Border BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+      <Grid Margin="0,9,0,10" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <TextBlock Classes="row-label" Text="Kimi Code CLI" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock x:Name="CliVersion" Classes="row-value muted" VerticalAlignment="Center" />
+          <Border x:Name="CliBadge" Classes="chip" VerticalAlignment="Center">
+            <TextBlock Classes="badge-text" Text="Update" />
+          </Border>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </StackPanel>
+</UserControl>

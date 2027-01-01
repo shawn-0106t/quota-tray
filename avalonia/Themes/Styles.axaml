@@ -1,0 +1,174 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:QuotaTray.Avalonia.Controls">
+  <!--
+    Typography and component primitives from src/theme.css / src/main.css
+    (PLAN.md §3.3–§3.4). Only classes and token references live here; the view
+    files only place content.
+  -->
+
+  <Style Selector="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+    <!-- PLAN §3.3: tabular numerals everywhere (font-variant-numeric: tabular-nums). -->
+    <Setter Property="FontFeatures" Value="tnum" />
+  </Style>
+
+  <!-- text hierarchy (PLAN §3.3) -->
+  <Style Selector="TextBlock.brand">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+  </Style>
+  <Style Selector="TextBlock.stamp">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.stamp.bad">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.label">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="LetterSpacing" Value="0.8" />
+    <Setter Property="LineHeight" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.num">
+    <Setter Property="FontSize" Value="30" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LineHeight" Value="31.5" />
+    <Setter Property="LetterSpacing" Value="-0.3" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+  </Style>
+  <Style Selector="TextBlock.num.danger">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.num-placeholder">
+    <Setter Property="FontSize" Value="30" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="LineHeight" Value="31.5" />
+    <Setter Property="LetterSpacing" Value="-0.3" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.num-unit">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.num-unit-small">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.note">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.extra-note">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.row-label">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.row-value">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+  </Style>
+  <Style Selector="TextBlock.row-value.muted">
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.badge-text">
+    <Setter Property="FontSize" Value="9.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="LineHeight" Value="13.3" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" />
+  </Style>
+  <Style Selector="Border.chip">
+    <Setter Property="Background" Value="{DynamicResource TintBrush}" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="8,2,8,2" />
+  </Style>
+  <Style Selector="TextBlock.seg-item">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.seg-item.selected">
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+  </Style>
+  <Style Selector="Border.seg-cell">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Height" Value="30" />
+  </Style>
+  <Style Selector="Border.seg-cell.active">
+    <Setter Property="Background" Value="{DynamicResource SegOnBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SegRingBrush}" />
+  </Style>
+  <Style Selector="TextBlock.status">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.status.bad">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.mname">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.mcost">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+  </Style>
+  <Style Selector="TextBlock.meta">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.meta.hit-bad">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.hint">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="16.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.hint.bad">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.total-text">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="TextBlock.footer-label">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+
+  <!-- primitives -->
+  <Style Selector="Border.row-sep">
+    <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+  </Style>
+  <Style Selector="controls|MeterBar.meter">
+    <Setter Property="TrackBrush" Value="{DynamicResource HairSoftBrush}" />
+    <Setter Property="FillBrush" Value="{DynamicResource AccentBarBrush}" />
+  </Style>
+</Styles>

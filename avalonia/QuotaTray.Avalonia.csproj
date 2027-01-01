@@ -7,6 +7,15 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
+  <!-- Sibling projects live under avalonia/ and are built separately (or
+       referenced explicitly); keep them out of this app's default SDK globs. -->
+  <ItemGroup>
+    <Compile Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**" />
+    <AvaloniaResource Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**" />
+    <EmbeddedResource Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**" />
+    <None Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />

@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="QuotaTray.Avalonia.Views.DeepSeekPane">
+  <!-- DeepSeek pane (index.html #pane-deepseek): balance block, one row per
+       model, hint, total row. Balance and usage fail independently (PLAN §5.2). -->
+  <StackPanel>
+    <StackPanel Margin="0,2,0,10">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <TextBlock Classes="label" Text="BALANCE" VerticalAlignment="Center" />
+        <TextBlock x:Name="BalanceStatus" Grid.Column="1" Classes="status" VerticalAlignment="Center" />
+      </Grid>
+      <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+        <TextBlock x:Name="BalanceTotal" Classes="num" />
+      </StackPanel>
+      <TextBlock x:Name="BalanceDetail" Classes="note" Margin="0,7,0,0" />
+    </StackPanel>
+
+    <!-- Model list: top hairline lives on the container, row separators are
+         bottom borders on every row except the last. -->
+    <Border x:Name="ModelsBlock" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+      <StackPanel x:Name="ModelList" />
+    </Border>
+
+    <!-- Usage hint replaces the whole usage block on a usage error (PLAN §5.2). -->
+    <Border x:Name="HintBlock" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+      <TextBlock x:Name="HintText" Classes="hint" Margin="0,10,0,10" />
+    </Border>
+
+    <Border x:Name="TotalRow" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+      <Grid Margin="0,8,0,10" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <TextBlock x:Name="SummaryLeft" Classes="total-text" VerticalAlignment="Bottom" />
+        <TextBlock x:Name="SummaryRight" Grid.Column="1" Classes="total-text" VerticalAlignment="Bottom" />
+      </Grid>
+    </Border>
+  </StackPanel>
+</UserControl>

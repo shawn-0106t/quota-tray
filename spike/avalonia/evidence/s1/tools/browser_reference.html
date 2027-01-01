@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S1 browser reference — shipped CSS, sample states</title>
+    <!--
+      Measurement harness for the S1 height comparison (evidence only; not product UI).
+      It links the SHIPPED src/theme.css + src/main.css and reproduces the S1 sample
+      states with the same DOM shape as index.html + main.ts. No network, no fonts.
+      Query: ?theme=dark&tab=kimi&kimi=managed&deepseek=four
+      Result: JSON in the script element with id m-ref (type application/json).
+    -->
+    <link rel="stylesheet" href="../../../../../src/theme.css" />
+    <link rel="stylesheet" href="../../../../../src/main.css" />
+    <style>
+      /* Harness only: keep #root in normal flow inside a 424px viewport so the
+         natural card height can be read with --dump-dom (the Tauri window pins
+         it to the bottom edge of the viewport; steady state is identical). */
+      html,
+      body {
+        height: auto;
+        /* Headless Chromium enforces a ~500px minimum window width, so pin the
+           story width to the real 424 DIP window instead of the viewport. The
+           card then lays out at 368 (424 minus 2 x 28 shadow room). */
+        width: 424px;
+      }
+      body.panel > #root {
+        position: static;
+        inset: auto;
+        margin: 0 28px;
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    </style>
+  </head>
+  <body class="panel enter">
+    <div id="root">
+      <div class="hdr">
+        <div class="hdr-top">
+          <span class="brand-group">
+            <span class="brand">Quota Tray</span>
+          </span>
+          <span class="stamp" id="last-updated"></span>
+        </div>
+        <div class="seg provider" role="radiogroup" aria-label="Provider">
+          <label>
+            <input type="radio" name="provider" value="kimi" checked />
+            <span class="seg-item">Kimi</span>
+          </label>
+          <label>
+            <input type="radio" name="provider" value="deepseek" />
+            <span class="seg-item">DeepSeek</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="panes">
+        <section class="pane" id="pane-kimi">
+          <div class="quota" id="quota-windows"></div>
+          <div class="quota rule" id="kimi-cache" hidden>
+            <div class="field">
+              <div class="label">Cache 7d · local</div>
+              <div class="num"><b id="cache-week">--</b><span class="unit">%</span></div>
+              <div class="bar"><i id="cache-week-fill"></i></div>
+              <div class="note" id="cache-week-note"></div>
+            </div>
+            <div class="field">
+              <div class="label">Cache today</div>
+              <div class="num"><b id="cache-today">--</b><span class="unit">%</span></div>
+              <div class="bar"><i id="cache-today-fill"></i></div>
+              <div class="note" id="cache-today-note"></div>
+            </div>
+          </div>
+          <div class="row" id="kimi-speed" hidden>
+            <div class="row-main">
+              <span class="row-label">Decode</span>
+              <span class="row-value muted" id="speed-value">--</span>
+            </div>
+            <div class="note tight" id="speed-note"></div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <span class="row-label">Extra usage</span>
+              <span class="row-value muted" id="extra-balance">--</span>
+            </div>
+            <div class="extra-meta" id="extra-monthly" hidden>
+              <div class="bar"><i id="extra-fill"></i></div>
+              <div class="extra-note" id="extra-monthly-text"></div>
+            </div>
+          </div>
+          <button class="row" id="version-row" type="button" title="View Kimi Code releases">
+            <span class="row-main">
+              <span class="row-label">Kimi Code CLI</span>
+              <span class="row-side">
+                <span class="row-value muted" id="cli-version">--</span>
+                <span class="badge" id="badge" hidden>Update</span>
+              </span>
+            </span>
+          </button>
+        </section>
+
+        <section class="pane" id="pane-deepseek" hidden>
+          <div class="balance">
+            <div class="row-main">
+              <span class="label">Balance</span>
+              <span class="status" id="ds-status"></span>
+            </div>
+            <div class="num" id="ds-total-num"><b id="ds-total">--</b></div>
+            <div class="note" id="ds-detail" hidden></div>
+          </div>
+          <div class="mrows" id="ds-models"></div>
+          <div class="hint" id="ds-drift" hidden></div>
+          <div class="total" id="ds-summary" hidden>
+            <span id="ds-sum"></span>
+            <span id="ds-sum-today"></span>
+          </div>
+        </section>
+      </div>
+
+      <footer class="actions">
+        <button class="act" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span>Console</span></button>
+        <button class="act" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span>Refresh</span></button>
+        <button class="act" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span>Settings</span></button>
+        <button class="act" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span>Exit</span></button>
+      </footer>
+    </div>
+
+    <script id="m-ref" type="application/json">{}</script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const query = new URLSearchParams(location.search);
+      const theme = query.get('theme') === 'light' ? 'light' : 'dark';
+      const tab = query.get('tab') === 'deepseek' ? 'deepseek' : 'kimi';
+      const kimiState = query.get('kimi') || 'managed';
+      const dsState = query.get('deepseek') || 'four';
+      document.documentElement.dataset.theme = theme;
+
+      const money = (yuan) => '¥' + yuan.toFixed(2);
+      const tokens = (n) =>
+        n >= 999950
+          ? (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M'
+          : n >= 1000
+            ? (n / 1000).toFixed(1).replace(/\.?0+$/, '') + 'K'
+            : String(n);
+      const hitRate = (rate) => (rate == null ? 'cache --' : 'cache ' + rate.toFixed(1).replace(/\.0$/, '') + '%');
+
+      function setText(id, text) {
+        $(id).textContent = text;
+      }
+      function show(id, visible) {
+        $(id).hidden = !visible;
+      }
+
+      function drawQuota(windows) {
+        const host = $('quota-windows');
+        const labels = { five_hour: '5-hour', weekly: 'Weekly', monthly: 'Monthly' };
+        const present = new Set(windows.map((w) => w.kind));
+        const five = present.has('five_hour');
+        const weekly = present.has('weekly');
+        const monthly = present.has('monthly');
+        let rows = [];
+        if (!five && !weekly && !monthly) rows = [];
+        else if (!monthly) rows = [[weekly ? 'weekly' : null, five ? 'five_hour' : null].filter(Boolean)];
+        else {
+          rows = [[five ? 'five_hour' : null, 'monthly'].filter(Boolean)];
+          if (weekly) rows.push(['weekly']);
+        }
+        host.classList.toggle('has-secondary', rows.length > 1);
+        if (rows.length === 0) {
+          const field = document.createElement('div');
+          field.className = 'field placeholder';
+          const num = document.createElement('div');
+          num.className = 'num';
+          const dash = document.createElement('b');
+          dash.textContent = '--';
+          num.append(dash);
+          field.append(num);
+          host.replaceChildren(field);
+          return;
+        }
+        const byKind = new Map(windows.map((w) => [w.kind, w]));
+        for (let r = 0; r < rows.length; r++) {
+          for (const kind of rows[r]) {
+            const win = byKind.get(kind);
+            const field = document.createElement('div');
+            field.className = r > 0 ? 'field secondary' : 'field';
+            const label = document.createElement('div');
+            label.className = 'label';
+            label.textContent = labels[kind];
+            const num = document.createElement('div');
+            num.className = 'num';
+            const pct = document.createElement('b');
+            pct.textContent = String(Math.round(win.percent));
+            const unit = document.createElement('span');
+            unit.className = 'unit';
+            unit.textContent = '%';
+            num.append(pct, unit);
+            const bar = document.createElement('div');
+            bar.className = 'bar';
+            const fill = document.createElement('i');
+            fill.style.width = Math.min(100, Math.max(0, win.percent)) + '%';
+            bar.append(fill);
+            const reset = document.createElement('div');
+            reset.className = 'note';
+            reset.textContent = win.reset;
+            field.append(label, num, bar, reset);
+            host.append(field);
+          }
+        }
+      }
+
+      // ---- Kimi samples (mirror Models/SampleData.cs) ----
+      const KIMI = {
+        managed: {
+          stamp: 'Updated 16:42',
+          windows: [
+            { kind: 'five_hour', percent: 31, reset: 'Resets in 3h 33m' },
+            { kind: 'monthly', percent: 12, reset: 'Resets in 17d 16h' },
+          ],
+          cache: true,
+          extra: 'No data',
+          wallet: false,
+          cli: '0.39.1',
+          badge: true,
+        },
+        wallet: {
+          stamp: 'Updated 16:42',
+          windows: [
+            { kind: 'five_hour', percent: 31, reset: 'Resets in 3h 33m' },
+            { kind: 'monthly', percent: 12, reset: 'Resets in 17d 16h' },
+          ],
+          cache: true,
+          extra: '¥10.00',
+          wallet: true,
+          cli: '0.39.1',
+          badge: true,
+        },
+        legacy: {
+          stamp: 'Updated 16:42',
+          windows: [
+            { kind: 'weekly', percent: 12, reset: 'Resets in 2d 18h' },
+            { kind: 'five_hour', percent: 31, reset: 'Resets in 3h 33m' },
+          ],
+          cache: true,
+          extra: 'No data',
+          wallet: false,
+          cli: '0.39.1',
+          badge: false,
+        },
+        empty: {
+          stamp: 'Not configured',
+          windows: [],
+          cache: false,
+          extra: '--',
+          wallet: false,
+          cli: 'Not detected',
+          badge: false,
+        },
+      };
+      const kimi = KIMI[kimiState] || KIMI.managed;
+      $('pane-kimi').hidden = tab !== 'kimi';
+      $('pane-deepseek').hidden = tab !== 'deepseek';
+      if (tab === 'kimi') {
+        setText('last-updated', kimi.stamp);
+        drawQuota(kimi.windows);
+        show('kimi-cache', kimi.cache);
+        show('kimi-speed', kimi.cache);
+        if (kimi.cache) {
+          setText('cache-week', '99.5');
+          $('cache-week-fill').style.width = '99.5%';
+          setText('cache-week-note', '3,169 requests · scanned 16:42');
+          setText('cache-today', '99.7');
+          $('cache-today-fill').style.width = '99.7%';
+          setText('cache-today-note', '807 requests');
+          setText('speed-value', '135.8 tok/s');
+          setText('speed-note', 'First token 1.04 s · 3,166 calls');
+        }
+        setText('extra-balance', kimi.extra);
+        show('extra-monthly', kimi.wallet);
+        if (kimi.wallet) {
+          $('extra-fill').style.width = '12%';
+          setText('extra-monthly-text', 'Used ¥12.00 this month / ¥100.00 limit');
+        }
+        setText('cli-version', kimi.cli);
+        show('badge', kimi.badge);
+      }
+
+      // ---- DeepSeek samples (mirror Models/SampleData.cs) ----
+      const MODELS = [
+        ['DeepSeek-V4.1-Flash', 665797039, 28.50316864, 99.6, 4.531104],
+        ['DeepSeek-V4.1-Pro', 184200311, 12.88204117, 71.3, 1.902244],
+        ['DeepSeek-V3.2', 41203311, 2.13409922, 58.4, 0.301188],
+        ['DeepSeek-V4.1-Reasoner-Pro-Max-Extended', 9033112, 0.88201133, null, 0.112004],
+      ];
+      if (tab === 'deepseek') {
+        const pane = $('pane-deepseek');
+        const stamp = $('last-updated');
+        if (dsState === 'no-key') {
+          stamp.textContent = 'Not configured';
+          setText('ds-status', 'Not configured');
+          setText('ds-total', '--');
+          setText('ds-detail', 'API key not set');
+          show('ds-detail', true);
+          $('ds-models').className = 'hint bad';
+          $('ds-models').textContent = 'Usage token not configured';
+          show('ds-models', true);
+          show('ds-drift', false);
+          show('ds-summary', false);
+        } else {
+          stamp.textContent = dsState === 'error' ? 'Fetch failed' : 'Updated 16:42';
+          stamp.classList.toggle('bad', dsState === 'error');
+          setText('ds-status', 'Available');
+          setText('ds-total', '¥45.44');
+          setText('ds-detail', 'Granted ¥0.00 · Topped up ¥45.44');
+          show('ds-detail', true);
+          if (dsState === 'error') {
+            $('ds-models').className = 'hint bad';
+            $('ds-models').textContent = 'Usage fetch failed — retrying in 30s';
+            show('ds-models', true);
+            show('ds-drift', false);
+            show('ds-summary', false);
+          } else {
+            const maxTokens = Math.max(...MODELS.map((m) => m[1]));
+            const list = $('ds-models');
+            list.className = 'mrows';
+            for (const [name, monthTokens, monthCost, hit, todayCost] of MODELS) {
+              const row = document.createElement('div');
+              row.className = 'mrow';
+              const main = document.createElement('div');
+              main.className = 'mrow-main';
+              const label = document.createElement('span');
+              label.className = 'mname';
+              label.textContent = name;
+              const cost = document.createElement('span');
+              cost.className = 'mcost';
+              cost.textContent = money(monthCost);
+              main.append(label, cost);
+              const bar = document.createElement('div');
+              bar.className = 'bar share';
+              const fill = document.createElement('i');
+              fill.style.width = Math.min(100, (monthTokens / maxTokens) * 100) + '%';
+              bar.append(fill);
+              const meta = document.createElement('div');
+              meta.className = 'meta';
+              const used = document.createElement('span');
+              used.textContent = tokens(monthTokens) + ' tok · ';
+              const hitSpan = document.createElement('span');
+              hitSpan.className = hit != null && hit < 60 ? 'hit is-bad' : 'hit';
+              hitSpan.textContent = hitRate(hit);
+              used.append(hitSpan);
+              const today = document.createElement('span');
+              today.textContent = 'today ' + money(todayCost);
+              meta.append(used, today);
+              row.append(main, bar, meta);
+              list.append(row);
+            }
+            show('ds-models', true);
+            show('ds-drift', false);
+            setText('ds-sum', 'This month ¥44.40 · 897M tok');
+            setText('ds-sum-today', 'today ¥6.85');
+            show('ds-summary', true);
+          }
+        }
+      }
+
+      const root = $('root');
+      const card = root.offsetHeight;
+      const scroll = root.scrollHeight;
+      const ref = {
+        theme,
+        tab,
+        kimi: kimiState,
+        deepseek: dsState,
+        viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
+        cardOffsetHeight: card,
+        cardScrollHeight: scroll,
+        // main.ts reportHeight(): scrollHeight + 2px border + 56px SHADOW_ROOM.
+        reportedWindowHeight: scroll + 2 + 56,
+        rootRect: root.getBoundingClientRect().toJSON(),
+      };
+      $('m-ref').textContent = JSON.stringify(ref);
+    </script>
+  </body>
+</html>

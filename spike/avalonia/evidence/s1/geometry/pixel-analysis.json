@@ -1,0 +1,5620 @@
+{
+  "dark-kimi-managed": {
+    "theme": "dark",
+    "png": "dark-kimi-managed.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalCount": 789600,
+      "interiorPixels": 911472,
+      "modalFraction": 0.86629,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          24,
+          24,
+          23
+        ],
+        "exact": 789600,
+        "within2": 789612,
+        "within6": 789678
+      },
+      "ink-1": {
+        "expectedRgb": [
+          218,
+          218,
+          218
+        ],
+        "exact": 5695,
+        "within2": 5845,
+        "within6": 6343
+      },
+      "ink-2": {
+        "expectedRgb": [
+          154,
+          154,
+          153
+        ],
+        "exact": 8110,
+        "within2": 8173,
+        "within6": 9561
+      },
+      "hair": {
+        "expectedRgb": [
+          52,
+          52,
+          51
+        ],
+        "exact": 7719,
+        "within2": 7754,
+        "within6": 30638
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          40,
+          40,
+          39
+        ],
+        "exact": 5002,
+        "within2": 5023,
+        "within6": 40743
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 9127,
+        "within2": 9143,
+        "within6": 9146
+      },
+      "seg-track": {
+        "expectedRgb": [
+          38,
+          38,
+          36
+        ],
+        "exact": 35489,
+        "within2": 35560,
+        "within6": 40813
+      },
+      "seg-on": {
+        "expectedRgb": [
+          58,
+          58,
+          55
+        ],
+        "exact": 22603,
+        "within2": 22830,
+        "within6": 30581
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 9127,
+        "within2": 9143,
+        "within6": 9146
+      },
+      "tint": {
+        "expectedRgb": [
+          44,
+          41,
+          48
+        ],
+        "exact": 14,
+        "within2": 3326,
+        "within6": 3412
+      },
+      "danger": {
+        "expectedRgb": [
+          255,
+          107,
+          107
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 0
+      },
+      "ink-3": {
+        "expectedRgb": [
+          107,
+          107,
+          107
+        ],
+        "exact": 9,
+        "within2": 114,
+        "within6": 209
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          215,
+          215,
+          215
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          16,
+          16,
+          16
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            45,
+            45,
+            45
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            44,
+            44,
+            44
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        52,
+        52,
+        51
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        157,
+        136,
+        188
+      ],
+      "bands": [
+        {
+          "y0": 416,
+          "y1": 424,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 205,
+              "maxRun": 109
+            },
+            {
+              "x0": 504,
+              "x1": 545,
+              "maxRun": 42
+            }
+          ]
+        },
+        {
+          "y0": 676,
+          "y1": 684,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 447,
+              "maxRun": 351
+            },
+            {
+              "x0": 504,
+              "x1": 854,
+              "maxRun": 351
+            }
+          ]
+        }
+      ],
+      "comparison": [
+        {
+          "column": "left",
+          "percent": 31,
+          "trackPx": 353.25,
+          "expectedFillPx": 109.51,
+          "measuredExactRunPx": 109,
+          "deltaPx": -0.51,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "right",
+          "percent": 12,
+          "trackPx": 353.25,
+          "expectedFillPx": 42.39,
+          "measuredExactRunPx": 42,
+          "deltaPx": -0.39,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "left",
+          "percent": 99.5,
+          "trackPx": 353.25,
+          "expectedFillPx": 351.48,
+          "measuredExactRunPx": 351,
+          "deltaPx": -0.48,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        },
+        {
+          "column": "right",
+          "percent": 99.7,
+          "trackPx": 353.25,
+          "expectedFillPx": 352.19,
+          "measuredExactRunPx": 351,
+          "deltaPx": -1.19,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        }
+      ]
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 35489,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 22603,
+          "bbox": [
+            106,
+            163,
+            472,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1560,
+          "bbox": [
+            104,
+            161,
+            474,
+            228
+          ]
+        }
+      },
+      "activeCell": "kimi",
+      "tabFromReport": "kimi",
+      "activeMatchesTab": true
+    }
+  },
+  "light-kimi-managed": {
+    "theme": "light",
+    "png": "light-kimi-managed.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalCount": 790290,
+      "interiorPixels": 911472,
+      "modalFraction": 0.86705,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          251,
+          250,
+          249
+        ],
+        "exact": 790290,
+        "within2": 790421,
+        "within6": 813699
+      },
+      "ink-1": {
+        "expectedRgb": [
+          25,
+          25,
+          24
+        ],
+        "exact": 5644,
+        "within2": 5870,
+        "within6": 5871
+      },
+      "ink-2": {
+        "expectedRgb": [
+          100,
+          100,
+          100
+        ],
+        "exact": 6876,
+        "within2": 6903,
+        "within6": 7259
+      },
+      "hair": {
+        "expectedRgb": [
+          219,
+          218,
+          217
+        ],
+        "exact": 7717,
+        "within2": 7779,
+        "within6": 8074
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          233,
+          232,
+          231
+        ],
+        "exact": 4976,
+        "within2": 5101,
+        "within6": 8607
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 9127,
+        "within2": 9143,
+        "within6": 9145
+      },
+      "seg-track": {
+        "expectedRgb": [
+          241,
+          240,
+          236
+        ],
+        "exact": 35528,
+        "within2": 35588,
+        "within6": 36061
+      },
+      "seg-on": {
+        "expectedRgb": [
+          255,
+          255,
+          255
+        ],
+        "exact": 22610,
+        "within2": 22626,
+        "within6": 812916
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 9127,
+        "within2": 9143,
+        "within6": 9145
+      },
+      "tint": {
+        "expectedRgb": [
+          231,
+          226,
+          236
+        ],
+        "exact": 3322,
+        "within2": 3344,
+        "within6": 8411
+      },
+      "danger": {
+        "expectedRgb": [
+          180,
+          35,
+          24
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 0
+      },
+      "ink-3": {
+        "expectedRgb": [
+          141,
+          140,
+          140
+        ],
+        "exact": 7,
+        "within2": 222,
+        "within6": 470
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          232,
+          232,
+          232
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          17,
+          17,
+          17
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        219,
+        218,
+        217
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        125,
+        97,
+        166
+      ],
+      "bands": [
+        {
+          "y0": 416,
+          "y1": 424,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 205,
+              "maxRun": 109
+            },
+            {
+              "x0": 504,
+              "x1": 545,
+              "maxRun": 42
+            }
+          ]
+        },
+        {
+          "y0": 676,
+          "y1": 684,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 447,
+              "maxRun": 351
+            },
+            {
+              "x0": 504,
+              "x1": 854,
+              "maxRun": 351
+            }
+          ]
+        }
+      ],
+      "comparison": [
+        {
+          "column": "left",
+          "percent": 31,
+          "trackPx": 353.25,
+          "expectedFillPx": 109.51,
+          "measuredExactRunPx": 109,
+          "deltaPx": -0.51,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "right",
+          "percent": 12,
+          "trackPx": 353.25,
+          "expectedFillPx": 42.39,
+          "measuredExactRunPx": 42,
+          "deltaPx": -0.39,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "left",
+          "percent": 99.5,
+          "trackPx": 353.25,
+          "expectedFillPx": 351.48,
+          "measuredExactRunPx": 351,
+          "deltaPx": -0.48,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        },
+        {
+          "column": "right",
+          "percent": 99.7,
+          "trackPx": 353.25,
+          "expectedFillPx": 352.19,
+          "measuredExactRunPx": 351,
+          "deltaPx": -1.19,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        }
+      ]
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 35528,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 22610,
+          "bbox": [
+            106,
+            163,
+            472,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1560,
+          "bbox": [
+            104,
+            161,
+            474,
+            228
+          ]
+        }
+      },
+      "activeCell": "kimi",
+      "tabFromReport": "kimi",
+      "activeMatchesTab": true
+    }
+  },
+  "dark-deepseek-four": {
+    "theme": "dark",
+    "png": "dark-deepseek-four.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalCount": 850861,
+      "interiorPixels": 990624,
+      "modalFraction": 0.85891,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          24,
+          24,
+          23
+        ],
+        "exact": 850861,
+        "within2": 850884,
+        "within6": 850962
+      },
+      "ink-1": {
+        "expectedRgb": [
+          218,
+          218,
+          218
+        ],
+        "exact": 10770,
+        "within2": 10832,
+        "within6": 11809
+      },
+      "ink-2": {
+        "expectedRgb": [
+          154,
+          154,
+          153
+        ],
+        "exact": 5930,
+        "within2": 5948,
+        "within6": 6929
+      },
+      "hair": {
+        "expectedRgb": [
+          52,
+          52,
+          51
+        ],
+        "exact": 9239,
+        "within2": 9262,
+        "within6": 31271
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          40,
+          40,
+          39
+        ],
+        "exact": 14099,
+        "within2": 14119,
+        "within6": 50460
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 8669,
+        "within2": 8685,
+        "within6": 8685
+      },
+      "seg-track": {
+        "expectedRgb": [
+          38,
+          38,
+          36
+        ],
+        "exact": 36222,
+        "within2": 36285,
+        "within6": 50548
+      },
+      "seg-on": {
+        "expectedRgb": [
+          58,
+          58,
+          55
+        ],
+        "exact": 21759,
+        "within2": 21954,
+        "within6": 31210
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 8669,
+        "within2": 8685,
+        "within6": 8685
+      },
+      "tint": {
+        "expectedRgb": [
+          44,
+          41,
+          48
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 42
+      },
+      "danger": {
+        "expectedRgb": [
+          255,
+          107,
+          107
+        ],
+        "exact": 119,
+        "within2": 141,
+        "within6": 162
+      },
+      "ink-3": {
+        "expectedRgb": [
+          107,
+          107,
+          107
+        ],
+        "exact": 7,
+        "within2": 53,
+        "within6": 109
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          215,
+          215,
+          215
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          16,
+          16,
+          16
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            45,
+            45,
+            45
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            44,
+            44,
+            44
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        52,
+        52,
+        51
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        157,
+        136,
+        188
+      ],
+      "bands": [
+        {
+          "y0": 539,
+          "y1": 545,
+          "heightPx": 7,
+          "heightDip": 3.11,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 856,
+              "maxRun": 760
+            }
+          ]
+        },
+        {
+          "y0": 699,
+          "y1": 705,
+          "heightPx": 7,
+          "heightDip": 3.11,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 306,
+              "maxRun": 210
+            }
+          ]
+        },
+        {
+          "y0": 859,
+          "y1": 865,
+          "heightPx": 7,
+          "heightDip": 3.11,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 143,
+              "maxRun": 47
+            }
+          ]
+        },
+        {
+          "y0": 1019,
+          "y1": 1025,
+          "heightPx": 7,
+          "heightDip": 3.11,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 106,
+              "maxRun": 10
+            }
+          ]
+        }
+      ],
+      "comparison": [
+        {
+          "column": "full",
+          "percent": 100.0,
+          "trackPx": 760.5,
+          "expectedFillPx": 760.5,
+          "measuredExactRunPx": 760,
+          "deltaPx": -0.5,
+          "bandHeightPx": 7,
+          "bandHeightDip": 3.11,
+          "y0": 539
+        },
+        {
+          "column": "full",
+          "percent": 27.6661,
+          "trackPx": 760.5,
+          "expectedFillPx": 210.4,
+          "measuredExactRunPx": 210,
+          "deltaPx": -0.4,
+          "bandHeightPx": 7,
+          "bandHeightDip": 3.11,
+          "y0": 699
+        },
+        {
+          "column": "full",
+          "percent": 6.1886,
+          "trackPx": 760.5,
+          "expectedFillPx": 47.06,
+          "measuredExactRunPx": 47,
+          "deltaPx": -0.06,
+          "bandHeightPx": 7,
+          "bandHeightDip": 3.11,
+          "y0": 859
+        },
+        {
+          "column": "full",
+          "percent": 1.3567,
+          "trackPx": 760.5,
+          "expectedFillPx": 10.32,
+          "measuredExactRunPx": 10,
+          "deltaPx": -0.32,
+          "bandHeightPx": 7,
+          "bandHeightDip": 3.11,
+          "y0": 1019
+        }
+      ]
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 36222,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 21759,
+          "bbox": [
+            482,
+            163,
+            847,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1556,
+          "bbox": [
+            480,
+            161,
+            849,
+            228
+          ]
+        }
+      },
+      "activeCell": "deepseek",
+      "tabFromReport": "deepseek",
+      "activeMatchesTab": true
+    }
+  },
+  "light-deepseek-four": {
+    "theme": "light",
+    "png": "light-deepseek-four.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalCount": 851960,
+      "interiorPixels": 990624,
+      "modalFraction": 0.86002,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          251,
+          250,
+          249
+        ],
+        "exact": 851960,
+        "within2": 852016,
+        "within6": 874362
+      },
+      "ink-1": {
+        "expectedRgb": [
+          25,
+          25,
+          24
+        ],
+        "exact": 10038,
+        "within2": 10564,
+        "within6": 10565
+      },
+      "ink-2": {
+        "expectedRgb": [
+          100,
+          100,
+          100
+        ],
+        "exact": 4843,
+        "within2": 4847,
+        "within6": 4992
+      },
+      "hair": {
+        "expectedRgb": [
+          219,
+          218,
+          217
+        ],
+        "exact": 9240,
+        "within2": 9263,
+        "within6": 9527
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          233,
+          232,
+          231
+        ],
+        "exact": 14061,
+        "within2": 14156,
+        "within6": 14469
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 8669,
+        "within2": 8685,
+        "within6": 8685
+      },
+      "seg-track": {
+        "expectedRgb": [
+          241,
+          240,
+          236
+        ],
+        "exact": 36232,
+        "within2": 36286,
+        "within6": 36911
+      },
+      "seg-on": {
+        "expectedRgb": [
+          255,
+          255,
+          255
+        ],
+        "exact": 21795,
+        "within2": 21811,
+        "within6": 873780
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 8669,
+        "within2": 8685,
+        "within6": 8685
+      },
+      "tint": {
+        "expectedRgb": [
+          231,
+          226,
+          236
+        ],
+        "exact": 0,
+        "within2": 8,
+        "within6": 14113
+      },
+      "danger": {
+        "expectedRgb": [
+          180,
+          35,
+          24
+        ],
+        "exact": 110,
+        "within2": 118,
+        "within6": 121
+      },
+      "ink-3": {
+        "expectedRgb": [
+          141,
+          140,
+          140
+        ],
+        "exact": 4,
+        "within2": 277,
+        "within6": 463
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          232,
+          232,
+          232
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          17,
+          17,
+          17
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        219,
+        218,
+        217
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        125,
+        97,
+        166
+      ],
+      "bands": [
+        {
+          "y0": 539,
+          "y1": 545,
+          "heightPx": 7,
+          "heightDip": 3.11,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 856,
+              "maxRun": 760
+            }
+          ]
+        },
+        {
+          "y0": 699,
+          "y1": 705,
+          "heightPx": 7,
+          "heightDip": 3.11,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 306,
+              "maxRun": 210
+            }
+          ]
+        },
+        {
+          "y0": 859,
+          "y1": 865,
+          "heightPx": 7,
+          "heightDip": 3.11,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 143,
+              "maxRun": 47
+            }
+          ]
+        },
+        {
+          "y0": 1019,
+          "y1": 1025,
+          "heightPx": 7,
+          "heightDip": 3.11,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 106,
+              "maxRun": 10
+            }
+          ]
+        }
+      ],
+      "comparison": [
+        {
+          "column": "full",
+          "percent": 100.0,
+          "trackPx": 760.5,
+          "expectedFillPx": 760.5,
+          "measuredExactRunPx": 760,
+          "deltaPx": -0.5,
+          "bandHeightPx": 7,
+          "bandHeightDip": 3.11,
+          "y0": 539
+        },
+        {
+          "column": "full",
+          "percent": 27.6661,
+          "trackPx": 760.5,
+          "expectedFillPx": 210.4,
+          "measuredExactRunPx": 210,
+          "deltaPx": -0.4,
+          "bandHeightPx": 7,
+          "bandHeightDip": 3.11,
+          "y0": 699
+        },
+        {
+          "column": "full",
+          "percent": 6.1886,
+          "trackPx": 760.5,
+          "expectedFillPx": 47.06,
+          "measuredExactRunPx": 47,
+          "deltaPx": -0.06,
+          "bandHeightPx": 7,
+          "bandHeightDip": 3.11,
+          "y0": 859
+        },
+        {
+          "column": "full",
+          "percent": 1.3567,
+          "trackPx": 760.5,
+          "expectedFillPx": 10.32,
+          "measuredExactRunPx": 10,
+          "deltaPx": -0.32,
+          "bandHeightPx": 7,
+          "bandHeightDip": 3.11,
+          "y0": 1019
+        }
+      ]
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 36232,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 21795,
+          "bbox": [
+            482,
+            163,
+            847,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1556,
+          "bbox": [
+            480,
+            161,
+            849,
+            228
+          ]
+        }
+      },
+      "activeCell": "deepseek",
+      "tabFromReport": "deepseek",
+      "activeMatchesTab": true
+    }
+  },
+  "dark-kimi-wallet": {
+    "theme": "dark",
+    "png": "dark-kimi-wallet.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalCount": 841134,
+      "interiorPixels": 972672,
+      "modalFraction": 0.86477,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          24,
+          24,
+          23
+        ],
+        "exact": 841134,
+        "within2": 841147,
+        "within6": 841214
+      },
+      "ink-1": {
+        "expectedRgb": [
+          218,
+          218,
+          218
+        ],
+        "exact": 5695,
+        "within2": 5845,
+        "within6": 6343
+      },
+      "ink-2": {
+        "expectedRgb": [
+          154,
+          154,
+          153
+        ],
+        "exact": 8516,
+        "within2": 8578,
+        "within6": 10059
+      },
+      "hair": {
+        "expectedRgb": [
+          52,
+          52,
+          51
+        ],
+        "exact": 7719,
+        "within2": 7754,
+        "within6": 30643
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          40,
+          40,
+          39
+        ],
+        "exact": 11006,
+        "within2": 11032,
+        "within6": 46753
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 9916,
+        "within2": 9932,
+        "within6": 9935
+      },
+      "seg-track": {
+        "expectedRgb": [
+          38,
+          38,
+          36
+        ],
+        "exact": 35489,
+        "within2": 35566,
+        "within6": 46829
+      },
+      "seg-on": {
+        "expectedRgb": [
+          58,
+          58,
+          55
+        ],
+        "exact": 22603,
+        "within2": 22830,
+        "within6": 30581
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 9916,
+        "within2": 9932,
+        "within6": 9935
+      },
+      "tint": {
+        "expectedRgb": [
+          44,
+          41,
+          48
+        ],
+        "exact": 14,
+        "within2": 3326,
+        "within6": 3411
+      },
+      "danger": {
+        "expectedRgb": [
+          255,
+          107,
+          107
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 0
+      },
+      "ink-3": {
+        "expectedRgb": [
+          107,
+          107,
+          107
+        ],
+        "exact": 9,
+        "within2": 113,
+        "within6": 205
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          215,
+          215,
+          215
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          16,
+          16,
+          16
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            45,
+            45,
+            45
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            44,
+            44,
+            44
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        52,
+        52,
+        51
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        157,
+        136,
+        188
+      ],
+      "bands": [
+        {
+          "y0": 416,
+          "y1": 424,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 205,
+              "maxRun": 109
+            },
+            {
+              "x0": 504,
+              "x1": 545,
+              "maxRun": 42
+            }
+          ]
+        },
+        {
+          "y0": 676,
+          "y1": 684,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 447,
+              "maxRun": 351
+            },
+            {
+              "x0": 504,
+              "x1": 854,
+              "maxRun": 351
+            }
+          ]
+        },
+        {
+          "y0": 988,
+          "y1": 996,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 187,
+              "maxRun": 91
+            }
+          ]
+        }
+      ],
+      "comparison": [
+        {
+          "column": "left",
+          "percent": 31,
+          "trackPx": 353.25,
+          "expectedFillPx": 109.51,
+          "measuredExactRunPx": 109,
+          "deltaPx": -0.51,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "right",
+          "percent": 12,
+          "trackPx": 353.25,
+          "expectedFillPx": 42.39,
+          "measuredExactRunPx": 42,
+          "deltaPx": -0.39,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "left",
+          "percent": 99.5,
+          "trackPx": 353.25,
+          "expectedFillPx": 351.48,
+          "measuredExactRunPx": 351,
+          "deltaPx": -0.48,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        },
+        {
+          "column": "right",
+          "percent": 99.7,
+          "trackPx": 353.25,
+          "expectedFillPx": 352.19,
+          "measuredExactRunPx": 351,
+          "deltaPx": -1.19,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        },
+        {
+          "column": "full",
+          "percent": 12,
+          "trackPx": 760.5,
+          "expectedFillPx": 91.26,
+          "measuredExactRunPx": 91,
+          "deltaPx": -0.26,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 988
+        }
+      ]
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 35489,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 22603,
+          "bbox": [
+            106,
+            163,
+            472,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1560,
+          "bbox": [
+            104,
+            161,
+            474,
+            228
+          ]
+        }
+      },
+      "activeCell": "kimi",
+      "tabFromReport": "kimi",
+      "activeMatchesTab": true
+    }
+  },
+  "light-kimi-wallet": {
+    "theme": "light",
+    "png": "light-kimi-wallet.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalCount": 841896,
+      "interiorPixels": 972672,
+      "modalFraction": 0.86555,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          251,
+          250,
+          249
+        ],
+        "exact": 841896,
+        "within2": 842027,
+        "within6": 865353
+      },
+      "ink-1": {
+        "expectedRgb": [
+          25,
+          25,
+          24
+        ],
+        "exact": 5644,
+        "within2": 5870,
+        "within6": 5871
+      },
+      "ink-2": {
+        "expectedRgb": [
+          100,
+          100,
+          100
+        ],
+        "exact": 7142,
+        "within2": 7169,
+        "within6": 7525
+      },
+      "hair": {
+        "expectedRgb": [
+          219,
+          218,
+          217
+        ],
+        "exact": 7717,
+        "within2": 7779,
+        "within6": 8076
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          233,
+          232,
+          231
+        ],
+        "exact": 10980,
+        "within2": 11109,
+        "within6": 14617
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 9916,
+        "within2": 9932,
+        "within6": 9934
+      },
+      "seg-track": {
+        "expectedRgb": [
+          241,
+          240,
+          236
+        ],
+        "exact": 35528,
+        "within2": 35588,
+        "within6": 36085
+      },
+      "seg-on": {
+        "expectedRgb": [
+          255,
+          255,
+          255
+        ],
+        "exact": 22610,
+        "within2": 22626,
+        "within6": 864522
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 9916,
+        "within2": 9932,
+        "within6": 9934
+      },
+      "tint": {
+        "expectedRgb": [
+          231,
+          226,
+          236
+        ],
+        "exact": 3322,
+        "within2": 3344,
+        "within6": 14415
+      },
+      "danger": {
+        "expectedRgb": [
+          180,
+          35,
+          24
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 0
+      },
+      "ink-3": {
+        "expectedRgb": [
+          141,
+          140,
+          140
+        ],
+        "exact": 7,
+        "within2": 230,
+        "within6": 478
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          232,
+          232,
+          232
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          17,
+          17,
+          17
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            197,
+            197,
+            197
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        219,
+        218,
+        217
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        125,
+        97,
+        166
+      ],
+      "bands": [
+        {
+          "y0": 416,
+          "y1": 424,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 205,
+              "maxRun": 109
+            },
+            {
+              "x0": 504,
+              "x1": 545,
+              "maxRun": 42
+            }
+          ]
+        },
+        {
+          "y0": 676,
+          "y1": 684,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 447,
+              "maxRun": 351
+            },
+            {
+              "x0": 504,
+              "x1": 854,
+              "maxRun": 351
+            }
+          ]
+        },
+        {
+          "y0": 988,
+          "y1": 996,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 187,
+              "maxRun": 91
+            }
+          ]
+        }
+      ],
+      "comparison": [
+        {
+          "column": "left",
+          "percent": 31,
+          "trackPx": 353.25,
+          "expectedFillPx": 109.51,
+          "measuredExactRunPx": 109,
+          "deltaPx": -0.51,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "right",
+          "percent": 12,
+          "trackPx": 353.25,
+          "expectedFillPx": 42.39,
+          "measuredExactRunPx": 42,
+          "deltaPx": -0.39,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "left",
+          "percent": 99.5,
+          "trackPx": 353.25,
+          "expectedFillPx": 351.48,
+          "measuredExactRunPx": 351,
+          "deltaPx": -0.48,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        },
+        {
+          "column": "right",
+          "percent": 99.7,
+          "trackPx": 353.25,
+          "expectedFillPx": 352.19,
+          "measuredExactRunPx": 351,
+          "deltaPx": -1.19,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        },
+        {
+          "column": "full",
+          "percent": 12,
+          "trackPx": 760.5,
+          "expectedFillPx": 91.26,
+          "measuredExactRunPx": 91,
+          "deltaPx": -0.26,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 988
+        }
+      ]
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 35528,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 22610,
+          "bbox": [
+            106,
+            163,
+            472,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1560,
+          "bbox": [
+            104,
+            161,
+            474,
+            228
+          ]
+        }
+      },
+      "activeCell": "kimi",
+      "tabFromReport": "kimi",
+      "activeMatchesTab": true
+    }
+  },
+  "dark-kimi-legacy": {
+    "theme": "dark",
+    "png": "dark-kimi-legacy.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalCount": 793807,
+      "interiorPixels": 911472,
+      "modalFraction": 0.87091,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          24,
+          24,
+          23
+        ],
+        "exact": 793807,
+        "within2": 793820,
+        "within6": 793879
+      },
+      "ink-1": {
+        "expectedRgb": [
+          218,
+          218,
+          218
+        ],
+        "exact": 5695,
+        "within2": 5845,
+        "within6": 6343
+      },
+      "ink-2": {
+        "expectedRgb": [
+          154,
+          154,
+          153
+        ],
+        "exact": 8003,
+        "within2": 8061,
+        "within6": 9462
+      },
+      "hair": {
+        "expectedRgb": [
+          52,
+          52,
+          51
+        ],
+        "exact": 7719,
+        "within2": 7754,
+        "within6": 30639
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          40,
+          40,
+          39
+        ],
+        "exact": 5002,
+        "within2": 5024,
+        "within6": 40723
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 9127,
+        "within2": 9143,
+        "within6": 9145
+      },
+      "seg-track": {
+        "expectedRgb": [
+          38,
+          38,
+          36
+        ],
+        "exact": 35489,
+        "within2": 35560,
+        "within6": 40801
+      },
+      "seg-on": {
+        "expectedRgb": [
+          58,
+          58,
+          55
+        ],
+        "exact": 22603,
+        "within2": 22830,
+        "within6": 30581
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 9127,
+        "within2": 9143,
+        "within6": 9145
+      },
+      "tint": {
+        "expectedRgb": [
+          44,
+          41,
+          48
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 74
+      },
+      "danger": {
+        "expectedRgb": [
+          255,
+          107,
+          107
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 0
+      },
+      "ink-3": {
+        "expectedRgb": [
+          107,
+          107,
+          107
+        ],
+        "exact": 9,
+        "within2": 105,
+        "within6": 198
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          215,
+          215,
+          215
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          16,
+          16,
+          16
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            64,
+            64,
+            64
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            44,
+            44,
+            44
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        52,
+        52,
+        51
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        157,
+        136,
+        188
+      ],
+      "bands": [
+        {
+          "y0": 416,
+          "y1": 424,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 138,
+              "maxRun": 42
+            },
+            {
+              "x0": 504,
+              "x1": 612,
+              "maxRun": 109
+            }
+          ]
+        },
+        {
+          "y0": 676,
+          "y1": 684,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 447,
+              "maxRun": 351
+            },
+            {
+              "x0": 504,
+              "x1": 854,
+              "maxRun": 351
+            }
+          ]
+        }
+      ],
+      "comparison": [
+        {
+          "column": "left",
+          "percent": 12,
+          "trackPx": 353.25,
+          "expectedFillPx": 42.39,
+          "measuredExactRunPx": 42,
+          "deltaPx": -0.39,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "right",
+          "percent": 31,
+          "trackPx": 353.25,
+          "expectedFillPx": 109.51,
+          "measuredExactRunPx": 109,
+          "deltaPx": -0.51,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "left",
+          "percent": 99.5,
+          "trackPx": 353.25,
+          "expectedFillPx": 351.48,
+          "measuredExactRunPx": 351,
+          "deltaPx": -0.48,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        },
+        {
+          "column": "right",
+          "percent": 99.7,
+          "trackPx": 353.25,
+          "expectedFillPx": 352.19,
+          "measuredExactRunPx": 351,
+          "deltaPx": -1.19,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        }
+      ]
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 35489,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 22603,
+          "bbox": [
+            106,
+            163,
+            472,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1560,
+          "bbox": [
+            104,
+            161,
+            474,
+            228
+          ]
+        }
+      },
+      "activeCell": "kimi",
+      "tabFromReport": "kimi",
+      "activeMatchesTab": true
+    }
+  },
+  "light-kimi-legacy": {
+    "theme": "light",
+    "png": "light-kimi-legacy.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalCount": 794506,
+      "interiorPixels": 911472,
+      "modalFraction": 0.87167,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          251,
+          250,
+          249
+        ],
+        "exact": 794506,
+        "within2": 794637,
+        "within6": 817896
+      },
+      "ink-1": {
+        "expectedRgb": [
+          25,
+          25,
+          24
+        ],
+        "exact": 5644,
+        "within2": 5870,
+        "within6": 5870
+      },
+      "ink-2": {
+        "expectedRgb": [
+          100,
+          100,
+          100
+        ],
+        "exact": 6778,
+        "within2": 6805,
+        "within6": 7162
+      },
+      "hair": {
+        "expectedRgb": [
+          219,
+          218,
+          217
+        ],
+        "exact": 7717,
+        "within2": 7779,
+        "within6": 8075
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          233,
+          232,
+          231
+        ],
+        "exact": 4976,
+        "within2": 5101,
+        "within6": 5262
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 9127,
+        "within2": 9143,
+        "within6": 9145
+      },
+      "seg-track": {
+        "expectedRgb": [
+          241,
+          240,
+          236
+        ],
+        "exact": 35528,
+        "within2": 35588,
+        "within6": 36077
+      },
+      "seg-on": {
+        "expectedRgb": [
+          255,
+          255,
+          255
+        ],
+        "exact": 22610,
+        "within2": 22626,
+        "within6": 817132
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 9127,
+        "within2": 9143,
+        "within6": 9145
+      },
+      "tint": {
+        "expectedRgb": [
+          231,
+          226,
+          236
+        ],
+        "exact": 0,
+        "within2": 8,
+        "within6": 5052
+      },
+      "danger": {
+        "expectedRgb": [
+          180,
+          35,
+          24
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 0
+      },
+      "ink-3": {
+        "expectedRgb": [
+          141,
+          140,
+          140
+        ],
+        "exact": 7,
+        "within2": 223,
+        "within6": 471
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          232,
+          232,
+          232
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          17,
+          17,
+          17
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        219,
+        218,
+        217
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        125,
+        97,
+        166
+      ],
+      "bands": [
+        {
+          "y0": 416,
+          "y1": 424,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 138,
+              "maxRun": 42
+            },
+            {
+              "x0": 504,
+              "x1": 612,
+              "maxRun": 109
+            }
+          ]
+        },
+        {
+          "y0": 676,
+          "y1": 684,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 447,
+              "maxRun": 351
+            },
+            {
+              "x0": 504,
+              "x1": 854,
+              "maxRun": 351
+            }
+          ]
+        }
+      ],
+      "comparison": [
+        {
+          "column": "left",
+          "percent": 12,
+          "trackPx": 353.25,
+          "expectedFillPx": 42.39,
+          "measuredExactRunPx": 42,
+          "deltaPx": -0.39,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "right",
+          "percent": 31,
+          "trackPx": 353.25,
+          "expectedFillPx": 109.51,
+          "measuredExactRunPx": 109,
+          "deltaPx": -0.51,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "left",
+          "percent": 99.5,
+          "trackPx": 353.25,
+          "expectedFillPx": 351.48,
+          "measuredExactRunPx": 351,
+          "deltaPx": -0.48,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        },
+        {
+          "column": "right",
+          "percent": 99.7,
+          "trackPx": 353.25,
+          "expectedFillPx": 352.19,
+          "measuredExactRunPx": 351,
+          "deltaPx": -1.19,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        }
+      ]
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 35528,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 22610,
+          "bbox": [
+            106,
+            163,
+            472,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1560,
+          "bbox": [
+            104,
+            161,
+            474,
+            228
+          ]
+        }
+      },
+      "activeCell": "kimi",
+      "tabFromReport": "kimi",
+      "activeMatchesTab": true
+    }
+  },
+  "dark-kimi-empty": {
+    "theme": "dark",
+    "png": "dark-kimi-empty.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalCount": 420493,
+      "interiorPixels": 499392,
+      "modalFraction": 0.84201,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          24,
+          24,
+          23
+        ],
+        "exact": 420493,
+        "within2": 420505,
+        "within6": 420562
+      },
+      "ink-1": {
+        "expectedRgb": [
+          218,
+          218,
+          218
+        ],
+        "exact": 569,
+        "within2": 569,
+        "within6": 851
+      },
+      "ink-2": {
+        "expectedRgb": [
+          154,
+          154,
+          153
+        ],
+        "exact": 4240,
+        "within2": 4253,
+        "within6": 5043
+      },
+      "hair": {
+        "expectedRgb": [
+          52,
+          52,
+          51
+        ],
+        "exact": 4678,
+        "within2": 4687,
+        "within6": 27520
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          40,
+          40,
+          39
+        ],
+        "exact": 39,
+        "within2": 45,
+        "within6": 35620
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 1560,
+        "within2": 1576,
+        "within6": 1576
+      },
+      "seg-track": {
+        "expectedRgb": [
+          38,
+          38,
+          36
+        ],
+        "exact": 35489,
+        "within2": 35540,
+        "within6": 35711
+      },
+      "seg-on": {
+        "expectedRgb": [
+          58,
+          58,
+          55
+        ],
+        "exact": 22603,
+        "within2": 22781,
+        "within6": 27462
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 1560,
+        "within2": 1576,
+        "within6": 1576
+      },
+      "tint": {
+        "expectedRgb": [
+          44,
+          41,
+          48
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 44
+      },
+      "danger": {
+        "expectedRgb": [
+          255,
+          107,
+          107
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 0
+      },
+      "ink-3": {
+        "expectedRgb": [
+          107,
+          107,
+          107
+        ],
+        "exact": 0,
+        "within2": 82,
+        "within6": 120
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          215,
+          215,
+          215
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          16,
+          16,
+          16
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            45,
+            45,
+            45
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            44,
+            44,
+            44
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        52,
+        52,
+        51
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        157,
+        136,
+        188
+      ],
+      "bands": [],
+      "comparison": []
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 35489,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 22603,
+          "bbox": [
+            106,
+            163,
+            472,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1560,
+          "bbox": [
+            104,
+            161,
+            474,
+            228
+          ]
+        }
+      },
+      "activeCell": "kimi",
+      "tabFromReport": "kimi",
+      "activeMatchesTab": true
+    }
+  },
+  "light-kimi-empty": {
+    "theme": "light",
+    "png": "light-kimi-empty.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalCount": 420736,
+      "interiorPixels": 499392,
+      "modalFraction": 0.8425,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          251,
+          250,
+          249
+        ],
+        "exact": 420736,
+        "within2": 420752,
+        "within6": 443591
+      },
+      "ink-1": {
+        "expectedRgb": [
+          25,
+          25,
+          24
+        ],
+        "exact": 518,
+        "within2": 744,
+        "within6": 744
+      },
+      "ink-2": {
+        "expectedRgb": [
+          100,
+          100,
+          100
+        ],
+        "exact": 3862,
+        "within2": 3862,
+        "within6": 4182
+      },
+      "hair": {
+        "expectedRgb": [
+          219,
+          218,
+          217
+        ],
+        "exact": 4674,
+        "within2": 4681,
+        "within6": 4899
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          233,
+          232,
+          231
+        ],
+        "exact": 0,
+        "within2": 39,
+        "within6": 81
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 1560,
+        "within2": 1576,
+        "within6": 1576
+      },
+      "seg-track": {
+        "expectedRgb": [
+          241,
+          240,
+          236
+        ],
+        "exact": 35528,
+        "within2": 35580,
+        "within6": 35757
+      },
+      "seg-on": {
+        "expectedRgb": [
+          255,
+          255,
+          255
+        ],
+        "exact": 22610,
+        "within2": 22626,
+        "within6": 443362
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 1560,
+        "within2": 1576,
+        "within6": 1576
+      },
+      "tint": {
+        "expectedRgb": [
+          231,
+          226,
+          236
+        ],
+        "exact": 0,
+        "within2": 8,
+        "within6": 47
+      },
+      "danger": {
+        "expectedRgb": [
+          180,
+          35,
+          24
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 0
+      },
+      "ink-3": {
+        "expectedRgb": [
+          141,
+          140,
+          140
+        ],
+        "exact": 0,
+        "within2": 60,
+        "within6": 201
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          232,
+          232,
+          232
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          17,
+          17,
+          17
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        219,
+        218,
+        217
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        125,
+        97,
+        166
+      ],
+      "bands": [],
+      "comparison": []
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 35528,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 22610,
+          "bbox": [
+            106,
+            163,
+            472,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1560,
+          "bbox": [
+            104,
+            161,
+            474,
+            228
+          ]
+        }
+      },
+      "activeCell": "kimi",
+      "tabFromReport": "kimi",
+      "activeMatchesTab": true
+    }
+  },
+  "dark-deepseek-no-key": {
+    "theme": "dark",
+    "png": "dark-deepseek-no-key.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalCount": 397610,
+      "interiorPixels": 476544,
+      "modalFraction": 0.83436,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          24,
+          24,
+          23
+        ],
+        "exact": 397610,
+        "within2": 397640,
+        "within6": 397707
+      },
+      "ink-1": {
+        "expectedRgb": [
+          218,
+          218,
+          218
+        ],
+        "exact": 734,
+        "within2": 744,
+        "within6": 1439
+      },
+      "ink-2": {
+        "expectedRgb": [
+          154,
+          154,
+          153
+        ],
+        "exact": 3511,
+        "within2": 3516,
+        "within6": 3960
+      },
+      "hair": {
+        "expectedRgb": [
+          52,
+          52,
+          51
+        ],
+        "exact": 3159,
+        "within2": 3168,
+        "within6": 25159
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          40,
+          40,
+          39
+        ],
+        "exact": 39,
+        "within2": 46,
+        "within6": 36355
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 1556,
+        "within2": 1572,
+        "within6": 1572
+      },
+      "seg-track": {
+        "expectedRgb": [
+          38,
+          38,
+          36
+        ],
+        "exact": 36222,
+        "within2": 36273,
+        "within6": 36446
+      },
+      "seg-on": {
+        "expectedRgb": [
+          58,
+          58,
+          55
+        ],
+        "exact": 21759,
+        "within2": 21937,
+        "within6": 25097
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 1556,
+        "within2": 1572,
+        "within6": 1572
+      },
+      "tint": {
+        "expectedRgb": [
+          44,
+          41,
+          48
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 39
+      },
+      "danger": {
+        "expectedRgb": [
+          255,
+          107,
+          107
+        ],
+        "exact": 426,
+        "within2": 475,
+        "within6": 508
+      },
+      "ink-3": {
+        "expectedRgb": [
+          107,
+          107,
+          107
+        ],
+        "exact": 0,
+        "within2": 47,
+        "within6": 84
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          215,
+          215,
+          215
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          16,
+          16,
+          16
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            207,
+            207,
+            207
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            44,
+            44,
+            44
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        52,
+        52,
+        51
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        157,
+        136,
+        188
+      ],
+      "bands": [],
+      "comparison": []
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 36222,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 21759,
+          "bbox": [
+            482,
+            163,
+            847,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1556,
+          "bbox": [
+            480,
+            161,
+            849,
+            228
+          ]
+        }
+      },
+      "activeCell": "deepseek",
+      "tabFromReport": "deepseek",
+      "activeMatchesTab": true
+    }
+  },
+  "light-deepseek-no-key": {
+    "theme": "light",
+    "png": "light-deepseek-no-key.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalCount": 397826,
+      "interiorPixels": 476544,
+      "modalFraction": 0.83481,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          251,
+          250,
+          249
+        ],
+        "exact": 397826,
+        "within2": 397864,
+        "within6": 419896
+      },
+      "ink-1": {
+        "expectedRgb": [
+          25,
+          25,
+          24
+        ],
+        "exact": 683,
+        "within2": 1209,
+        "within6": 1209
+      },
+      "ink-2": {
+        "expectedRgb": [
+          100,
+          100,
+          100
+        ],
+        "exact": 3163,
+        "within2": 3164,
+        "within6": 3276
+      },
+      "hair": {
+        "expectedRgb": [
+          219,
+          218,
+          217
+        ],
+        "exact": 3153,
+        "within2": 3165,
+        "within6": 3384
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          233,
+          232,
+          231
+        ],
+        "exact": 0,
+        "within2": 44,
+        "within6": 73
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 1556,
+        "within2": 1572,
+        "within6": 1572
+      },
+      "seg-track": {
+        "expectedRgb": [
+          241,
+          240,
+          236
+        ],
+        "exact": 36232,
+        "within2": 36282,
+        "within6": 36511
+      },
+      "seg-on": {
+        "expectedRgb": [
+          255,
+          255,
+          255
+        ],
+        "exact": 21795,
+        "within2": 21811,
+        "within6": 419659
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 1556,
+        "within2": 1572,
+        "within6": 1572
+      },
+      "tint": {
+        "expectedRgb": [
+          231,
+          226,
+          236
+        ],
+        "exact": 0,
+        "within2": 8,
+        "within6": 48
+      },
+      "danger": {
+        "expectedRgb": [
+          180,
+          35,
+          24
+        ],
+        "exact": 388,
+        "within2": 405,
+        "within6": 408
+      },
+      "ink-3": {
+        "expectedRgb": [
+          141,
+          140,
+          140
+        ],
+        "exact": 0,
+        "within2": 54,
+        "within6": 230
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          41,
+          41,
+          41
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          232,
+          232,
+          232
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          17,
+          17,
+          17
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            198,
+            198,
+            198
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        219,
+        218,
+        217
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        125,
+        97,
+        166
+      ],
+      "bands": [],
+      "comparison": []
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 36232,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 21795,
+          "bbox": [
+            482,
+            163,
+            847,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1556,
+          "bbox": [
+            480,
+            161,
+            849,
+            228
+          ]
+        }
+      },
+      "activeCell": "deepseek",
+      "tabFromReport": "deepseek",
+      "activeMatchesTab": true
+    }
+  },
+  "dark-deepseek-error": {
+    "theme": "dark",
+    "png": "dark-deepseek-error.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalCount": 392427,
+      "interiorPixels": 476544,
+      "modalFraction": 0.82349,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          24,
+          24,
+          23
+        ],
+        "exact": 392427,
+        "within2": 392464,
+        "within6": 392534
+      },
+      "ink-1": {
+        "expectedRgb": [
+          218,
+          218,
+          218
+        ],
+        "exact": 3450,
+        "within2": 3512,
+        "within6": 4268
+      },
+      "ink-2": {
+        "expectedRgb": [
+          154,
+          154,
+          153
+        ],
+        "exact": 3401,
+        "within2": 3414,
+        "within6": 3842
+      },
+      "hair": {
+        "expectedRgb": [
+          52,
+          52,
+          51
+        ],
+        "exact": 3160,
+        "within2": 3183,
+        "within6": 25189
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          40,
+          40,
+          39
+        ],
+        "exact": 39,
+        "within2": 52,
+        "within6": 36390
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 1556,
+        "within2": 1572,
+        "within6": 1572
+      },
+      "seg-track": {
+        "expectedRgb": [
+          38,
+          38,
+          36
+        ],
+        "exact": 36222,
+        "within2": 36278,
+        "within6": 36478
+      },
+      "seg-on": {
+        "expectedRgb": [
+          58,
+          58,
+          55
+        ],
+        "exact": 21759,
+        "within2": 21956,
+        "within6": 25140
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 1556,
+        "within2": 1572,
+        "within6": 1572
+      },
+      "tint": {
+        "expectedRgb": [
+          44,
+          41,
+          48
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 39
+      },
+      "danger": {
+        "expectedRgb": [
+          255,
+          107,
+          107
+        ],
+        "exact": 663,
+        "within2": 726,
+        "within6": 775
+      },
+      "ink-3": {
+        "expectedRgb": [
+          107,
+          107,
+          107
+        ],
+        "exact": 7,
+        "within2": 53,
+        "within6": 104
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          65,
+          65,
+          65
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          215,
+          215,
+          215
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          16,
+          16,
+          16
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            45,
+            45,
+            45
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            44,
+            44,
+            44
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        52,
+        52,
+        51
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        157,
+        136,
+        188
+      ],
+      "bands": [],
+      "comparison": []
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 36222,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 21759,
+          "bbox": [
+            482,
+            163,
+            847,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1556,
+          "bbox": [
+            480,
+            161,
+            849,
+            228
+          ]
+        }
+      },
+      "activeCell": "deepseek",
+      "tabFromReport": "deepseek",
+      "activeMatchesTab": true
+    }
+  },
+  "light-deepseek-error": {
+    "theme": "light",
+    "png": "light-deepseek-error.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalRgb": [
+        251,
+        250,
+        249
+      ],
+      "modalCount": 392649,
+      "interiorPixels": 476544,
+      "modalFraction": 0.82395,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          251,
+          250,
+          249
+        ],
+        "exact": 392649,
+        "within2": 392725,
+        "within6": 414805
+      },
+      "ink-1": {
+        "expectedRgb": [
+          25,
+          25,
+          24
+        ],
+        "exact": 3399,
+        "within2": 3926,
+        "within6": 3926
+      },
+      "ink-2": {
+        "expectedRgb": [
+          100,
+          100,
+          100
+        ],
+        "exact": 3130,
+        "within2": 3135,
+        "within6": 3270
+      },
+      "hair": {
+        "expectedRgb": [
+          219,
+          218,
+          217
+        ],
+        "exact": 3159,
+        "within2": 3184,
+        "within6": 3446
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          233,
+          232,
+          231
+        ],
+        "exact": 1,
+        "within2": 96,
+        "within6": 171
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 1556,
+        "within2": 1572,
+        "within6": 1572
+      },
+      "seg-track": {
+        "expectedRgb": [
+          241,
+          240,
+          236
+        ],
+        "exact": 36232,
+        "within2": 36286,
+        "within6": 36671
+      },
+      "seg-on": {
+        "expectedRgb": [
+          255,
+          255,
+          255
+        ],
+        "exact": 21795,
+        "within2": 21811,
+        "within6": 414489
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          125,
+          97,
+          166
+        ],
+        "exact": 1556,
+        "within2": 1572,
+        "within6": 1572
+      },
+      "tint": {
+        "expectedRgb": [
+          231,
+          226,
+          236
+        ],
+        "exact": 0,
+        "within2": 8,
+        "within6": 53
+      },
+      "danger": {
+        "expectedRgb": [
+          180,
+          35,
+          24
+        ],
+        "exact": 607,
+        "within2": 630,
+        "within6": 649
+      },
+      "ink-3": {
+        "expectedRgb": [
+          141,
+          140,
+          140
+        ],
+        "exact": 4,
+        "within2": 137,
+        "within6": 323
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          66,
+          66,
+          66
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          232,
+          232,
+          232
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          17,
+          17,
+          17
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            219,
+            218,
+            217
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            251,
+            250,
+            249
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        219,
+        218,
+        217
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        125,
+        97,
+        166
+      ],
+      "bands": [],
+      "comparison": []
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 36232,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 21795,
+          "bbox": [
+            482,
+            163,
+            847,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1556,
+          "bbox": [
+            480,
+            161,
+            849,
+            228
+          ]
+        }
+      },
+      "activeCell": "deepseek",
+      "tabFromReport": "deepseek",
+      "activeMatchesTab": true
+    }
+  },
+  "system-kimi-managed": {
+    "theme": "dark",
+    "png": "system-kimi-managed.png",
+    "scale": 2.25,
+    "paper": {
+      "expectedRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalRgb": [
+        24,
+        24,
+        23
+      ],
+      "modalCount": 789600,
+      "interiorPixels": 911472,
+      "modalFraction": 0.86629,
+      "match": true
+    },
+    "tokenPixelCounts": {
+      "paper": {
+        "expectedRgb": [
+          24,
+          24,
+          23
+        ],
+        "exact": 789600,
+        "within2": 789612,
+        "within6": 789677
+      },
+      "ink-1": {
+        "expectedRgb": [
+          218,
+          218,
+          218
+        ],
+        "exact": 5695,
+        "within2": 5845,
+        "within6": 6343
+      },
+      "ink-2": {
+        "expectedRgb": [
+          154,
+          154,
+          153
+        ],
+        "exact": 8110,
+        "within2": 8172,
+        "within6": 9561
+      },
+      "hair": {
+        "expectedRgb": [
+          52,
+          52,
+          51
+        ],
+        "exact": 7720,
+        "within2": 7757,
+        "within6": 30641
+      },
+      "hair-soft": {
+        "expectedRgb": [
+          40,
+          40,
+          39
+        ],
+        "exact": 5002,
+        "within2": 5023,
+        "within6": 40741
+      },
+      "accent-bar": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 9127,
+        "within2": 9143,
+        "within6": 9146
+      },
+      "seg-track": {
+        "expectedRgb": [
+          38,
+          38,
+          36
+        ],
+        "exact": 35489,
+        "within2": 35560,
+        "within6": 40813
+      },
+      "seg-on": {
+        "expectedRgb": [
+          58,
+          58,
+          55
+        ],
+        "exact": 22603,
+        "within2": 22830,
+        "within6": 30583
+      },
+      "seg-ring": {
+        "expectedRgb": [
+          157,
+          136,
+          188
+        ],
+        "exact": 9127,
+        "within2": 9143,
+        "within6": 9146
+      },
+      "tint": {
+        "expectedRgb": [
+          44,
+          41,
+          48
+        ],
+        "exact": 14,
+        "within2": 3326,
+        "within6": 3410
+      },
+      "danger": {
+        "expectedRgb": [
+          255,
+          107,
+          107
+        ],
+        "exact": 0,
+        "within2": 0,
+        "within6": 0
+      },
+      "ink-3": {
+        "expectedRgb": [
+          107,
+          107,
+          107
+        ],
+        "exact": 9,
+        "within2": 113,
+        "within6": 206
+      }
+    },
+    "corners": {
+      "radiusDip": 12,
+      "radiusPx": 27.0,
+      "diagonalArcOffsetPx": 7.91,
+      "topLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "topRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          18,
+          18,
+          18
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomLeft": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          215,
+          215,
+          215
+        ],
+        "offset2IsPaper": false
+      },
+      "bottomRight": {
+        "firstPaperOffsetPx": 10,
+        "offset2PxRgb": [
+          16,
+          16,
+          16
+        ],
+        "offset2IsPaper": false
+      }
+    },
+    "hairEdge": {
+      "topCenterRows": [
+        {
+          "rowOffset": 0,
+          "rgb": [
+            45,
+            45,
+            45
+          ]
+        },
+        {
+          "rowOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "rowOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "rowOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "leftCenterCols": [
+        {
+          "colOffset": 0,
+          "rgb": [
+            61,
+            61,
+            61
+          ]
+        },
+        {
+          "colOffset": 1,
+          "rgb": [
+            52,
+            52,
+            51
+          ]
+        },
+        {
+          "colOffset": 2,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 3,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        },
+        {
+          "colOffset": 4,
+          "rgb": [
+            24,
+            24,
+            23
+          ]
+        }
+      ],
+      "hairExpectedRgb": [
+        52,
+        52,
+        51
+      ],
+      "hairExactAtTopCenterOffset1": true,
+      "hairExactAtLeftCenterOffset1": true
+    },
+    "accentBars": {
+      "accentRgb": [
+        157,
+        136,
+        188
+      ],
+      "bands": [
+        {
+          "y0": 416,
+          "y1": 424,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 205,
+              "maxRun": 109
+            },
+            {
+              "x0": 504,
+              "x1": 545,
+              "maxRun": 42
+            }
+          ]
+        },
+        {
+          "y0": 676,
+          "y1": 684,
+          "heightPx": 9,
+          "heightDip": 4.0,
+          "bars": [
+            {
+              "x0": 97,
+              "x1": 447,
+              "maxRun": 351
+            },
+            {
+              "x0": 504,
+              "x1": 854,
+              "maxRun": 351
+            }
+          ]
+        }
+      ],
+      "comparison": [
+        {
+          "column": "left",
+          "percent": 31,
+          "trackPx": 353.25,
+          "expectedFillPx": 109.51,
+          "measuredExactRunPx": 109,
+          "deltaPx": -0.51,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "right",
+          "percent": 12,
+          "trackPx": 353.25,
+          "expectedFillPx": 42.39,
+          "measuredExactRunPx": 42,
+          "deltaPx": -0.39,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 416
+        },
+        {
+          "column": "left",
+          "percent": 99.5,
+          "trackPx": 353.25,
+          "expectedFillPx": 351.48,
+          "measuredExactRunPx": 351,
+          "deltaPx": -0.48,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        },
+        {
+          "column": "right",
+          "percent": 99.7,
+          "trackPx": 353.25,
+          "expectedFillPx": 352.19,
+          "measuredExactRunPx": 351,
+          "deltaPx": -1.19,
+          "bandHeightPx": 9,
+          "bandHeightDip": 4.0,
+          "y0": 676
+        }
+      ]
+    },
+    "segmented": {
+      "boxes": {
+        "seg-track": {
+          "count": 35489,
+          "bbox": [
+            97,
+            154,
+            856,
+            235
+          ]
+        },
+        "seg-on": {
+          "count": 22603,
+          "bbox": [
+            106,
+            163,
+            472,
+            226
+          ]
+        },
+        "seg-ring": {
+          "count": 1560,
+          "bbox": [
+            104,
+            161,
+            474,
+            228
+          ]
+        }
+      },
+      "activeCell": "kimi",
+      "tabFromReport": "kimi",
+      "activeMatchesTab": true
+    }
+  }
+}

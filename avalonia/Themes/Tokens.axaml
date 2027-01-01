@@ -1,0 +1,59 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    Design tokens — single source of colour truth for the panel POC.
+
+    Mirrors src/theme.css (PLAN.md §3.2) one-for-one. CSS writes colours as
+    #RRGGBBAA; Avalonia writes #AARRGGBB, so the alpha byte moves to the front
+    (e.g. ink-1 light #000000e6 -> #E6000000). Views must reference these
+    resources and never hard-code a colour (PLAN §3.5).
+
+    The stage token is preview-only (demo/panel-demo-e.html) and is not part
+    of the runtime panel; it is intentionally absent here.
+  -->
+  <FontFamily x:Key="AppFontFamily">Segoe UI, Microsoft YaHei UI, Microsoft YaHei</FontFamily>
+
+  <ResourceDictionary.ThemeDictionaries>
+    <!-- :root[data-theme='light'] -->
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="PaperBrush" Color="#FFFBFAF9" />
+      <SolidColorBrush x:Key="Ink1Brush" Color="#E6000000" />
+      <SolidColorBrush x:Key="Ink2Brush" Color="#99000000" />
+      <SolidColorBrush x:Key="Ink3Brush" Color="#70000000" />
+      <SolidColorBrush x:Key="HairBrush" Color="#21000000" />
+      <SolidColorBrush x:Key="HairSoftBrush" Color="#12000000" />
+      <SolidColorBrush x:Key="AccentBrush" Color="#FF8C74B1" />
+      <SolidColorBrush x:Key="AccentBarBrush" Color="#FF7D61A6" />
+      <SolidColorBrush x:Key="AccentInkBrush" Color="#FF6C5293" />
+      <SolidColorBrush x:Key="TintBrush" Color="#2E8C74B1" />
+      <SolidColorBrush x:Key="DangerBrush" Color="#FFB42318" />
+      <SolidColorBrush x:Key="ScrimBrush" Color="#70101010" />
+      <SolidColorBrush x:Key="SegTrackBrush" Color="#FFF1F0EC" />
+      <SolidColorBrush x:Key="SegOnBrush" Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="SegRingBrush" Color="#FF7D61A6" />
+      <!-- shadow: 0 8px 18px #0000001f -->
+      <BoxShadows x:Key="CardShadow">0 8 18 0 #1F000000</BoxShadows>
+    </ResourceDictionary>
+
+    <!-- :root[data-theme='dark'] -->
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="PaperBrush" Color="#FF181817" />
+      <SolidColorBrush x:Key="Ink1Brush" Color="#D6FFFFFF" />
+      <SolidColorBrush x:Key="Ink2Brush" Color="#8FFFFFFF" />
+      <SolidColorBrush x:Key="Ink3Brush" Color="#5CFFFFFF" />
+      <SolidColorBrush x:Key="HairBrush" Color="#1FFFFFFF" />
+      <SolidColorBrush x:Key="HairSoftBrush" Color="#12FFFFFF" />
+      <SolidColorBrush x:Key="AccentBrush" Color="#FF9D88BC" />
+      <SolidColorBrush x:Key="AccentBarBrush" Color="#FF9D88BC" />
+      <SolidColorBrush x:Key="AccentInkBrush" Color="#FFB5ABC4" />
+      <SolidColorBrush x:Key="TintBrush" Color="#269D88BC" />
+      <SolidColorBrush x:Key="DangerBrush" Color="#FFFF6B6B" />
+      <SolidColorBrush x:Key="ScrimBrush" Color="#A6000000" />
+      <SolidColorBrush x:Key="SegTrackBrush" Color="#FF262624" />
+      <SolidColorBrush x:Key="SegOnBrush" Color="#FF3A3A37" />
+      <SolidColorBrush x:Key="SegRingBrush" Color="#FF9D88BC" />
+      <!-- shadow: 0 8px 18px #00000059 -->
+      <BoxShadows x:Key="CardShadow">0 8 18 0 #59000000</BoxShadows>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

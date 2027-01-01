@@ -1,0 +1,183 @@
+{
+  "source": "tools/browser_reference.html (shipped src/theme.css + src/main.css, same DOM shape as index.html)",
+  "browser": "msedge",
+  "browserVersion": "Microsoft Edge 159.0.4402.78",
+  "note": "card height is root.offsetHeight (includes the 1px card border); window height is reportHeight() = scrollHeight + 2 + 56",
+  "states": {
+    "kimi-managed": {
+      "theme": "dark",
+      "tab": "kimi",
+      "kimi": "managed",
+      "deepseek": "four",
+      "viewport": {
+        "width": 492,
+        "height": 802,
+        "dpr": 1
+      },
+      "cardOffsetHeight": 501,
+      "cardScrollHeight": 499,
+      "reportedWindowHeight": 557,
+      "rootRect": {
+        "x": 28,
+        "y": 0,
+        "width": 368,
+        "height": 501.296875,
+        "top": 0,
+        "right": 396,
+        "bottom": 501.296875,
+        "left": 28
+      },
+      "name": "kimi-managed"
+    },
+    "kimi-wallet": {
+      "theme": "dark",
+      "tab": "kimi",
+      "kimi": "wallet",
+      "deepseek": "four",
+      "viewport": {
+        "width": 492,
+        "height": 802,
+        "dpr": 1
+      },
+      "cardOffsetHeight": 534,
+      "cardScrollHeight": 532,
+      "reportedWindowHeight": 590,
+      "rootRect": {
+        "x": 28,
+        "y": 0,
+        "width": 368,
+        "height": 534.296875,
+        "top": 0,
+        "right": 396,
+        "bottom": 534.296875,
+        "left": 28
+      },
+      "name": "kimi-wallet"
+    },
+    "kimi-legacy": {
+      "theme": "dark",
+      "tab": "kimi",
+      "kimi": "legacy",
+      "deepseek": "four",
+      "viewport": {
+        "width": 492,
+        "height": 802,
+        "dpr": 1
+      },
+      "cardOffsetHeight": 501,
+      "cardScrollHeight": 499,
+      "reportedWindowHeight": 557,
+      "rootRect": {
+        "x": 28,
+        "y": 0,
+        "width": 368,
+        "height": 501,
+        "top": 0,
+        "right": 396,
+        "bottom": 501,
+        "left": 28
+      },
+      "name": "kimi-legacy"
+    },
+    "kimi-empty": {
+      "theme": "dark",
+      "tab": "kimi",
+      "kimi": "empty",
+      "deepseek": "four",
+      "viewport": {
+        "width": 492,
+        "height": 802,
+        "dpr": 1
+      },
+      "cardOffsetHeight": 278,
+      "cardScrollHeight": 276,
+      "reportedWindowHeight": 334,
+      "rootRect": {
+        "x": 28,
+        "y": 0,
+        "width": 368,
+        "height": 277.5,
+        "top": 0,
+        "right": 396,
+        "bottom": 277.5,
+        "left": 28
+      },
+      "name": "kimi-empty"
+    },
+    "deepseek-four": {
+      "theme": "dark",
+      "tab": "deepseek",
+      "kimi": "managed",
+      "deepseek": "four",
+      "viewport": {
+        "width": 492,
+        "height": 802,
+        "dpr": 1
+      },
+      "cardOffsetHeight": 545,
+      "cardScrollHeight": 543,
+      "reportedWindowHeight": 601,
+      "rootRect": {
+        "x": 28,
+        "y": 0,
+        "width": 368,
+        "height": 544.5,
+        "top": 0,
+        "right": 396,
+        "bottom": 544.5,
+        "left": 28
+      },
+      "name": "deepseek-four"
+    },
+    "deepseek-no-key": {
+      "theme": "dark",
+      "tab": "deepseek",
+      "kimi": "managed",
+      "deepseek": "no-key",
+      "viewport": {
+        "width": 492,
+        "height": 802,
+        "dpr": 1
+      },
+      "cardOffsetHeight": 265,
+      "cardScrollHeight": 263,
+      "reportedWindowHeight": 321,
+      "rootRect": {
+        "x": 28,
+        "y": 0,
+        "width": 368,
+        "height": 265,
+        "top": 0,
+        "right": 396,
+        "bottom": 265,
+        "left": 28
+      },
+      "name": "deepseek-no-key"
+    },
+    "deepseek-error": {
+      "theme": "dark",
+      "tab": "deepseek",
+      "kimi": "managed",
+      "deepseek": "error",
+      "viewport": {
+        "width": 492,
+        "height": 802,
+        "dpr": 1
+      },
+      "cardOffsetHeight": 265,
+      "cardScrollHeight": 263,
+      "reportedWindowHeight": 321,
+      "rootRect": {
+        "x": 28,
+        "y": 0,
+        "width": 368,
+        "height": 265,
+        "top": 0,
+        "right": 396,
+        "bottom": 265,
+        "left": 28
+      },
+      "name": "deepseek-error"
+    }
+  }
+}

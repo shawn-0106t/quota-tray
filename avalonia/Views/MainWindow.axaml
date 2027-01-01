@@ -1,0 +1,99 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:QuotaTray.Avalonia.Views"
+        x:Class="QuotaTray.Avalonia.Views.MainWindow"
+        Title="Quota Tray"
+        Width="424"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowDecorations="None"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        FontFamily="{DynamicResource AppFontFamily}">
+  <!-- Window shell: 424 DIP wide with 28 DIP of transparent shadow-fade room on
+       every side; the card is 368 wide, radius 12, 1px hair, card shadow. The same
+       geometry as #root / panel.rs (PLAN §3.1 / §4). -->
+  <Grid x:Name="Shell" Background="Transparent">
+    <Border x:Name="Card"
+            Width="368"
+            Margin="28"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Background="{DynamicResource PaperBrush}"
+            BorderBrush="{DynamicResource HairBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            BoxShadow="{DynamicResource CardShadow}">
+      <StackPanel>
+        <!-- Header: wordmark + active provider stamp, then the provider tab.
+             CSS .hdr padding 12 14 0; .seg.provider margin 10 0 12. -->
+        <StackPanel Margin="14,12,14,0">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Classes="brand" Text="Quota Tray" VerticalAlignment="Bottom" />
+            <TextBlock x:Name="Stamp" Grid.Column="1" Classes="stamp" VerticalAlignment="Bottom" />
+          </Grid>
+
+          <!-- Segmented provider tab: track padding 3, radius 12; cells equal
+                width, 30 high, radius 8, active cell gets seg-on fill + 1px seg-ring. -->
+          <Border Background="{DynamicResource SegTrackBrush}" CornerRadius="12" Padding="3" Margin="0,10,0,12">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="2">
+              <Border x:Name="KimiTab" Grid.Column="0" Classes="seg-cell" Cursor="Hand">
+                <TextBlock x:Name="KimiTabText" Classes="seg-item" Text="Kimi"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <Border x:Name="DeepSeekTab" Grid.Column="1" Classes="seg-cell" Cursor="Hand">
+                <TextBlock x:Name="DeepSeekTabText" Classes="seg-item" Text="DeepSeek"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </Grid>
+          </Border>
+        </StackPanel>
+
+        <!-- One pane in flow at a time: the active tab alone decides the card
+             height (PLAN §4). S1 switches instantly; S2 adds the motion. -->
+        <Grid>
+          <views:KimiPane x:Name="KimiView" Margin="14,0,14,0" />
+          <views:DeepSeekPane x:Name="DeepSeekView" Margin="14,0,14,0" IsVisible="False" />
+        </Grid>
+
+        <!-- Footer: four equal ghost actions, height 42, padding 5, hair top line.
+             Presentational placeholders in S1; S2 wires the shell actions. -->
+        <Border BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0" Padding="5">
+          <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="2">
+            <Border Grid.Column="0" Height="42">
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="3">
+                <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center"
+                      Data="{StaticResource IconConsole}" Fill="{DynamicResource Ink2Brush}" />
+                <TextBlock Classes="footer-label" Text="Console" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Height="42">
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="3">
+                <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center"
+                      Data="{StaticResource IconRefresh}" Fill="{DynamicResource Ink2Brush}" />
+                <TextBlock Classes="footer-label" Text="Refresh" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Height="42">
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="3">
+                <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center"
+                      Data="{StaticResource IconSettings}" Fill="{DynamicResource Ink2Brush}" />
+                <TextBlock Classes="footer-label" Text="Settings" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="3" Height="42">
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="3">
+                <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center"
+                      Data="{StaticResource IconExit}" Fill="{DynamicResource Ink2Brush}" />
+                <TextBlock Classes="footer-label" Text="Exit" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

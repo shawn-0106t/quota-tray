@@ -1,0 +1,267 @@
+{
+  "source": "src/theme.css -> avalonia/Themes/Tokens.axaml",
+  "themes": {
+    "light": [
+      {
+        "token": "--paper",
+        "resource": "PaperBrush",
+        "css": "#fbfaf9",
+        "expectedAvalonia": "#FFFBFAF9",
+        "actualAvalonia": "#FFFBFAF9",
+        "match": true
+      },
+      {
+        "token": "--ink-1",
+        "resource": "Ink1Brush",
+        "css": "#000000e6",
+        "expectedAvalonia": "#E6000000",
+        "actualAvalonia": "#E6000000",
+        "match": true
+      },
+      {
+        "token": "--ink-2",
+        "resource": "Ink2Brush",
+        "css": "#00000099",
+        "expectedAvalonia": "#99000000",
+        "actualAvalonia": "#99000000",
+        "match": true
+      },
+      {
+        "token": "--ink-3",
+        "resource": "Ink3Brush",
+        "css": "#00000070",
+        "expectedAvalonia": "#70000000",
+        "actualAvalonia": "#70000000",
+        "match": true
+      },
+      {
+        "token": "--hair",
+        "resource": "HairBrush",
+        "css": "#00000021",
+        "expectedAvalonia": "#21000000",
+        "actualAvalonia": "#21000000",
+        "match": true
+      },
+      {
+        "token": "--hair-soft",
+        "resource": "HairSoftBrush",
+        "css": "#00000012",
+        "expectedAvalonia": "#12000000",
+        "actualAvalonia": "#12000000",
+        "match": true
+      },
+      {
+        "token": "--accent",
+        "resource": "AccentBrush",
+        "css": "#8c74b1",
+        "expectedAvalonia": "#FF8C74B1",
+        "actualAvalonia": "#FF8C74B1",
+        "match": true
+      },
+      {
+        "token": "--accent-bar",
+        "resource": "AccentBarBrush",
+        "css": "#7d61a6",
+        "expectedAvalonia": "#FF7D61A6",
+        "actualAvalonia": "#FF7D61A6",
+        "match": true
+      },
+      {
+        "token": "--accent-ink",
+        "resource": "AccentInkBrush",
+        "css": "#6c5293",
+        "expectedAvalonia": "#FF6C5293",
+        "actualAvalonia": "#FF6C5293",
+        "match": true
+      },
+      {
+        "token": "--tint",
+        "resource": "TintBrush",
+        "css": "#8c74b12e",
+        "expectedAvalonia": "#2E8C74B1",
+        "actualAvalonia": "#2E8C74B1",
+        "match": true
+      },
+      {
+        "token": "--danger",
+        "resource": "DangerBrush",
+        "css": "#b42318",
+        "expectedAvalonia": "#FFB42318",
+        "actualAvalonia": "#FFB42318",
+        "match": true
+      },
+      {
+        "token": "--scrim",
+        "resource": "ScrimBrush",
+        "css": "#10101070",
+        "expectedAvalonia": "#70101010",
+        "actualAvalonia": "#70101010",
+        "match": true
+      },
+      {
+        "token": "--seg-track",
+        "resource": "SegTrackBrush",
+        "css": "#f1f0ec",
+        "expectedAvalonia": "#FFF1F0EC",
+        "actualAvalonia": "#FFF1F0EC",
+        "match": true
+      },
+      {
+        "token": "--seg-on",
+        "resource": "SegOnBrush",
+        "css": "#ffffff",
+        "expectedAvalonia": "#FFFFFFFF",
+        "actualAvalonia": "#FFFFFFFF",
+        "match": true
+      },
+      {
+        "token": "--seg-ring",
+        "resource": "SegRingBrush",
+        "css": "#7d61a6",
+        "expectedAvalonia": "#FF7D61A6",
+        "actualAvalonia": "#FF7D61A6",
+        "match": true
+      },
+      {
+        "token": "--shadow",
+        "resource": "CardShadow",
+        "css": "0 8px 18px #0000001f",
+        "expectedAvalonia": "0 8 18 0 #1F000000",
+        "actualAvalonia": "0 8 18 0 #1F000000",
+        "match": true
+      }
+    ],
+    "dark": [
+      {
+        "token": "--paper",
+        "resource": "PaperBrush",
+        "css": "#181817",
+        "expectedAvalonia": "#FF181817",
+        "actualAvalonia": "#FF181817",
+        "match": true
+      },
+      {
+        "token": "--ink-1",
+        "resource": "Ink1Brush",
+        "css": "#ffffffd6",
+        "expectedAvalonia": "#D6FFFFFF",
+        "actualAvalonia": "#D6FFFFFF",
+        "match": true
+      },
+      {
+        "token": "--ink-2",
+        "resource": "Ink2Brush",
+        "css": "#ffffff8f",
+        "expectedAvalonia": "#8FFFFFFF",
+        "actualAvalonia": "#8FFFFFFF",
+        "match": true
+      },
+      {
+        "token": "--ink-3",
+        "resource": "Ink3Brush",
+        "css": "#ffffff5c",
+        "expectedAvalonia": "#5CFFFFFF",
+        "actualAvalonia": "#5CFFFFFF",
+        "match": true
+      },
+      {
+        "token": "--hair",
+        "resource": "HairBrush",
+        "css": "#ffffff1f",
+        "expectedAvalonia": "#1FFFFFFF",
+        "actualAvalonia": "#1FFFFFFF",
+        "match": true
+      },
+      {
+        "token": "--hair-soft",
+        "resource": "HairSoftBrush",
+        "css": "#ffffff12",
+        "expectedAvalonia": "#12FFFFFF",
+        "actualAvalonia": "#12FFFFFF",
+        "match": true
+      },
+      {
+        "token": "--accent",
+        "resource": "AccentBrush",
+        "css": "#9d88bc",
+        "expectedAvalonia": "#FF9D88BC",
+        "actualAvalonia": "#FF9D88BC",
+        "match": true
+      },
+      {
+        "token": "--accent-bar",
+        "resource": "AccentBarBrush",
+        "css": "#9d88bc",
+        "expectedAvalonia": "#FF9D88BC",
+        "actualAvalonia": "#FF9D88BC",
+        "match": true
+      },
+      {
+        "token": "--accent-ink",
+        "resource": "AccentInkBrush",
+        "css": "#b5abc4",
+        "expectedAvalonia": "#FFB5ABC4",
+        "actualAvalonia": "#FFB5ABC4",
+        "match": true
+      },
+      {
+        "token": "--tint",
+        "resource": "TintBrush",
+        "css": "#9d88bc26",
+        "expectedAvalonia": "#269D88BC",
+        "actualAvalonia": "#269D88BC",
+        "match": true
+      },
+      {
+        "token": "--danger",
+        "resource": "DangerBrush",
+        "css": "#ff6b6b",
+        "expectedAvalonia": "#FFFF6B6B",
+        "actualAvalonia": "#FFFF6B6B",
+        "match": true
+      },
+      {
+        "token": "--scrim",
+        "resource": "ScrimBrush",
+        "css": "#000000a6",
+        "expectedAvalonia": "#A6000000",
+        "actualAvalonia": "#A6000000",
+        "match": true
+      },
+      {
+        "token": "--seg-track",
+        "resource": "SegTrackBrush",
+        "css": "#262624",
+        "expectedAvalonia": "#FF262624",
+        "actualAvalonia": "#FF262624",
+        "match": true
+      },
+      {
+        "token": "--seg-on",
+        "resource": "SegOnBrush",
+        "css": "#3a3a37",
+        "expectedAvalonia": "#FF3A3A37",
+        "actualAvalonia": "#FF3A3A37",
+        "match": true
+      },
+      {
+        "token": "--seg-ring",
+        "resource": "SegRingBrush",
+        "css": "#9d88bc",
+        "expectedAvalonia": "#FF9D88BC",
+        "actualAvalonia": "#FF9D88BC",
+        "match": true
+      },
+      {
+        "token": "--shadow",
+        "resource": "CardShadow",
+        "css": "0 8px 18px #00000059",
+        "expectedAvalonia": "0 8 18 0 #59000000",
+        "actualAvalonia": "0 8 18 0 #59000000",
+        "match": true
+      }
+    ]
+  },
+  "hardcodedColorsInViewsOrStyles": [],
+  "ok": true
+}

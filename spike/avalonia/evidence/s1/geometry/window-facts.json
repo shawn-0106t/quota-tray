@@ -1,0 +1,990 @@
+[
+  {
+    "name": "dark-kimi-managed",
+    "png": "dark-kimi-managed.png",
+    "args": [
+      "--theme",
+      "dark",
+      "--tab",
+      "kimi",
+      "--kimi",
+      "managed"
+    ],
+    "report": "geometry/dark-kimi-managed.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 473,
+      "width": 918,
+      "height": 1255,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 5703522,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 473,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 1255
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 1255
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Dark",
+      "clientWidthDip": 424,
+      "clientHeightDip": 557.7777777777778,
+      "positionX": 1962,
+      "positionY": 473,
+      "expectedX": 1962,
+      "expectedY": 473,
+      "cardWidthDip": 368,
+      "cardHeightDip": 501.77777777777777,
+      "expectedWindowHeightDip": 557.7777777777778,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "kimi",
+        "stamp": "Updated 16:42"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "light-kimi-managed",
+    "png": "light-kimi-managed.png",
+    "args": [
+      "--theme",
+      "light",
+      "--tab",
+      "kimi",
+      "--kimi",
+      "managed"
+    ],
+    "report": "geometry/light-kimi-managed.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 473,
+      "width": 918,
+      "height": 1255,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 4327314,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 473,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 1255
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 1255
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Light",
+      "clientWidthDip": 424,
+      "clientHeightDip": 557.7777777777778,
+      "positionX": 1962,
+      "positionY": 473,
+      "expectedX": 1962,
+      "expectedY": 473,
+      "cardWidthDip": 368,
+      "cardHeightDip": 501.77777777777777,
+      "expectedWindowHeightDip": 557.7777777777778,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "kimi",
+        "stamp": "Updated 16:42"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "dark-deepseek-four",
+    "png": "dark-deepseek-four.png",
+    "args": [
+      "--theme",
+      "dark",
+      "--tab",
+      "deepseek",
+      "--deepseek",
+      "four"
+    ],
+    "report": "geometry/dark-deepseek-four.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 376,
+      "width": 918,
+      "height": 1352,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 1903126,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 376,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 1352
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 1352
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Dark",
+      "clientWidthDip": 424,
+      "clientHeightDip": 600.8888888888889,
+      "positionX": 1962,
+      "positionY": 376,
+      "expectedX": 1962,
+      "expectedY": 376,
+      "cardWidthDip": 368,
+      "cardHeightDip": 544.8888888888889,
+      "expectedWindowHeightDip": 600.8888888888889,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "deepseek",
+        "stamp": "Updated 16:42"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "light-deepseek-four",
+    "png": "light-deepseek-four.png",
+    "args": [
+      "--theme",
+      "light",
+      "--tab",
+      "deepseek",
+      "--deepseek",
+      "four"
+    ],
+    "report": "geometry/light-deepseek-four.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 376,
+      "width": 918,
+      "height": 1352,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 5965082,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 376,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 1352
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 1352
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Light",
+      "clientWidthDip": 424,
+      "clientHeightDip": 600.8888888888889,
+      "positionX": 1962,
+      "positionY": 376,
+      "expectedX": 1962,
+      "expectedY": 376,
+      "cardWidthDip": 368,
+      "cardHeightDip": 544.8888888888889,
+      "expectedWindowHeightDip": 600.8888888888889,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "deepseek",
+        "stamp": "Updated 16:42"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "dark-kimi-wallet",
+    "png": "dark-kimi-wallet.png",
+    "args": [
+      "--theme",
+      "dark",
+      "--tab",
+      "kimi",
+      "--kimi",
+      "wallet"
+    ],
+    "report": "geometry/dark-kimi-wallet.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 398,
+      "width": 918,
+      "height": 1330,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 2034198,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 398,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 1330
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 1330
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Dark",
+      "clientWidthDip": 424,
+      "clientHeightDip": 591.1111111111111,
+      "positionX": 1962,
+      "positionY": 398,
+      "expectedX": 1962,
+      "expectedY": 398,
+      "cardWidthDip": 368,
+      "cardHeightDip": 535.1111111111111,
+      "expectedWindowHeightDip": 591.1111111111111,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "kimi",
+        "stamp": "Updated 16:42"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "light-kimi-wallet",
+    "png": "light-kimi-wallet.png",
+    "args": [
+      "--theme",
+      "light",
+      "--tab",
+      "kimi",
+      "--kimi",
+      "wallet"
+    ],
+    "report": "geometry/light-kimi-wallet.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 398,
+      "width": 918,
+      "height": 1330,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 6096154,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 398,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 1330
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 1330
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Light",
+      "clientWidthDip": 424,
+      "clientHeightDip": 591.1111111111111,
+      "positionX": 1962,
+      "positionY": 398,
+      "expectedX": 1962,
+      "expectedY": 398,
+      "cardWidthDip": 368,
+      "cardHeightDip": 535.1111111111111,
+      "expectedWindowHeightDip": 591.1111111111111,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "kimi",
+        "stamp": "Updated 16:42"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "dark-kimi-legacy",
+    "png": "dark-kimi-legacy.png",
+    "args": [
+      "--theme",
+      "dark",
+      "--tab",
+      "kimi",
+      "--kimi",
+      "legacy"
+    ],
+    "report": "geometry/dark-kimi-legacy.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 473,
+      "width": 918,
+      "height": 1255,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 10093904,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 473,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 1255
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 1255
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Dark",
+      "clientWidthDip": 424,
+      "clientHeightDip": 557.7777777777778,
+      "positionX": 1962,
+      "positionY": 473,
+      "expectedX": 1962,
+      "expectedY": 473,
+      "cardWidthDip": 368,
+      "cardHeightDip": 501.77777777777777,
+      "expectedWindowHeightDip": 557.7777777777778,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "kimi",
+        "stamp": "Updated 16:42"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "light-kimi-legacy",
+    "png": "light-kimi-legacy.png",
+    "args": [
+      "--theme",
+      "light",
+      "--tab",
+      "kimi",
+      "--kimi",
+      "legacy"
+    ],
+    "report": "geometry/light-kimi-legacy.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 473,
+      "width": 918,
+      "height": 1255,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 6162274,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 473,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 1255
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 1255
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Light",
+      "clientWidthDip": 424,
+      "clientHeightDip": 557.7777777777778,
+      "positionX": 1962,
+      "positionY": 473,
+      "expectedX": 1962,
+      "expectedY": 473,
+      "cardWidthDip": 368,
+      "cardHeightDip": 501.77777777777777,
+      "expectedWindowHeightDip": 557.7777777777778,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "kimi",
+        "stamp": "Updated 16:42"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "dark-kimi-empty",
+    "png": "dark-kimi-empty.png",
+    "args": [
+      "--theme",
+      "dark",
+      "--tab",
+      "kimi",
+      "--kimi",
+      "empty"
+    ],
+    "report": "geometry/dark-kimi-empty.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 978,
+      "width": 918,
+      "height": 750,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 5309460,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 978,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 750
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 750
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Dark",
+      "clientWidthDip": 424,
+      "clientHeightDip": 333.3333333333333,
+      "positionX": 1962,
+      "positionY": 978,
+      "expectedX": 1962,
+      "expectedY": 978,
+      "cardWidthDip": 368,
+      "cardHeightDip": 277.3333333333333,
+      "expectedWindowHeightDip": 333.3333333333333,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "kimi",
+        "stamp": "Not configured"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "light-kimi-empty",
+    "png": "light-kimi-empty.png",
+    "args": [
+      "--theme",
+      "light",
+      "--tab",
+      "kimi",
+      "--kimi",
+      "empty"
+    ],
+    "report": "geometry/light-kimi-empty.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 978,
+      "width": 918,
+      "height": 750,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 7144452,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 978,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 750
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 750
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Light",
+      "clientWidthDip": 424,
+      "clientHeightDip": 333.3333333333333,
+      "positionX": 1962,
+      "positionY": 978,
+      "expectedX": 1962,
+      "expectedY": 978,
+      "cardWidthDip": 368,
+      "cardHeightDip": 277.3333333333333,
+      "expectedWindowHeightDip": 333.3333333333333,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "kimi",
+        "stamp": "Not configured"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "dark-deepseek-no-key",
+    "png": "dark-deepseek-no-key.png",
+    "args": [
+      "--theme",
+      "dark",
+      "--tab",
+      "deepseek",
+      "--deepseek",
+      "no-key"
+    ],
+    "report": "geometry/dark-deepseek-no-key.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 1006,
+      "width": 918,
+      "height": 722,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 10356048,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 1006,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 722
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 722
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Dark",
+      "clientWidthDip": 424,
+      "clientHeightDip": 320.8888888888889,
+      "positionX": 1962,
+      "positionY": 1006,
+      "expectedX": 1962,
+      "expectedY": 1006,
+      "cardWidthDip": 368,
+      "cardHeightDip": 264.8888888888889,
+      "expectedWindowHeightDip": 320.8888888888889,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "deepseek",
+        "stamp": "Not configured"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "light-deepseek-no-key",
+    "png": "light-deepseek-no-key.png",
+    "args": [
+      "--theme",
+      "light",
+      "--tab",
+      "deepseek",
+      "--deepseek",
+      "no-key"
+    ],
+    "report": "geometry/light-deepseek-no-key.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 1006,
+      "width": 918,
+      "height": 722,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 10421584,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 1006,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 722
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 722
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Light",
+      "clientWidthDip": 424,
+      "clientHeightDip": 320.8888888888889,
+      "positionX": 1962,
+      "positionY": 1006,
+      "expectedX": 1962,
+      "expectedY": 1006,
+      "cardWidthDip": 368,
+      "cardHeightDip": 264.8888888888889,
+      "expectedWindowHeightDip": 320.8888888888889,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "deepseek",
+        "stamp": "Not configured"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "dark-deepseek-error",
+    "png": "dark-deepseek-error.png",
+    "args": [
+      "--theme",
+      "dark",
+      "--tab",
+      "deepseek",
+      "--deepseek",
+      "error"
+    ],
+    "report": "geometry/dark-deepseek-error.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 1006,
+      "width": 918,
+      "height": 722,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 1640380,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 1006,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 722
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 722
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Dark",
+      "clientWidthDip": 424,
+      "clientHeightDip": 320.8888888888889,
+      "positionX": 1962,
+      "positionY": 1006,
+      "expectedX": 1962,
+      "expectedY": 1006,
+      "cardWidthDip": 368,
+      "cardHeightDip": 264.8888888888889,
+      "expectedWindowHeightDip": 320.8888888888889,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "deepseek",
+        "stamp": "Fetch failed"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "light-deepseek-error",
+    "png": "light-deepseek-error.png",
+    "args": [
+      "--theme",
+      "light",
+      "--tab",
+      "deepseek",
+      "--deepseek",
+      "error"
+    ],
+    "report": "geometry/light-deepseek-error.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 1006,
+      "width": 918,
+      "height": 722,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 6620442,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 1006,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 722
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 722
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Light",
+      "clientWidthDip": 424,
+      "clientHeightDip": 320.8888888888889,
+      "positionX": 1962,
+      "positionY": 1006,
+      "expectedX": 1962,
+      "expectedY": 1006,
+      "cardWidthDip": 368,
+      "cardHeightDip": 264.8888888888889,
+      "expectedWindowHeightDip": 320.8888888888889,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "deepseek",
+        "stamp": "Fetch failed"
+      },
+      "scale": 2.25
+    }
+  },
+  {
+    "name": "system-kimi-managed",
+    "png": "system-kimi-managed.png",
+    "args": [
+      "--tab",
+      "kimi",
+      "--kimi",
+      "managed"
+    ],
+    "report": "geometry/system-kimi-managed.json",
+    "capture": {
+      "offsetX": 1962,
+      "offsetY": 473,
+      "width": 918,
+      "height": 1255,
+      "offscreenRightPx": 36,
+      "offscreenBottomPx": 0
+    },
+    "win32": {
+      "handle": 1705318,
+      "visible": true,
+      "windowRectPx": {
+        "left": 1962,
+        "top": 473,
+        "right": 2916,
+        "bottom": 1728,
+        "width": 954,
+        "height": 1255
+      },
+      "clientRectPx": {
+        "width": 954,
+        "height": 1255
+      },
+      "windowDpi": 216,
+      "style": "0x16020000",
+      "exStyle": "0x00200008",
+      "topmost": true,
+      "toolWindow": false,
+      "appWindow": false,
+      "layered": false,
+      "noRedirectionBitmap": true,
+      "hasOwner": true,
+      "dwmCornerPreference": 1,
+      "dwmCornerQueryHr": "0x00000000"
+    },
+    "reportSummary": {
+      "actualThemeVariant": "Dark",
+      "clientWidthDip": 424,
+      "clientHeightDip": 557.7777777777778,
+      "positionX": 1962,
+      "positionY": 473,
+      "expectedX": 1962,
+      "expectedY": 473,
+      "cardWidthDip": 368,
+      "cardHeightDip": 501.77777777777777,
+      "expectedWindowHeightDip": 557.7777777777778,
+      "dwmDisableRoundHr": 0,
+      "state": {
+        "tab": "kimi",
+        "stamp": "Updated 16:42"
+      },
+      "scale": 2.25
+    }
+  }
+]
