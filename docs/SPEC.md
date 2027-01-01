@@ -544,8 +544,9 @@ QuotaResult     { windows: Vec<QuotaWindow>, extra: Option<ExtraInfo>,
 
 ### 17.1 本地版本（`DetectLocalVersion`）
 - 起子进程：`kimi --version`（`UseShellExecute=false, CreateNoWindow=true`，stdout/stderr 均重定向）
-- **5000ms** 超时等待退出，超时 `Kill()` 返回 null
-- 先 `WaitForExit` 再读输出（输出仅一行不会撑满管道缓冲）
+- **60 s** 探测预算（不是旧 WPF 版的 5000 ms）：Kimi 原生 Windows 版本会在解析参数前执行 staged 更新换装，其 smoke check 自身允许 30 s；5 s 杀掉正在换装的进程会在 staging 里留下 5 分钟有效的 `staged.json.swap-<pid>` claim，后续探测都报告旧版本。60 s 覆盖 smoke check、hash、重命名重试与 re-exec。
+- 子进程在 spawn 后立即绑定到带 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 的 Windows Job Object；超时或结束时用 `TerminateJobObject`/关闭句柄终止整棵进程树（含 re-exec 出的孙进程与 smoke check 子进程），并在终止后读取、关闭继承的 stdout/stderr 管道。Job 创建或绑定失败时终止直接子进程并返回 null，不退化为可能遗留孤儿的旧行为。
+- stdout/stderr 并发异步读取（输出仅一行也不会撑满管道缓冲）
 - 对 stdout+stderr 合并文本正则取首个 `\d+\.\d+\.\d+`
 - 任何异常 → null（面板显示 `"Not detected"`）
 
@@ -562,14 +563,17 @@ QuotaResult     { windows: Vec<QuotaWindow>, extra: Option<ExtraInfo>,
 
 ### 17.3 比较与状态
 - `UpdateAvailable = latest != null && 两者均可解析为语义化版本 && latest > local`
-- `CheckFailed = latest == null`（网络不可达时静默降级，UI 不提示）
-- 完成后触发 `Updated` 事件
-- 触发时机：启动时后台执行；面板 "Refresh" 按钮、托盘菜单 "Refresh" 同步触发
+- `CheckFailed = latest == null`（网络不可达时静默降级，UI 不提示；只由网络 lane 在本次请求结束后写入，本地结果发布时保持原值）
+- **本地与网络两条 lane 独立发布** `update-status`（Rust `UpdateStatus`，TS 同名字段）：启动/手动 Refresh 先发布 `checking: true`，本地探测结束立即发布 `checking: false` 与版本；网络 lane 拿到缓存/新答案后另行发布 latest 与徽标。两条 lane 各自单飞（`try_lock`，重叠调用不排队），状态在 `update` 写锁下用纯转移函数原子合并
+- **本地探测失败保留 last-good**：本次 `Option<String>` 为 `None` 时保留已有 `local_version` 并用当前 `latest_version` 重算 `update_available`；只有进程内首次探测就失败才保持 `null`（UI `Not detected`）。`checking` 只表示启动/手动宣布的本地探测在途，静默被动重查不显示它；网络在途不阻塞新本地探测
+- 触发时机：启动时后台执行；面板 "Refresh" 按钮、托盘菜单 "Refresh" 同步触发；面板显示（`panel-show`）、设置窗显示（`settings-show`）与切换 provider tab 触发**静默被动重查**，与最近一次本地探测/被动安排相距不足 **30 s** 时跳过。`--test-ui` 等 headless 模式不触发被动重查
+- `LatestCache` 的 6 h 缓存与“失败不缓存”语义不变；`--test-update` 仍走一次性 `update::check()` 并输出原有单行摘要
 
 ### 17.4 UI 表现
-- 版本行显示 `LocalVersion ?? "Not detected"`
-- `UpdateAvailable == true` 时显示橙色徽标「Update available」（颜色见 11.1 BadgeBg/BadgeFg）
+- CLI 版本行：`checking == true` 时显示 `Checking…`（不显示旧版本，也不显示 `Update` 徽标）；否则显示 `LocalVersion ?? "Not detected"`。颜色沿用 `.row-value.muted`，不引入红色/危险态
+- `checking == false && UpdateAvailable == true` 时显示橙色徽标「Update available」（颜色见 11.1 BadgeBg/BadgeFg）
 - 整行点击跳转 `https://github.com/MoonshotAI/kimi-code/releases`
+- header 的 `Updated HH:MM` 仍只由 quota 抓取完成驱动，不等待版本检查；设置窗的 Kimi CLI 行保持 last-known，通过 `update-status` 事件在本地探测结束后刷新
 
 ---
 

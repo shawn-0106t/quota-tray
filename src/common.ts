@@ -28,6 +28,9 @@ export interface UpdateStatus {
   latestVersion?: string | null;
   updateAvailable: boolean;
   checkFailed: boolean;
+  /** A Startup/Manual local CLI probe is in flight: show `Checking…`, not the
+      previous version, and hide the badge until the answer lands. */
+  checking: boolean;
 }
 
 /** DeepSeek payload (PLAN §5.2). Mirrors deepseek/mod.rs, camelCase. */

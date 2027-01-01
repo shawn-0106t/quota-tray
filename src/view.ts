@@ -10,6 +10,7 @@
 interface CliUpdateLike {
   localVersion?: string | null;
   updateAvailable: boolean;
+  checking?: boolean;
 }
 
 interface AppUpdateLike {
@@ -93,12 +94,13 @@ export function quotaLayout(
 
 /** The Kimi CLI row's version cell (PLAN §5.1). */
 export function cliVersionText(u: CliUpdateLike): string {
+  if (u.checking) return 'Checking…';
   return u.localVersion ?? 'Not detected';
 }
 
 /** The CLI row's `Update` badge: a newer release exists. */
 export function cliBadgeVisible(u: CliUpdateLike): boolean {
-  return u.updateAvailable;
+  return !u.checking && u.updateAvailable;
 }
 
 /** The panel header badge (PLAN §5.4). It needs a known version: an
