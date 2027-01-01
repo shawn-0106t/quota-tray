@@ -80,9 +80,10 @@ CI runs the same steps as separate jobs, so a failure is attributed to a step;
 `release.yml` repeats the code gates because a tag push does not trigger
 `ci.yml`. Two things are CI-only: gitleaks over the full history, and the
 CodeQL workflow (`.github/workflows/codeql.yml`) — it runs only on pushes to
-`main` that touch code or workflow files, a weekly schedule and manual
-dispatch; PRs, docs-only changes and dependency/version-only changes do not
-trigger it.
+`main` that touch code, HTML or workflow files, a weekly schedule and manual
+dispatch; PRs and docs-only changes do not trigger it. Dependency/version-only
+commits are deliberately left to the weekly schedule (CodeQL still reads
+`package.json` / `Cargo.toml` as inputs).
 - **Landing a change:** branch → pull request → the gates above run on the
   PR → squash merge; `main` is PR-only and admins cannot bypass it since
   2026-11-19.
@@ -213,9 +214,10 @@ bash scripts/gates.sh
 `--test-deepseek`、`--test-usage` 与两种隔离夹具上的 `--test-cleanup`，用现场生成的会话树）。CI 把这些拆成独立
 job（失败能归到具体一步），`release.yml` 会重复代码门禁（打 tag 不触发
 `ci.yml`）。只有两项是 CI 独占：全历史 gitleaks 与 CodeQL workflow
-（`.github/workflows/codeql.yml`）——只在推送到 `main` 且改动涉及代码或
-workflow 文件时触发，另保留每周定时与手动触发；PR、纯文档改动与纯依赖/版本号
-改动不会触发。
+（`.github/workflows/codeql.yml`）——只在推送到 `main` 且改动涉及代码、HTML
+或 workflow 文件时触发，另保留每周定时与手动触发；PR 与纯文档改动不会触发，
+纯依赖/版本号改动则有意交由每周定时覆盖（CodeQL 仍会读取 `package.json` /
+`Cargo.toml` 等 manifest）。
 - **合入方式**：建分支 → 开 PR → 上面的门禁在 PR 上跑 → squash 合并；`main` 自
   2026-11-19 起只接受 PR，管理员也不能绕过。
 

@@ -5,26 +5,28 @@ name: CodeQL
 # dependency/version-only commits do not trigger an analysis. The weekly
 # schedule and manual dispatch keep the main branch covered when nothing lands.
 #
-# Keep this list in step with the tracked files: anything CodeQL actually
-# analyses (Rust/TS/Python/workflow YAML) must not be ignored.
+# Keep this list in step with the tracked files: anything CodeQL analyses
+# (Rust/TS/Python/workflow YAML and HTML with inline scripts) must not be
+# ignored. Manifest/lock/version-carrier-only commits are the deliberate
+# exception; CodeQL reads package.json and Cargo.toml as inputs, so those
+# changes are covered by the weekly schedule instead of a push run.
 on:
   push:
     branches: [main]
     paths-ignore:
       - '**.md'
-      - 'docs/**'
       - 'LICENSE'
       - 'NOTICE'
       - '.gitignore'
       - '.gitattributes'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/dependabot.yml'
-      - 'demo/**/*.html'
-      - 'demo/**/*.sh'
+      - 'docs/*.png'
+      - 'demo/*.sh'
       - 'scripts/*.sh'
       - 'src-tauri/icons/**'
       - 'src-tauri/tests/fixtures/**'
-      # Dependency and version carriers do not change CodeQL's source analysis.
+      # Deliberately skipped to cut runs: CodeQL reads package.json and
+      # Cargo.toml as analysis inputs, so manifest-only changes wait for the
+      # weekly schedule.
       - 'package.json'
       - 'package-lock.json'
       - 'src-tauri/Cargo.toml'
