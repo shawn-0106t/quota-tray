@@ -1,6 +1,8 @@
 # Avalonia 实验报告（S0–S3）
 
 > 基线：`main` @ `a06147d`（v1.0.13）。实验分支：`spike/avalonia-demo`，worktree `../quota-tray-avalonia`。计划全文见 `HANDOFF.md`。本报告只记录可复现证据；未验证项会明确标注。
+>
+> **2027-01-01 23:14 按用户要求停止**：S0、S1 完成；S2 仅完成两个可行性 spike，生产实现未开始；S3 仅完成 Core 库与 196 个单测，未接入 app、未做资源测量；S4/S5 未开始。**没有 Go/No-Go 结论。**
 
 ## 阶段总览
 
@@ -8,8 +10,8 @@
 |---|---|---|
 | S0 骨架 | PASS | 本文件「S0」、`evidence/s0/template-window.webp` |
 | S1 面板 POC | PASS | 本文件「S1」、`evidence/s1/NOTES.md`、`evidence/s1/*.png` |
-| S2 壳行为 | 进行中（两个 spike 已完成并 PASS） | `evidence/s2/spikes.md`；生产实现待补 |
-| S3 真实数据与测量 | 未开始（Core 进行中） | 待补 |
+| S2 壳行为 | 未完成：两个可行性 spike 有明确结论；生产实现未开始 | `evidence/s2/spikes.md`、`spike/avalonia/spikes/` |
+| S3 真实数据与测量 | 部分完成：Core 库 + 196 单测完成；app 未接入、测量未做 | `evidence/s3/core-api.md`、`avalonia/QuotaTray.Avalonia.Core.Tests/` |
 | S4 次窗口/高风险面 | 未开始（需 owner 明确同意） | 不启动 |
 
 ## S0 — 建立实验骨架（PASS）
@@ -89,3 +91,45 @@ dotnet run --project avalonia --no-build
 - 合成鼠标点击早期一次第二击未命中，脚本加重试后最终全通过；真实操作路径本身可见。
 
 > 说明：S1 阶段结束时未加入 `QuotaTray.Avalonia.Core` 项目引用；该核心库为并行的 S3 工作，在 S3 阶段接入，见后续章节。
+
+## S2 — 壳行为（未完成；仅完成可行性 spike）
+
+### 可行性 spike 1：托盘
+
+| 问题 | 结论 | 证据 |
+|---|---|---|
+| Avalonia 12.2.2 内置 `TrayIcon` 能否给出右键事件与光标坐标？ | **不满足需求（FAIL）** | 反编译与本机 NuGet XML：公开事件只有 `Clicked`（`EventArgs.Empty`），无按钮/坐标；Win32 后端收到 `WM_RBUTTONUP` 只通过内部 `NativeMenu` 弹原生菜单，坐标不外传。见 `evidence/s2/spikes.md` §1.2、`evidence/s2/decompiled-*.cs` |
+| WinForms `NotifyIcon` fallback 是否可行？ | **PASS（构建 + 运行；真实点击未验证）** | `spike/avalonia/spikes/TrayProbe.WinForms/` 编译 0/0、exit=0；`MouseUp` 的 `MouseEventArgs.Button` 有 Left/Right，`Cursor.Position` 可用；用 `tray.png` 实际注册并自动移除，见 `tray-winforms-probe.log` |
+| 自建 Win32 `Shell_NotifyIcon` fallback 是否可行？ | **PASS（构建 + 运行 + 合成回调；真实点击未验证）** | `spike/avalonia/spikes/TrayProbe.Win32/` 编译 0/0、exit=0：`NIM_ADD=True`，自投递 `WM_RBUTTONUP` 经 Avalonia 消息泵到达窗口过程，`GetCursorPos` 成功，`NIM_DELETE=True`；见 `tray-win32-probe.log` |
+| 推荐生产路径 | **自建 Win32 `Shell_NotifyIcon`**；WinForms 为可接受备选 | 不引入 WinForms/System.Drawing 依赖，对右键/坐标/图标/tooltip 完全可控，更利于发布裁剪。未出现需 owner 决策的 hack 或系统托盘冲突 |
+
+### 可行性 spike 2：225% DPI、透明窗、DWM 禁圆角
+
+- 本机实测 225%：DPI 216、Avalonia `RenderScaling` / `Screens.Primary.Scaling` 2.25，屏幕 2880×1800，工作区 `(0,0)–(2880,1692)`。
+- Probe：424 逻辑宽 ×（内容 336.8889 + 56 = 392.8889 DIP）透明无边框置顶窗，368 卡片、12 圆角、1px hair、`BoxShadow 0 8 18 #1F000000`。位置 (1962,844)；`GetWindowRect` / `DwmGetWindowAttribute(EXTENDED_FRAME_BOUNDS)` 均为 `(1962,844)–(2916,1728)` = **954×884 物理 px**；窗口与卡片右下锚定误差 **0.0 px**。
+- `DwmSetWindowAttribute(hwnd, 33, DWMWCP_DONOTROUND=1)` 返回 S_OK、读回 1；透明留白/圆角/阴影在 `dpi-window-donotround.png` 中无黑底、接缝或裁切。
+- 已知取舍与现版一致：窗口透明区比卡片多 16 逻辑 px，右/下各超出工作区角 36 物理 px；右侧阴影最外侧约 13px 被屏幕边界裁掉，这是公式结果。
+- 详细方法、初版测量错误（未挂载先 Measure 偏移 124px）与修正记录见 `evidence/s2/spikes.md` §2。
+
+### S2 生产实现尚未开始
+
+停止时 `avalonia/` 源码仍是 S1 提交状态：**没有**托盘与菜单窗、互斥量、失焦隐藏/300ms guard、Alt+F4 仅隐藏、tab 动画、工作区高度夹取/卡片内滚动；关闭窗口仍直接退出。`task-4` 在用户叫停时仅被领取，代理确认没有编辑或运行任何代码。S2 验收未通过，不能以 spike 结果代替。
+
+## S3 — 真实数据与资源测量（部分完成）
+
+### 已完成：纯 C# Core 库与测试
+
+- 路径：`avalonia/QuotaTray.Avalonia.Core/`（net10.0 类库，运行时零第三方依赖，带锁文件）与 `avalonia/QuotaTray.Avalonia.Core.Tests/`（xUnit）。
+- 覆盖：格式/阈值（`Formats`：两位小数、`fmtTokens` 999,950 边界、命中率、倒计时、更新时间、低余额/低缓存阈值、Kimi 百分比取整）、Kimi 布局、Kimi/DeepSeek 模型与 last-good、header/余额/用量/tooltip 文案、`--test-fetch` / `--test-deepseek` stdout 解析、原始 provider 解析器（fixture 形状）、CLI 探针（`QUOTA_TRAY_PROBE_EXE`、超时、取消、stderr 不外显、错误分类、进程树终止）。
+- 独立复跑：`dotnet test avalonia/QuotaTray.Avalonia.Core.Tests` → **196 passed, 0 failed, 0 skipped**（1 s）。
+- API 与集成示例：`evidence/s3/core-api.md`。
+
+### 尚未完成
+
+- 主 app 的 `QuotaTray.Avalonia.csproj` **没有** Core 的 `ProjectReference`；app 仍只显示 S1 的样例数据，没有真实探针调用、真实 provider 状态/tooltip。
+- 未做冷启动到首帧、空闲与打开面板的 private working set、framework-dependent/self-contained/trim 发布体积；`spike/avalonia/tools/measure-memory.ps1` 已准备但未对发布件运行。
+- 未运行 S2 生产行为与 S3 集成的端到端验收；Core 的单测通过不等于 S3 阶段通过。
+
+## 当前结论
+
+截至停止时，证据支持“S0 骨架可构建运行、S1 视觉与核心几何在 225% 单屏下达到验收、S2 两个高风险机制有可行路径、S3 纯逻辑层有测试覆盖”；但 **S2 壳行为未实现、S3 真实数据未接入且资源未测、S4 未做**，因此不给出 Go 建议，最多只能记为“条件评估中”。继续时的步骤与命令见 `HANDOFF.md` §6–§7。
