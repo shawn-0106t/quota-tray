@@ -1,0 +1,81 @@
+name: CodeQL
+
+# Advanced setup (replaces GitHub's CodeQL default setup). Only code-changing
+# pushes to main are scanned; pull requests, docs-only commits and
+# dependency/version-only commits do not trigger an analysis. The weekly
+# schedule and manual dispatch keep the main branch covered when nothing lands.
+#
+# Keep this list in step with the tracked files: anything CodeQL actually
+# analyses (Rust/TS/Python/workflow YAML) must not be ignored.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - 'NOTICE'
+      - '.gitignore'
+      - '.gitattributes'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/dependabot.yml'
+      - 'demo/**/*.html'
+      - 'demo/**/*.sh'
+      - 'scripts/*.sh'
+      - 'src-tauri/icons/**'
+      - 'src-tauri/tests/fixtures/**'
+      # Dependency and version carriers do not change CodeQL's source analysis.
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src-tauri/Cargo.toml'
+      - 'src-tauri/Cargo.lock'
+      - 'src-tauri/tauri.conf.json'
+  schedule:
+    # Weekly, Monday 03:17 UTC (11:17 Asia/Shanghai).
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  # A newer main commit supersedes an in-flight scan.
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: javascript-typescript
+            build-mode: none
+          - language: python
+            build-mode: none
+          - language: rust
+            build-mode: none
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"

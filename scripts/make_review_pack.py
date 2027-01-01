@@ -141,6 +141,7 @@ SECTIONS: list[tuple[str, list[str]]] = [
             "scripts/release/check_versions.py",
             "scripts/release/make_release_zip.py",
             ".github/workflows/ci.yml",
+            ".github/workflows/codeql.yml",
             ".github/workflows/release.yml",
             ".github/dependabot.yml",
         ],

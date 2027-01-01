@@ -7,6 +7,19 @@ the English notes first, then the Chinese mirror.
 
 ## [Unreleased]
 
+### Changed
+
+- CodeQL now runs from the repository's own advanced-setup workflow
+  (`.github/workflows/codeql.yml`): it is triggered by pushes to `main` that
+  touch code or workflow files, a weekly schedule and manual dispatch, not by
+  pull requests, docs-only changes or dependency/version-only changes.
+
+### 中文
+
+- CodeQL 改用仓库内的 advanced setup workflow（`.github/workflows/codeql.yml`）：
+  只在推送到 `main` 且改动涉及代码或 workflow 文件时触发，另保留每周定时与手动
+  触发；PR、纯文档改动与纯依赖/版本号改动不再触发扫描。
+
 ## [1.0.13] — 2027-01-01
 
 ### Fixed

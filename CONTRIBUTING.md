@@ -78,8 +78,11 @@ isolated normal/portable fixtures). The docs gate runs after the
 Rust build because its test-count probe compiles the lib.
 CI runs the same steps as separate jobs, so a failure is attributed to a step;
 `release.yml` repeats the code gates because a tag push does not trigger
-`ci.yml`. Two things are CI-only: gitleaks over the full history, and CodeQL
-default setup on PRs and `main`.
+`ci.yml`. Two things are CI-only: gitleaks over the full history, and the
+CodeQL workflow (`.github/workflows/codeql.yml`) — it runs only on pushes to
+`main` that touch code or workflow files, a weekly schedule and manual
+dispatch; PRs, docs-only changes and dependency/version-only changes do not
+trigger it.
 - **Landing a change:** branch → pull request → the gates above run on the
   PR → squash merge; `main` is PR-only and admins cannot bypass it since
   2026-11-19.
@@ -209,7 +212,10 @@ bash scripts/gates.sh
 `cargo test` 之后）与无凭证 runtime smoke（`scripts/runtime_smoke.py`：`--test-fetch`、
 `--test-deepseek`、`--test-usage` 与两种隔离夹具上的 `--test-cleanup`，用现场生成的会话树）。CI 把这些拆成独立
 job（失败能归到具体一步），`release.yml` 会重复代码门禁（打 tag 不触发
-`ci.yml`）。只有两项是 CI 独占：全历史 gitleaks 与 PR/`main` 上的 CodeQL。
+`ci.yml`）。只有两项是 CI 独占：全历史 gitleaks 与 CodeQL workflow
+（`.github/workflows/codeql.yml`）——只在推送到 `main` 且改动涉及代码或
+workflow 文件时触发，另保留每周定时与手动触发；PR、纯文档改动与纯依赖/版本号
+改动不会触发。
 - **合入方式**：建分支 → 开 PR → 上面的门禁在 PR 上跑 → squash 合并；`main` 自
   2026-11-19 起只接受 PR，管理员也不能绕过。
 
