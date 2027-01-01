@@ -1,6 +1,6 @@
 # 2027-01-01 全量 review — main + issue #84 修复工作树
 
-本目录是这一轮全量 review 的唯一入口。审查轮只读，未改源码或 lockfile；归档文档由主审在审查结束后写入。4 条发现均**未修**，处置待用户决定。被审查的 #84 修复工作树与本归档已提交到分支 `fix/issue-84-cli-update-check` 并开 [PR #85](https://github.com/shawn-0106t/quota-tray/pull/85)（未合并、未发版）。
+本目录是这一轮全量 review 的唯一入口。审查轮只读，未改源码或 lockfile；归档文档由主审在审查结束后写入。4 条发现均**未修**，处置待用户决定。被审查的 #84 修复工作树与本归档已由 [PR #85](https://github.com/shawn-0106t/quota-tray/pull/85) squash 合入 `main`（`31da254`，2027-01-01），issue #84 已关闭；未发版。
 
 ## 一眼看状态
 
