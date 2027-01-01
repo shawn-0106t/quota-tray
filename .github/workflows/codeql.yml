@@ -6,7 +6,7 @@ name: CodeQL
 # schedule and manual dispatch keep the main branch covered when nothing lands.
 #
 # Keep this list in step with the tracked files: anything CodeQL analyses
-# (Rust/TS/Python/workflow YAML and HTML with inline scripts) must not be
+# (Rust/TS/Python, HTML with inline scripts and YAML) must not be
 # ignored. Manifest/lock/version-carrier-only commits are the deliberate
 # exception; CodeQL reads package.json and Cargo.toml as inputs, so those
 # changes are covered by the weekly schedule instead of a push run.
@@ -20,6 +20,9 @@ on:
       - '.gitignore'
       - '.gitattributes'
       - 'docs/*.png'
+      - 'docs/plans/**'
+      - 'demo/ui-demo.html'
+      - 'demo/icon-demo.html'
       - 'demo/*.sh'
       - 'scripts/*.sh'
       - 'src-tauri/icons/**'
