@@ -34,6 +34,29 @@ test('cliBadgeVisible is exactly the update verdict', () => {
   assert.equal(cliBadgeVisible({ localVersion: '0.39.1', updateAvailable: false }), false);
 });
 
+test('an announced local probe shows Checking… and hides a stale badge', () => {
+  // The previous version stays in the payload as last-good, but the row must
+  // say a fresh probe is running (issue #84) and must not show an old Update
+  // chip next to it.
+  assert.equal(
+    cliVersionText({ localVersion: '2.11.0', updateAvailable: true, checking: true }),
+    'Checking…',
+  );
+  assert.equal(
+    cliBadgeVisible({ localVersion: '2.11.0', updateAvailable: true, checking: true }),
+    false,
+  );
+  // Once the probe settles, the retained version and its badge are back.
+  assert.equal(
+    cliVersionText({ localVersion: '2.11.0', updateAvailable: true, checking: false }),
+    '2.11.0',
+  );
+  assert.equal(
+    cliBadgeVisible({ localVersion: '2.11.0', updateAvailable: true, checking: false }),
+    true,
+  );
+});
+
 test('panelUpdateBadge needs a known version, not just an available verdict', () => {
   // An "available" verdict without a version names nothing, so the badge stays
   // hidden (the tray tooltip applies the same rule).

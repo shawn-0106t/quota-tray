@@ -7,6 +7,41 @@ the English notes first, then the Chinese mirror.
 
 ## [Unreleased]
 
+### Fixed
+
+- CLI version checks (issue #84) no longer block the local `kimi --version`
+  result behind the changelog/GitHub requests: the local and network lanes
+  publish `update-status` independently and merge atomically under the state
+  lock, each with its own non-queueing single-flight gate. A failed local
+  probe keeps the last-known version and its badge (only a first-ever failure
+  reads `Not detected`), and a late network answer can no longer overwrite a
+  newer local version.
+- The local probe budget is now 60 s (Kimi's native startup swap runs a smoke
+  check with a 30 s budget before parsing arguments) and the child is put in a
+  `KILL_ON_JOB_CLOSE` Job Object, so the old 5 s `kill_on_drop` can no longer
+  leave a `staged.json.swap-<pid>` claim that serves the old version for five
+  minutes, or orphan re-exec/smoke grandchildren holding the probe's pipes.
+- Manual Refresh now shows a row-local `Checking…` state on the `Kimi Code CLI`
+  row (badge hidden until it settles), separate from the provider quota
+  `Updated HH:MM` stamp. Showing the panel or settings, or switching provider
+  tabs, also triggers a silent passive recheck at most once per 30 s.
+
+### 中文
+
+- **CLI 版本检查（issue #84）**：本地 `kimi --version` 结果与网络最新版本结果
+  分别发布 `update-status`，不再被 changelog/GitHub 请求拖住；两条通道各自
+  单飞（不排队）并在状态写锁下原子合并。本地探测失败保留 last-known 版本与
+  徽标（只有首次探测失败才显示 `Not detected`），迟到的网络结果也不会覆盖
+  更新的本地版本。
+- 本地探测预算提高到 60 s（Kimi 原生 Windows 启动会在解析参数前执行 staged
+  换装，其 smoke check 预算为 30 s），子进程绑定 `KILL_ON_JOB_CLOSE` 的
+  Job Object：旧的 5 s `kill_on_drop` 不再会留下 `staged.json.swap-<pid>`
+  claim 导致后续五分钟都报告旧版本，也不会遗留占用探测管道的 re-exec / smoke
+  孙进程。
+- 手动 Refresh 时 `Kimi Code CLI` 行显示独立的 `Checking…` 状态（完成前隐藏
+  `Update` 徽标），与 provider quota 的 `Updated HH:MM` 时间戳分开；显示面板
+  或设置窗、切换 provider tab 也会触发静默被动重查，最多每 30 秒一次。
+
 ## [1.0.12] — 2026-12-27
 
 ### Added

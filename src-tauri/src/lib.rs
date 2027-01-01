@@ -30,7 +30,7 @@ use state::AppState;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
-use update::UpdateStatus;
+use update::{CheckTrigger, UpdateStatus};
 
 // on_window_event delivers tauri::Window; commands receive WebviewWindow.
 
@@ -251,7 +251,7 @@ fn refresh_now(app: AppHandle) {
         let _ = polling::safe_refresh_deepseek(&a2).await;
     });
     tauri::async_runtime::spawn(async move {
-        check_and_emit(&app).await;
+        check_and_emit(&app, CheckTrigger::Manual).await;
     });
 }
 
@@ -288,6 +288,8 @@ fn set_active_tab(app: AppHandle, tab: String) {
     }
     cur.active_tab = tab.to_string();
     settings::save(&cur);
+    drop(cur);
+    schedule_cli_recheck(&app);
 }
 
 #[tauri::command]
@@ -479,6 +481,7 @@ pub(crate) fn show_settings_window(app: &AppHandle) {
     recovery::note_ui_event(app, "settings", "show");
     recovery::set_last_visible(app, "settings", true);
     let _ = app.emit("settings-show", ());
+    schedule_cli_recheck(app);
 }
 
 #[tauri::command]
@@ -732,10 +735,55 @@ fn start_drag(window: WebviewWindow) {
 
 // ---- Update check with event emission ----
 
-pub async fn check_and_emit(app: &AppHandle) {
-    let st = update::check_cached().await;
-    *app.state::<AppState>().update.write().unwrap() = st.clone();
-    let _ = app.emit("update-status", &st);
+/// Run the CLI version check and emit every intermediate snapshot (issue #84):
+/// `Startup`/`Manual` announce `checking` first, the local probe publishes as
+/// soon as it settles (last-good retained on failure), and the network lane
+/// updates latest/badge whenever its cached or fresh answer resolves. Each lane
+/// has its own gate in `AppState`, so overlapping checks never queue or let an
+/// older answer overwrite a newer one.
+pub async fn check_and_emit(app: &AppHandle, trigger: CheckTrigger) {
+    let st = app.state::<AppState>();
+    let handle = app.clone();
+    update::check_and_publish(
+        update::UpdateContext::new(
+            &st.update_local_gate,
+            &st.update_network_gate,
+            &st.update,
+            &st.last_update_probe,
+        ),
+        trigger,
+        update::detect_local_version,
+        update::fetch_latest,
+        move |status| {
+            let _ = handle.emit("update-status", status);
+        },
+    )
+    .await;
+}
+
+/// Passive CLI version recheck on panel/settings show or a tab switch, at most
+/// once per 30 s. A manual Refresh or startup probe counts toward the same
+/// window, so opening the panel right after one does not run a second probe.
+pub(crate) fn schedule_cli_recheck(app: &AppHandle) {
+    if is_headless_test() {
+        return;
+    }
+    let st = app.state::<AppState>();
+    let now = Instant::now();
+    {
+        let mut last = st
+            .last_update_probe
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if !update::recheck_due(*last, now) {
+            return;
+        }
+        *last = Some(now);
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        check_and_emit(&app, CheckTrigger::Passive).await;
+    });
 }
 
 /// Shared by the `check_app_update` command and the silent startup tick (PLAN
@@ -1083,7 +1131,9 @@ pub fn run() {
             let h = app.handle().clone();
             tauri::async_runtime::spawn(async move { kimi_usage::run(h).await });
             let h = app.handle().clone();
-            tauri::async_runtime::spawn(async move { check_and_emit(&h).await });
+            tauri::async_runtime::spawn(
+                async move { check_and_emit(&h, CheckTrigger::Startup).await },
+            );
             // Self-update check (PLAN §5.4): five seconds in, so it never
             // competes with the 2 s first quota fetch on a cold start. `force`
             // is false on purpose — a sheet opened during these five seconds has

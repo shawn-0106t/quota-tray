@@ -176,6 +176,16 @@ pub struct AppState {
     /// with the other.
     pub kimi_usage: RwLock<Option<KimiUsage>>,
     pub update: RwLock<UpdateStatus>,
+    /// One local `kimi --version` probe at a time (PLAN §5.1). Overlapping
+    /// callers drop instead of queueing a stale refresh; the in-flight probe
+    /// publishes and clears `UpdateStatus.checking` itself.
+    pub update_local_gate: tokio::sync::Mutex<()>,
+    /// One network latest-version fetch at a time, independent of the local
+    /// gate: a hanging changelog/GitHub request must not stop a fresh probe.
+    pub update_network_gate: tokio::sync::Mutex<()>,
+    /// When the last local CLI probe was started (or a passive recheck was
+    /// scheduled). The panel/settings/tab recheck is throttled to one per 30 s.
+    pub last_update_probe: Mutex<Option<Instant>>,
     /// Quota Tray's own version check (PLAN §5.4). Separate from `update`,
     /// which is the Kimi Code CLI's version: two unrelated questions that must
     /// not be answered from one field.
@@ -253,6 +263,9 @@ impl AppState {
             last_deepseek: RwLock::new(None),
             kimi_usage: RwLock::new(None),
             update: RwLock::new(UpdateStatus::default()),
+            update_local_gate: tokio::sync::Mutex::new(()),
+            update_network_gate: tokio::sync::Mutex::new(()),
+            last_update_probe: Mutex::new(None),
             app_update: RwLock::new(AppUpdateStatus::unchecked()),
             app_update_at: Mutex::new(None),
             app_update_tried: Mutex::new(None),

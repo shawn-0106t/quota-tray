@@ -122,6 +122,7 @@ pub fn show_panel(app: &AppHandle) {
     let _ = app.emit("panel-show", ());
     crate::recovery::note_ui_event(app, "main", "show");
     crate::recovery::set_last_visible(app, "main", true);
+    crate::schedule_cli_recheck(app);
 }
 
 /// Content height reported by the frontend (card + both shadow fade margins).
