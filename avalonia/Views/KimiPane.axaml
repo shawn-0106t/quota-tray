@@ -59,8 +59,9 @@
       </StackPanel>
     </Border>
 
-    <!-- CLI version row: last child, so its padding-bottom is 10 (PLAN §3.4). -->
-    <Border BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+    <!-- CLI version row: last child, so its padding-bottom is 10 (PLAN §3.4).
+         Hidden in live mode: the probe supplies no CLI version. -->
+    <Border x:Name="CliBlock" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
       <Grid Margin="0,9,0,10" ColumnDefinitions="*,Auto" ColumnSpacing="10">
         <TextBlock Classes="row-label" Text="Kimi Code CLI" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

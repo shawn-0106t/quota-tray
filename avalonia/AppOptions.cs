@@ -5,10 +5,21 @@ using QuotaTray.Avalonia.Models;
 namespace QuotaTray.Avalonia;
 
 /// <summary>
+/// Where the panel's display data comes from. Live runs the existing
+/// QuotaTray.exe probes (S3); Sample is the inert S1 fixture set kept for
+/// reproducible screenshots.
+/// </summary>
+public enum PanelDataSource
+{
+    Live,
+    Sample,
+}
+
+/// <summary>
 /// Startup options. Defaults are the real runtime: follow the system theme,
-/// Kimi tab, managed Kimi sample and four-model DeepSeek sample. Forced theme
-/// and state selection are DEBUG-only so a release build always runs defaults
-/// (PLAN S1 acceptance: stable screenshot/state reproduction from the CLI).
+/// Kimi tab, live probe data and a tray-only start. Forced theme, sample state,
+/// --show and --report are DEBUG-only so a release build always runs defaults
+/// (PLAN S1/S2/S3: stable screenshot/state reproduction from the CLI).
 /// </summary>
 public sealed record AppOptions
 {
@@ -18,6 +29,13 @@ public sealed record AppOptions
     public ProviderTab Tab { get; init; } = ProviderTab.Kimi;
     public KimiSampleState KimiState { get; init; } = KimiSampleState.Managed;
     public DeepSeekSampleState DeepSeekState { get; init; } = DeepSeekSampleState.Four;
+    public PanelDataSource Source { get; init; } = PanelDataSource.Live;
+
+    /// <summary>DEBUG-only: open the panel once at startup instead of staying tray-only.</summary>
+    public bool ShowOnStart { get; init; }
+
+    /// <summary>DEBUG-only: keep the panel open when it loses focus (screenshot/report harnesses).</summary>
+    public bool DisableAutoHide { get; init; }
 
     /// <summary>Debug diagnostics: write measured geometry JSON to this path.</summary>
     public string? ReportPath { get; init; }
@@ -38,14 +56,20 @@ public sealed record AppOptions
     /// Debug CLI:
     ///   --theme system|light|dark
     ///   --tab kimi|deepseek
+    ///   --source live|sample       (sample, or any --kimi/--deepseek flag, uses sample data)
     ///   --kimi managed|wallet|legacy|empty
     ///   --deepseek four|no-key|error
-    ///   --report &lt;path&gt;            (geometry JSON; testing aid)
+    ///   --show                     (open the panel at startup; default is tray-only)
+    ///   --no-autohide              (DEBUG: suppress focus-loss hiding for capture runs)
+    ///   --report &lt;path&gt;            (geometry JSON; testing aid; implies --show)
     /// Unknown or malformed arguments throw ArgumentException.
     /// </summary>
     private static AppOptions Parse(string[] args)
     {
         var options = Default;
+        var explicitSource = false;
+        var sampleFlag = false;
+        var report = false;
         for (var i = 0; i < args.Length; i++)
         {
             var arg = args[i];
@@ -86,9 +110,25 @@ public sealed record AppOptions
                     };
                     break;
                 }
+                case "--source":
+                {
+                    var value = Next();
+                    options = options with
+                    {
+                        Source = value switch
+                        {
+                            "live" => PanelDataSource.Live,
+                            "sample" => PanelDataSource.Sample,
+                            _ => throw new ArgumentException($"Invalid --source '{value}' (expected live|sample)"),
+                        },
+                    };
+                    explicitSource = true;
+                    break;
+                }
                 case "--kimi":
                 {
                     var value = Next();
+                    sampleFlag = true;
                     options = options with
                     {
                         KimiState = value switch
@@ -105,6 +145,7 @@ public sealed record AppOptions
                 case "--deepseek":
                 {
                     var value = Next();
+                    sampleFlag = true;
                     options = options with
                     {
                         DeepSeekState = value switch
@@ -117,6 +158,12 @@ public sealed record AppOptions
                     };
                     break;
                 }
+                case "--show":
+                    options = options with { ShowOnStart = true };
+                    break;
+                case "--no-autohide":
+                    options = options with { DisableAutoHide = true };
+                    break;
                 case "--report":
                 {
                     var value = Next();
@@ -126,11 +173,25 @@ public sealed record AppOptions
                     }
 
                     options = options with { ReportPath = Path.GetFullPath(value) };
+                    report = true;
                     break;
                 }
                 default:
                     throw new ArgumentException($"Unknown argument '{arg}'");
             }
+        }
+
+        // S1 screenshot/state scripts predate S3 and pass only sample flags or
+        // --report. Keep them deterministic: any sample flag selects the full
+        // sample set; --report implies showing the panel (tray-only otherwise).
+        if (sampleFlag && !explicitSource)
+        {
+            options = options with { Source = PanelDataSource.Sample };
+        }
+
+        if (report)
+        {
+            options = options with { ShowOnStart = true, DisableAutoHide = true };
         }
 
         return options;

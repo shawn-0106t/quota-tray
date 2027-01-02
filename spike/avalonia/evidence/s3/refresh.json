@@ -1,0 +1,23 @@
+{
+  "before_rect": [
+    1962,
+    376,
+    2916,
+    1728
+  ],
+  "after_rect": [
+    1962,
+    1006,
+    2916,
+    1728
+  ],
+  "before_height_dip": 600.8888888888889,
+  "after_height_dip": 320.89,
+  "before_tooltip": "Quota Tray|Kimi 5h 31% · month 12%|DeepSeek ¥45.44",
+  "after_tooltip": "Quota Tray|Kimi 5h 31% · month 12%|DeepSeek ¥45.44 (fetch failed)",
+  "checks": {
+    "height_changed": true,
+    "still_anchored_bottom_right": true,
+    "tooltip_gained_failure": true
+  }
+}

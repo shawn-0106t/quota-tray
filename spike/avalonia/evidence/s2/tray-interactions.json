@@ -1,0 +1,89 @@
+{
+  "startup": {
+    "main_visible": false,
+    "tray_hwnd": 12126108
+  },
+  "tray_icon_rect": [
+    1913,
+    1692,
+    1985,
+    1800
+  ],
+  "real_tray_left": {
+    "overflow_center": [
+      1768,
+      1517
+    ],
+    "main_rect": [
+      1962,
+      473,
+      2916,
+      1728
+    ],
+    "visible": true,
+    "window_size_px": [
+      954,
+      1255
+    ],
+    "work_area_px": [
+      2880,
+      1692
+    ],
+    "card_right_gap_px": 27,
+    "card_bottom_gap_px": 27
+  },
+  "blur_auto_hide": {
+    "hidden_after_s": 0.1802
+  },
+  "tray_guard": {
+    "accepted_within_300ms_after_hide": false,
+    "visible_after_later_click": true
+  },
+  "wm_close": {
+    "main_hidden": true,
+    "process_alive": true
+  },
+  "real_tray_right_light": {
+    "menu_visible": true,
+    "menu_rect": [
+      1725,
+      1047,
+      2148,
+      1542
+    ],
+    "menu_size_px": [
+      423,
+      495
+    ]
+  },
+  "outside_click": {
+    "menu_hidden": true,
+    "main_hidden": true
+  },
+  "menu_open": {
+    "main_visible": true,
+    "menu_hidden": true
+  },
+  "single_instance": {
+    "second_exit_code": 0,
+    "second_exit_after_s": 0.0588,
+    "first_alive": true,
+    "panel_not_shown_by_second": true
+  },
+  "menu_exit": {
+    "exit_code": 0,
+    "exit_after_s": 0.1038,
+    "tray_icon_gone": true
+  },
+  "real_tray_right_dark": {
+    "menu_visible": true,
+    "menu_rect": [
+      1725,
+      1047,
+      2148,
+      1542
+    ]
+  },
+  "dark_exit_code": 0,
+  "verdict": "PASS"
+}

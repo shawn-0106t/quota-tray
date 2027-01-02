@@ -4,10 +4,12 @@
         x:Class="QuotaTray.Avalonia.Views.MainWindow"
         Title="Quota Tray"
         Width="424"
-        SizeToContent="Height"
+        Height="500"
+        SizeToContent="Manual"
         CanResize="False"
         WindowDecorations="None"
         ShowInTaskbar="False"
+        ShowActivated="True"
         Topmost="True"
         WindowStartupLocation="Manual"
         TransparencyLevelHint="Transparent"
@@ -15,8 +17,10 @@
         FontFamily="{DynamicResource AppFontFamily}">
   <!-- Window shell: 424 DIP wide with 28 DIP of transparent shadow-fade room on
        every side; the card is 368 wide, radius 12, 1px hair, card shadow. The same
-       geometry as #root / panel.rs (PLAN §3.1 / §4). -->
-  <Grid x:Name="Shell" Background="Transparent">
+       geometry as #root / panel.rs (PLAN §3.1 / §4). The card is bottom-anchored
+       so a tab switch can pre-size the window to the taller tab and animate only
+       the card/pane height (PLAN §3.6). -->
+  <Grid x:Name="Shell" Background="Transparent" Opacity="0">
     <Border x:Name="Card"
             Width="368"
             Margin="28"
@@ -30,7 +34,7 @@
       <StackPanel>
         <!-- Header: wordmark + active provider stamp, then the provider tab.
              CSS .hdr padding 12 14 0; .seg.provider margin 10 0 12. -->
-        <StackPanel Margin="14,12,14,0">
+        <StackPanel x:Name="Header" Margin="14,12,14,0">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
             <TextBlock Classes="brand" Text="Quota Tray" VerticalAlignment="Bottom" />
             <TextBlock x:Name="Stamp" Grid.Column="1" Classes="stamp" VerticalAlignment="Bottom" />
@@ -52,39 +56,45 @@
           </Border>
         </StackPanel>
 
-        <!-- One pane in flow at a time: the active tab alone decides the card
-             height (PLAN §4). S1 switches instantly; S2 adds the motion. -->
-        <Grid>
-          <views:KimiPane x:Name="KimiView" Margin="14,0,14,0" />
-          <views:DeepSeekPane x:Name="DeepSeekView" Margin="14,0,14,0" IsVisible="False" />
-        </Grid>
+        <!-- The panes share one clipped cell. Only the animated cell height decides
+             the visible content; the header and footer stay fixed when a small
+             work area clamps the panel (PLAN §3.6). -->
+        <ScrollViewer x:Name="PaneScroller"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Background="Transparent"
+                      Padding="0">
+          <Grid x:Name="PanesHost" ClipToBounds="True">
+            <views:KimiPane x:Name="KimiView" Margin="14,0,14,0" VerticalAlignment="Top" />
+            <views:DeepSeekPane x:Name="DeepSeekView" Margin="14,0,14,0" VerticalAlignment="Top" IsVisible="False" />
+          </Grid>
+        </ScrollViewer>
 
-        <!-- Footer: four equal ghost actions, height 42, padding 5, hair top line.
-             Presentational placeholders in S1; S2 wires the shell actions. -->
-        <Border BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0" Padding="5">
+        <!-- Footer: four equal ghost actions, height 42, padding 5, hair top line. -->
+        <Border x:Name="Footer" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0" Padding="5">
           <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="2">
-            <Border Grid.Column="0" Height="42">
+            <Border x:Name="ConsoleAction" Grid.Column="0" Height="42" Background="Transparent" Cursor="Hand">
               <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="3">
                 <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center"
                       Data="{StaticResource IconConsole}" Fill="{DynamicResource Ink2Brush}" />
                 <TextBlock Classes="footer-label" Text="Console" HorizontalAlignment="Center" />
               </StackPanel>
             </Border>
-            <Border Grid.Column="1" Height="42">
+            <Border x:Name="RefreshAction" Grid.Column="1" Height="42" Background="Transparent" Cursor="Hand">
               <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="3">
                 <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center"
                       Data="{StaticResource IconRefresh}" Fill="{DynamicResource Ink2Brush}" />
                 <TextBlock Classes="footer-label" Text="Refresh" HorizontalAlignment="Center" />
               </StackPanel>
             </Border>
-            <Border Grid.Column="2" Height="42">
+            <Border x:Name="SettingsAction" Grid.Column="2" Height="42" Background="Transparent">
               <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="3">
                 <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center"
                       Data="{StaticResource IconSettings}" Fill="{DynamicResource Ink2Brush}" />
                 <TextBlock Classes="footer-label" Text="Settings" HorizontalAlignment="Center" />
               </StackPanel>
             </Border>
-            <Border Grid.Column="3" Height="42">
+            <Border x:Name="ExitAction" Grid.Column="3" Height="42" Background="Transparent" Cursor="Hand">
               <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="3">
                 <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center"
                       Data="{StaticResource IconExit}" Fill="{DynamicResource Ink2Brush}" />

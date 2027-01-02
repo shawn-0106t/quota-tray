@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="QuotaTray.Avalonia.Views.MenuWindow"
+        Title="Quota Tray Menu"
+        Width="188"
+        Height="220"
+        SizeToContent="Manual"
+        CanResize="False"
+        WindowDecorations="None"
+        ShowInTaskbar="False"
+        ShowActivated="True"
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        FontFamily="{DynamicResource AppFontFamily}">
+  <!-- Tray menu (menu.html / menu.css): 188 DIP window, 24 DIP shadow margin,
+       140 DIP card with 5px padding, five 32px rows. The 24px margin is what
+       ScreenPlacement.PlaceMenuAtCursor expects (panel.rs::show_menu). -->
+  <Grid Background="Transparent">
+    <Border Background="{DynamicResource PaperBrush}"
+            Margin="24"
+            BorderBrush="{DynamicResource HairBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            BoxShadow="{DynamicResource CardShadow}">
+      <StackPanel Margin="5">
+        <Border x:Name="OpenItem" Classes="menu-item">
+          <TextBlock Classes="menu-text" Text="Open" />
+        </Border>
+        <Border x:Name="RefreshItem" Classes="menu-item">
+          <TextBlock Classes="menu-text" Text="Refresh" />
+        </Border>
+        <Border x:Name="SettingsItem" Classes="menu-item disabled">
+          <TextBlock Classes="menu-text" Text="Settings" />
+        </Border>
+        <Border x:Name="SkillsItem" Classes="menu-item disabled">
+          <TextBlock Classes="menu-text" Text="Skills" />
+        </Border>
+        <Border x:Name="ExitItem" Classes="menu-item">
+          <TextBlock Classes="menu-text" Text="Exit" />
+        </Border>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

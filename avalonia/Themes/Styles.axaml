@@ -147,6 +147,7 @@
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="16.5" />
+    <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
   </Style>
   <Style Selector="TextBlock.hint.bad">
@@ -161,6 +162,31 @@
     <Setter Property="FontSize" Value="10.5" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+
+  <!-- tray menu (menu.html / menu.css): 32px ghost rows in a 5px-padded card -->
+  <Style Selector="Border.menu-item">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Border.menu-item:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SegTrackBrush}" />
+  </Style>
+  <Style Selector="Border.menu-item.disabled">
+    <Setter Property="Opacity" Value="0.45" />
+    <Setter Property="Cursor" Value="Arrow" />
+  </Style>
+  <Style Selector="Border.menu-item.disabled:pointerover">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBlock.menu-text">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <!-- primitives -->

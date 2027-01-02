@@ -1,0 +1,222 @@
+{
+  "release_tray_cold_start": {
+    "runs": [
+      {
+        "run": 1,
+        "tray_window_s": 0.7562,
+        "tray_icon_ready_s": 0.7677
+      },
+      {
+        "run": 2,
+        "tray_window_s": 0.6858,
+        "tray_icon_ready_s": 0.6981
+      },
+      {
+        "run": 3,
+        "tray_window_s": 0.6851,
+        "tray_icon_ready_s": 0.6966
+      },
+      {
+        "run": 4,
+        "tray_window_s": 0.674,
+        "tray_icon_ready_s": 0.6859
+      },
+      {
+        "run": 5,
+        "tray_window_s": 0.6881,
+        "tray_icon_ready_s": 0.7
+      }
+    ],
+    "tray_window_s": {
+      "runs": 5,
+      "min": 0.674,
+      "median": 0.686,
+      "max": 0.756
+    },
+    "tray_icon_ready_s": {
+      "runs": 5,
+      "min": 0.686,
+      "median": 0.698,
+      "max": 0.768
+    },
+    "method": "Popen -> poll EnumWindows/Shell_NotifyIconGetRect every 2ms; framework-dependent Release exe"
+  },
+  "debug_show_cold_start": {
+    "runs": [
+      {
+        "run": 1,
+        "tray_created_s": 0.7604,
+        "panel_show_complete_s": 1.3285
+      },
+      {
+        "run": 2,
+        "tray_created_s": 0.7748,
+        "panel_show_complete_s": 1.3541
+      },
+      {
+        "run": 3,
+        "tray_created_s": 0.77,
+        "panel_show_complete_s": 1.3427
+      },
+      {
+        "run": 4,
+        "tray_created_s": 0.7738,
+        "panel_show_complete_s": 1.3418
+      },
+      {
+        "run": 5,
+        "tray_created_s": 0.7734,
+        "panel_show_complete_s": 1.3443
+      }
+    ],
+    "panel_show_complete_s": {
+      "runs": 5,
+      "min": 1.329,
+      "median": 1.343,
+      "max": 1.354
+    },
+    "method": "Debug build --show --no-autohide; start -> QUOTA_TRAY_AVALONIA_LOG 'Panel show complete' (220ms show animation finished)"
+  },
+  "memory": {
+    "runs": [
+      {
+        "run": 1,
+        "tray_hidden_private_mb": 43.2,
+        "panel_open_private_mb": 107.9,
+        "panel_open_rect": [
+          1962,
+          868,
+          2916,
+          1728
+        ]
+      },
+      {
+        "run": 2,
+        "tray_hidden_private_mb": 43.3,
+        "panel_open_private_mb": 108.6,
+        "panel_open_rect": [
+          1962,
+          868,
+          2916,
+          1728
+        ]
+      },
+      {
+        "run": 3,
+        "tray_hidden_private_mb": 43.2,
+        "panel_open_private_mb": 108.4,
+        "panel_open_rect": [
+          1962,
+          868,
+          2916,
+          1728
+        ]
+      }
+    ],
+    "hidden_private_mb": {
+      "runs": 3,
+      "min": 43.2,
+      "median": 43.2,
+      "max": 43.3
+    },
+    "panel_open_private_mb": {
+      "runs": 3,
+      "min": 107.9,
+      "median": 108.4,
+      "max": 108.6
+    },
+    "method": "measure-memory.ps1 (Win32_PerfFormattedData_PerfProc_Process WorkingSetPrivate), framework-dependent Release, 1 process, 6s settle hidden / 4s after real tray open"
+  },
+  "publish": {
+    "fw": {
+      "files": 39,
+      "total_mb": 127.81,
+      "pdb_mb": 100.16,
+      "payload_files": 35,
+      "payload_mb": 27.65,
+      "exe_mb": 0.16,
+      "largest_payload": [
+        {
+          "name": "libSkiaSharp.dll",
+          "mb": 11.09
+        },
+        {
+          "name": "av_libglesv2.dll",
+          "mb": 5.14
+        },
+        {
+          "name": "Avalonia.Base.dll",
+          "mb": 2.51
+        },
+        {
+          "name": "libHarfBuzzSharp.dll",
+          "mb": 1.73
+        },
+        {
+          "name": "Avalonia.Controls.dll",
+          "mb": 1.34
+        }
+      ]
+    },
+    "sc-single": {
+      "files": 9,
+      "total_mb": 197.83,
+      "pdb_mb": 100.16,
+      "payload_files": 5,
+      "payload_mb": 97.67,
+      "exe_mb": 79.69,
+      "largest_payload": [
+        {
+          "name": "QuotaTray.Avalonia.exe",
+          "mb": 79.69
+        },
+        {
+          "name": "libSkiaSharp.dll",
+          "mb": 11.09
+        },
+        {
+          "name": "av_libglesv2.dll",
+          "mb": 5.14
+        },
+        {
+          "name": "libHarfBuzzSharp.dll",
+          "mb": 1.73
+        },
+        {
+          "name": "tray.ico",
+          "mb": 0.01
+        }
+      ]
+    },
+    "sc-trim": {
+      "files": 9,
+      "total_mb": 137.71,
+      "pdb_mb": 100.16,
+      "payload_files": 5,
+      "payload_mb": 37.55,
+      "exe_mb": 19.57,
+      "largest_payload": [
+        {
+          "name": "QuotaTray.Avalonia.exe",
+          "mb": 19.57
+        },
+        {
+          "name": "libSkiaSharp.dll",
+          "mb": 11.09
+        },
+        {
+          "name": "av_libglesv2.dll",
+          "mb": 5.14
+        },
+        {
+          "name": "libHarfBuzzSharp.dll",
+          "mb": 1.73
+        },
+        {
+          "name": "tray.ico",
+          "mb": 0.01
+        }
+      ]
+    }
+  }
+}

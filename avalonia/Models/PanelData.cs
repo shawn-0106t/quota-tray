@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using QuotaTray.Avalonia.Core;
 
 namespace QuotaTray.Avalonia.Models;
 
@@ -8,14 +9,7 @@ public enum ProviderTab
     DeepSeek,
 }
 
-public enum QuotaWindowKind
-{
-    FiveHour,
-    Weekly,
-    Monthly,
-}
-
-/// <summary>Debug sample states for the Kimi pane (S1 scope).</summary>
+/// <summary>Debug sample states for the Kimi pane (S1 scope, kept for screenshots).</summary>
 public enum KimiSampleState
 {
     /// <summary>5-hour + Monthly row, cache/decode block, no wallet data — matches demo/ui-demo.html main-kimi.</summary>
@@ -44,10 +38,6 @@ public enum DeepSeekSampleState
     Error,
 }
 
-public sealed record QuotaCardData(QuotaWindowKind Kind, string Label);
-
-public sealed record QuotaLayoutResult(IReadOnlyList<IReadOnlyList<QuotaCardData>> Rows, bool Placeholder);
-
 public sealed record QuotaWindowData(QuotaWindowKind Kind, double Percent, string? ResetText);
 
 public sealed record CacheCellData(double? HitRatePercent, string Note);
@@ -57,7 +47,7 @@ public sealed record ExtraMonthlyData(double Percent, string Caption);
 public sealed record KimiPanelData(
     string StampText,
     bool StampIsError,
-    QuotaLayoutResult Quota,
+    QuotaLayout Quota,
     IReadOnlyList<QuotaWindowData> Windows,
     bool ShowCache,
     CacheCellData? CacheWeek,
@@ -67,6 +57,7 @@ public sealed record KimiPanelData(
     string SpeedNote,
     string ExtraBalance,
     ExtraMonthlyData? ExtraMonthly,
+    bool ShowCli,
     string CliVersion,
     bool CliUpdateAvailable);
 

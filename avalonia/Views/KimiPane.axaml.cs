@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using QuotaTray.Avalonia.Controls;
+using QuotaTray.Avalonia.Core;
 using QuotaTray.Avalonia.Models;
 
 namespace QuotaTray.Avalonia.Views;
@@ -40,6 +40,7 @@ public partial class KimiPane : UserControl
             ExtraMonthlyText.Text = monthly.Caption;
         }
 
+        CliBlock.IsVisible = data.ShowCli;
         CliVersion.Text = data.CliVersion;
         CliBadge.IsVisible = data.CliUpdateAvailable;
     }
@@ -47,11 +48,11 @@ public partial class KimiPane : UserControl
     private static void SetCacheCell(TextBlock value, MeterBar bar, TextBlock note, CacheCellData? cell)
     {
         var rate = cell?.HitRatePercent;
-        value.Text = TextFormat.Percent(rate);
+        value.Text = Formats.FmtPct(rate) ?? "--";
         bar.Value = Math.Clamp(rate ?? 0, 0, 100);
         note.Text = cell?.Note ?? string.Empty;
         // PLAN §5.2: a cache hit rate under 60% is a failure, not a gradient.
-        Toggle(value, "danger", rate is < 60);
+        Toggle(value, "danger", Formats.IsLowCacheHit(rate));
     }
 
     private void BuildQuota(KimiPanelData data)
@@ -111,7 +112,7 @@ public partial class KimiPane : UserControl
     }
 
     /// <summary>Readout column: label, 30/600 number + 15/500 unit, 4px bar, countdown note.</summary>
-    private static Control BuildPrimaryCard(QuotaCardData card, QuotaWindowData window)
+    private static Control BuildPrimaryCard(QuotaCard card, QuotaWindowData window)
     {
         var field = new StackPanel { Margin = new Thickness(0, 10, 0, 11) };
 
@@ -127,7 +128,7 @@ public partial class KimiPane : UserControl
         };
         var value = new TextBlock
         {
-            Text = Math.Round(window.Percent, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture),
+            Text = Formats.PercentText(window.Percent),
             VerticalAlignment = VerticalAlignment.Bottom,
         };
         value.Classes.Add("num");
@@ -154,7 +155,7 @@ public partial class KimiPane : UserControl
     /// then its own bar (src/main.css .field.secondary). No S1 sample uses it;
     /// kept so the ported quotaLayout() stays renderable for S3 data.
     /// </summary>
-    private static Control BuildSecondaryCard(QuotaCardData card, QuotaWindowData window)
+    private static Control BuildSecondaryCard(QuotaCard card, QuotaWindowData window)
     {
         var border = new Border { BorderThickness = new Thickness(0, 1, 0, 0) };
         border.Classes.Add("row-sep");
@@ -181,7 +182,7 @@ public partial class KimiPane : UserControl
         };
         var value = new TextBlock
         {
-            Text = Math.Round(window.Percent, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture),
+            Text = Formats.PercentText(window.Percent),
             FontSize = 16,
             LineHeight = 19.2,
             VerticalAlignment = VerticalAlignment.Bottom,

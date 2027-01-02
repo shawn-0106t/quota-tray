@@ -1,10 +1,10 @@
 # HANDOFF — Avalonia 实验分支（`spike/avalonia-demo`）
 
-> **状态：已按用户要求于 2027-01-01 23:14（Asia/Shanghai）停止，尚未恢复。** 本文件是当前分支的交接入口；原始实验计划全文保留在下方「原始实验计划」。所有未提交的实验产物已整理并提交，分支已推送 `origin/spike/avalonia-demo`。
+> **状态：2027-01-02 继续执行后，S0、S1、S2、S3 全部 PASS。S4（设置/Skills/运行时主题切换/中文 IME/WebView2 登录宿主）尚未开始，按计划需 owner 明确同意；S5（最终 Go/No-Go）未完成。** 本文件是当前分支的交接入口；原始实验计划全文保留在下方「原始实验计划」。所有实验产物已落盘并提交到分支，分支已推送 `origin/spike/avalonia-demo`（本轮提交记录见 `git log --oneline a06147d..HEAD`）。
 
 ## 1. 一句话现状
 
-**S0 完成、S1 完成；S2 只完成了两个可行性 spike（生产行为代码一行未写）；S3 只完成了纯 C# Core 库与 196 个单测（未接入 app、未做资源测量）；S4/S5 未开始。现在还没有 Go / No-Go / 条件 Go 结论。**
+**S0 骨架、S1 面板、S2 壳行为、S3 真实数据接入与资源测量均已完成并通过；S4 等 owner 明确同意后再启动。** 分支现在有一个可真实托盘常驻、带 188px 自定义菜单、失焦自动隐藏、300ms guard、单实例、PLAN §3.6 tab 动效、工作区夹取与内部滚动、底部右下锚定的 424 宽面板；数据默认走现有 `QuotaTray.exe --test-fetch/--test-deepseek` 探针，S1 样例保留给截图。当前只在主屏 225% 做了完整实测。
 
 ## 2. 分支、提交与工作区
 
@@ -12,77 +12,102 @@
 |---|---|
 | worktree | `../quota-tray-avalonia`（相对主仓库） |
 | 分支 | `spike/avalonia-demo`，已推送 `origin/spike/avalonia-demo` |
-| 基点 | `main` @ `a06147d`；未改 `main`、未改 `../quota-tray-slint` |
-| 外部变化备注 | 停止时主工作区 `main` 已由外部合并前进到 `2447639`（PR #91，CodeQL 配置），不属本实验改动；本实验分支持续基于 `a06147d`，未触碰其产品文件 |
-| 提交 | `e463ee0` S0 骨架；`886af32` S1 面板 + 证据；`634a06f` S1 REPORT/HANDOFF；`a5df39f` S2 可行性 spike + S3 Core 库/196 测试检查点；其后一个提交保存本次暂停时的 HANDOFF/REPORT |
-| 当前可运行内容 | 只有 S1 的**样例数据面板**；没有托盘、单实例、失焦隐藏、tab 动效、夹取滚动、真实数据接入 |
+| 基点 | `main` @ `a06147d`（未改 `main`、未改 `../quota-tray-slint`） |
+| 外部变化 | 主工作区 `main` 已由外部 PR #91 到 `2447639`（CodeQL 配置）；不属本实验改动，本分支未合并/未触碰其产品文件 |
+| 本轮新增 | S2 壳实现（`Platform/TrayIconHost.cs`、`ScreenPlacement.cs`、`Motion.cs`、`DebugLog.cs`、`Views/MenuWindow.*`、`AppController.cs`、`MainWindow` 重构）、S3 映射与探针接入（`Models/PanelDataFactory.cs`、Core ProjectReference、删除旧 `QuotaLayout.cs`/`TextFormat.cs`）、31 条 App 单测、FixtureProbe 与全部 S2/S3 证据脚本/截图/数据 |
+| 当前可运行内容 | `dotnet build avalonia` → 0 warning / 0 error；`dotnet run --project avalonia` 默认以托盘常驻启动（live 模式） |
 
 ## 3. 阶段状态（验收口径以 `REPORT.md` 为准）
 
 | 阶段 | 状态 | 已完成 | 未完成 / 说明 |
 |---|---|---|---|
-| S0 骨架 | **PASS** | worktree/分支、`spike/avalonia/HANDOFF.md`、Avalonia 12.2.2 模板改成 `net10.0-windows`、锁文件、`.gitignore`、真实启动与截图 | 无 |
-| S1 面板 POC | **PASS** | Tokens Light/Dark、Kimi/DeepSeek 全状态、424 宽测高窗、368 卡片/12 圆角/阴影/DWM 禁圆角、右下锚定、17 张真实截图、几何/像素实测 | 仅主屏 225%；未测其它 DPI/运行时主题切换；tab 键盘导航、footer 动作留待后续 |
-| S2 壳体行为 | **未完成（仅 spike）** | 两个 ≤30 分钟可行性 spike：内置 TrayIcon 不满足右键需求；WinForms `NotifyIcon` 与自建 Win32 `Shell_NotifyIcon` probe 均可构建运行（合成回调 PASS）；225% 透明窗/DWM/阴影 PASS，锚定误差 0.0 px | **生产实现未开始**：无托盘/菜单窗、单实例、失焦隐藏与 300ms guard、关闭只隐藏、tab 200/167ms 动效、工作区夹取与卡片内滚动、footer 动作。真实 Explorer 托盘左右键尚未人工点击验证 |
-| S3 真实数据与测量 | **部分完成** | 纯 C# Core 类库（格式/布局/模型/解析/探针/tooltip）完成；`dotnet test` **196 passed / 0 failed**；API 文档 | **未接入 app**（主 csproj 尚无 Core 的 `ProjectReference`，app 仍用 S1 样例）；未做真实探针 UI、真实 tooltip、冷启动/内存/发布体积测量；无 S3 验收 |
-| S4 次窗口/高风险面 | **未开始** | — | 需 S1–S3 通过且 owner 明确同意；中文 IME、WebView2 登录宿主未测 |
-| S5 结论 | **未开始** | — | 无可发布的 Go/No-Go 建议；基于现有数据的初步信号仅是“S0/S1 视觉与几何可行，spike 未出现阻断”，不足以判定 Go |
+| S0 骨架 | **PASS** | worktree/分支、HANDOFF/REPORT、Avalonia 12.2.2、net10.0-windows、锁文件、真实启动与截图 | 无 |
+| S1 面板 POC | **PASS** | Tokens Light/Dark、Kimi/DeepSeek 全状态、424 宽测高窗、368 卡片/12 圆角/阴影/DWM 禁圆角、右下锚定、17 张截图与几何/token 实测 | 仅主屏 225%；S2 重构后 7 个浅色样例状态高度 diff=0 |
+| S2 壳行为 | **PASS** | Win32 `Shell_NotifyIconW` 托盘（真实左/右键）、188px 菜单（Open/Refresh/Exit 可用，Settings/Skills 禁用占位）、单实例、失焦隐藏、300ms guard、WM_CLOSE 仅隐藏、显隐动画、tab 200/167ms 动效、夹取 + 内部滚动、footer 动作 | 100/150/200% DPI、多屏混合 DPI、运行时缩放、TaskbarCreated 实机、Esc/Taskbar 固定图标点击未实测；`prefers-reduced-motion` 未实现；Settings/Skills 窗留给 S4 |
+| S3 真实数据与测量 | **PASS** | Core 探针接入主 app；Kimi/DeepSeek 映射；隐藏真实 Kimi 无数据的 cache/decode/CLI 块；失败/未配置/last-good/漂移文案；真实 tooltip；FixtureProbe；Core 196 + App 31 单测；冷启动/内存/发布体积实测 | 未用真实账号凭证跑有数据状态（只用隔离真实探针无凭据 + 惰性 fixtures）；无定时轮询/缓存/更新检查；trim 有 IL2026、未做生产级硬化；AOT 未尝试 |
+| S4 次窗口/高风险面 | **未开始** | — | **需 owner 明确同意**：设置/Skills 窗、主题即时切换、中文 IME 手工输入、WebView2 登录宿主 PoC（只证明能开 + 能捕获候选 + 不发 IPC，不集成真实 token）；本地数据清理 helper 明确不在实验范围 |
+| S5 结论 | **未完成** | 仅给出「条件 Go（进入 S4）」的初步判断 | 需 S4 的 IME/WebView2 结论 + owner 对发布体积（fw 依赖 .NET 10 / 自包含 37.55–97.67 MB）的决策后，才能给最终 Go/No-Go |
 
 ## 4. 关键证据在哪里
 
 | 路径 | 内容 |
 |---|---|
-| `spike/avalonia/REPORT.md` | 阶段总览与可复现证据；当前含 S0、S1、S2 spike、S3 Core 状态 |
-| `spike/avalonia/evidence/s1/NOTES.md` | S1 实现、状态矩阵、17 张 PNG、`geometry/*.json`、差异与未验证项；复现脚本在 `evidence/s1/tools/` |
-| `spike/avalonia/evidence/s2/spikes.md` | 两个 S2 spike 的 API 证据（反编译片段）、probe 源码/命令/日志、推荐方案、未验证项；probe 工程在 `spike/avalonia/spikes/` |
-| `spike/avalonia/evidence/s3/core-api.md` | Core 公共 API、JSON 契约、集成示例、测试数、偏差与风险；测试在 `avalonia/QuotaTray.Avalonia.Core.Tests/` |
-| `spike/avalonia/tools/measure-memory.ps1` | 私有工作集测量脚本（沿用 Slint 实验协议，尚未对 Avalonia 发布件执行） |
+| `spike/avalonia/REPORT.md` | S0–S3 完整报告、验收表、资源测量与初步判断 |
+| `spike/avalonia/evidence/s1/` | S1 状态矩阵、17 张 PNG、`geometry/*.json`、复现脚本 |
+| `spike/avalonia/evidence/s2/tray-interactions.json`、`menu-{light,dark}.png` | 真实托盘左/右键、菜单打开/Open/Exit/外部关闭、失焦隐藏、300ms guard、WM_CLOSE、单实例 |
+| `spike/avalonia/evidence/s2/motion.json`、`tab-motion-*.png`、`clamped-*.png` | tab 窗高时间线/中间帧、夹取与滚轮滚动前后（header/footer 像素不变） |
+| `spike/avalonia/evidence/s3/live-states.json`、`live-*.png` | 13 个 live 场景（fixture full/legacy/error/partial/suspect/not-configured/tall + 隔离真实探针无凭据） |
+| `spike/avalonia/evidence/s3/refresh.json` | footer Refresh 全量→部分失败（窗高 600.89→320.89 DIP，tooltip 带失败后缀） |
+| `spike/avalonia/evidence/s3/resources.json` | 冷启动（Release→托盘 0.698s 中位 n=5；Debug `--show`→面板完整显示 1.343s 中位 n=5）、内存（43.2 / 108.4 MB 私有工作集，n=3）、发布体积 |
+| `spike/avalonia/evidence/s2/tools/verify_tray.py`、`verify_motion.py` | 真实 OS 输入/截图验收脚本 |
+| `spike/avalonia/evidence/s3/tools/verify_live.py`、`measure_resources.py` | live 场景/刷新验收、资源测量脚本 |
+| `spike/avalonia/tools/tray_controls.py`、`tray_click_panel.py`、`backdrop_low.py` | 托盘溢出面板定位/真实点击、干净截图背景等辅助工具 |
+| `spike/avalonia/tools/FixtureProbe/` | 惰性测试探针（不提交 exe；支持 full/not-configured/error/partial/legacy/suspect/tall 与 `QUOTA_FIXTURE_FILES`） |
 
-## 5. 已实测的关键数字
+## 5. 已实测的关键数字（2027-01-02）
 
-- 环境：Windows 11 家庭版 10.0.26300；.NET SDK 10.0.405；Avalonia 包/模板 12.2.2；主屏 2880×1800 物理像素、工作区 2880×1692、225%（`GetDpiForSystem=216`）。
-- S1：424 逻辑宽 → 954 物理 px；`managed` 高 501 DIP（1255 物理）、`four` 545 DIP（1352 物理），与浏览器真实 CSS 最大差 **1.11 DIP**；15/15 次锚定 `expected==actual`；卡片右/下缘距工作区 12 DIP（27 物理 px）；token 对照浅/深各 16/16；圆角/hair/阴影/透明通过像素与分析验证。
-- S2 spike：Win32 `Shell_NotifyIcon` probe `NIM_ADD=True`、合成 `WM_RBUTTONUP` → `GetCursorPos` 成功、`NIM_DELETE=True`、exit=0；225% 下 424×392.8889 DIP probe → 窗口 954×884 物理 px，位置 (1962,844)，窗口与卡片锚定误差 **0.0 px**；`DwmSetWindowAttribute(33,1)` 返回 S_OK、读回 1。
-- S3 Core：`dotnet test avalonia/QuotaTray.Avalonia.Core.Tests` = **196 passed, 0 failed, 0 skipped**；tested formats/layout/parsers/probe/tooltip/status texts。
-- **尚未测量**：Avalonia 冷启动到首帧、空闲/打开面板的 private working set、`dotnet publish` framework-dependent/self-contained 体积、trim/AOT 成败。因此不能引用资源占用结论。
+- 环境：Windows 11 家庭版 10.0.26300；.NET SDK 10.0.405；Avalonia 12.2.2；主屏 2880×1800、工作区 2880×1692、225%；第二屏未测。
+- S2：真实托盘左键打开后窗 954×1255 px 位于 (1962,473)–(2916,1728)，卡片右/下距工作区 27 px；真实右键菜单 423×495 px（188×220 DIP）；失焦到窗口不可见约 0.18 s（终轮 0.1802 s）；二次实例 0.0588 s 内 exit 0；tab 窗高 1255→1352→1255，grow 只出现这两个高度，shrink 在采样后约 186 ms 落回，left/bottom 不动；`tall` 18 行 fixture 自然窗高 1596.44 DIP → 夹到 728 DIP，pane 1398.22 DIP，滚动区 max 529.78 DIP，header/footer 像素不变、内容区变化。
+- S3：核心/应用单测 **196 + 31 = 227 passed**；Release fw 冷启动到托盘就绪中位 **0.698 s**（0.686–0.768，n=5）；Debug `--show` 到面板完整显示中位 **1.343 s**（1.329–1.354，n=5）；私有工作集托盘常驻 **43.2 MB**（43.2–43.3，n=3）、面板打开 **108.4 MB**（107.9–108.6，n=3），1 进程。
+- 发布体积（payload 不含 100.16 MB PDB）：fw **27.65 MB** / 35 文件（exe 0.16 MB，需 .NET 10 运行时）；sc-single **97.67 MB**（exe 79.69 + native Skia/HarfBuzz/ANGLE 17.96 + icon）；sc-trim **37.55 MB**（exe 19.57 + 同一组 native 17.96 + icon，带 IL2026 警告）。对照：Tauri 7.2 MB/10 进程 147–205 MB；Slint 约 25 MB/1 进程 81–122 MB（来自 Slint 分支既有报告）。
+- 对照结论：启动/内存明显优于 Tauri，略优于/接近 Slint；**体积是负收益/需决策项**（自包含 trim 后 37.55 MB 仍重于 Slint 约 25 MB、远重于 Tauri 7.2 MB；fw 27.65 MB 依赖 .NET 10 运行时）。
 
-## 6. 继续时的第一步（按顺序）
-
-1. 先读 `REPORT.md`、`evidence/s2/spikes.md` 与 `evidence/s3/core-api.md`；确认仍停在 `spike/avalonia-demo`、`../quota-tray-avalonia`。
-2. **实现 S2 生产代码**（本次叫停时尚未开始，任务板 `task-4` 仍为 in_progress/revision 2，但工作区无对应代码改动）：
-   - 按 `spikes.md` 推荐使用自建 Win32 `Shell_NotifyIcon`（图标源自 `src-tauri/icons/tray.png`），不要用内置 `TrayIcon`，不要引入 WinForms；左右键、TaskbarCreated、退出清理。
-   - 188 宽自定义菜单窗（Open/Exit 可用，Refresh/Settings/Skills 占位）、按光标显示器 work area clamp/flip、失焦/Esc 关闭。
-   - 互斥量 `QuotaTray.Avalonia.SingleInstance`，第二实例静默退出。
-   - 面板失焦隐藏、隐藏后 300ms guard、Alt+F4/关闭仅隐藏、仅 Exit 真退出；默认启动仅托盘（DEBUG `--show`），保留 S1 状态参数；Settings/Skills 抑制只有标志位，S4 前无法实测。
-   - S1 的 `SizeToContent=Height` 与瞬时 tab 要改为显式高度与 PLAN §3.6 动效（预放大到较高 tab、grow 200ms / shrink 167ms、167ms 交叉淡入、连点 settle、底边不动）；超工作区高度时窗口夹取、卡片内部滚动、header/tab/footer 固定。
-   - 补真实 225% 证据、菜单截图、单实例/失焦/关闭/退出测试；改 `spike/avalonia/REPORT.md` 后再提交推送。
-3. **完成 S3 集成与测量**：
-   - 主 csproj 增加 `<ProjectReference Include="QuotaTray.Avalonia.Core\QuotaTray.Avalonia.Core.csproj" />`；把 S1 `PanelData` 用 Core 结果映射（建议新增独立 adapter，保留 DEBUG 样例状态）。S3 真实数据来自 `ProbeClient` 调用现有 exe 的 `--test-fetch` / `--test-deepseek`，路径走 `QUOTA_TRAY_PROBE_EXE`（Core 无硬编码路径）。
-   - Kimi 真实探针没有 S1 样例的 cache/decode/CLI 字段，真实模式应隐藏这些块；不要再造数据填空。
-   - 接真实三行 tooltip；跑测试；补冷启动、内存、发布体积（framework-dependent、self-contained 单文件、可选 trim/AOT）测量并写入 REPORT；给出 S3 结论。
-4. **S4 仅在 S1–S3 通过且 owner 明确同意后启动**；随后做 S5 的汇总与 Go/No-Go。如果不再继续，明确向 owner 报告“实验停在 S1 完成、S2/S3 未验收”，不要把本分支当成可用产品。
-
-## 7. 运行与验证命令（worktree 根）
+## 6. 运行与验证命令（worktree 根）
 
 ```powershell
 cd ../quota-tray-avalonia
-dotnet build avalonia                                             # S1 面板：0 warning / 0 error（已复核）
-dotnet run --project avalonia -- --theme dark --tab deepseek --deepseek four
-dotnet test avalonia/QuotaTray.Avalonia.Core.Tests                 # 196 passed（已复核）
-dotnet build spike/avalonia/spikes/TrayProbe.Win32/TrayProbe.Win32.csproj
-pwsh -File spike/avalonia/spikes/DpiWindowProbe/run-dpi-probe.ps1
+dotnet build avalonia                                             # 0 warning / 0 error
+dotnet test avalonia/QuotaTray.Avalonia.Core.Tests                 # 196 passed
+dotnet test avalonia/QuotaTray.Avalonia.Tests                      # 31 passed
+dotnet build spike/avalonia/tools/FixtureProbe                     # 0 warning / 0 error
+dotnet run --project avalonia                                     # live 模式；默认只驻留托盘
+dotnet run --project avalonia -- --show --source sample --kimi managed --deepseek four
+dotnet run --project avalonia -- --show --no-autohide --theme dark --tab deepseek --deepseek four --report .shots/report.json
 ```
 
-- 当前 `dotnet run --project avalonia` **直接打开一个样例数据面板**，关闭窗口即退出；这是 S1 的临时生命周期，不是最终托盘行为。
-- S1 DEBUG 参数：`--theme system|light|dark`、`--tab kimi|deepseek`、`--kimi managed|wallet|legacy|empty`、`--deepseek four|no-key|error`、`--report <json>`。Release 忽略参数（S1 的设计；尚未为 S2/S3 调整）。
-- `QUOTA_TRAY_PROBE_EXE` 由 Core 使用；本实验没有提交任何 exe 或真实凭证。需本地探针时从主工作区构建现有 `quota-tray`，不要把其输出写入 repo。
+- 默认 `Source=Live`（Debug/Release 同）；任何 `--kimi`/`--deepseek` 样例参数（且未显式 `--source live`）切到完整 S1 样例集；`--source sample|live` 显式指定。`--report` 隐含 `--show --no-autohide`（截图/回归用）。
+- `--show`、`--no-autohide`、`--source`、`--report` 与全部样例参数仅 DEBUG 生效；Release 忽略命令行、只走 live + 仅托盘启动。
+- Live 探针路径由 `QUOTA_TRAY_PROBE_EXE` 提供（指向现有 `QuotaTray.exe` 或 FixtureProbe 的构建产物）；缺失/失败显示 `Fetch failed`，不弹窗、不回退到样例数据。
+- 证据脚本（需先 `dotnet build avalonia` 与 `dotnet build spike/avalonia/tools/FixtureProbe`）：
 
-## 8. 边界与卫生
+```powershell
+$env:PYTHONUTF8='1'
+python spike/avalonia/evidence/s2/tools/verify_tray.py
+python spike/avalonia/evidence/s2/tools/verify_motion.py
+# 可选：隔离验证真实 Tauri 探针的无凭据路径
+$env:QUOTA_TRAY_REAL_PROBE = '<existing debug quota-tray.exe path>'
+python spike/avalonia/evidence/s3/tools/verify_live.py
+# 资源测量：先按 REPORT.md 的 publish 命令生成 artifacts/publish/{fw,sc-single,sc-trim}
+python spike/avalonia/evidence/s3/tools/measure_resources.py
+```
 
-- 允许且实际只动过的区域：`.gitignore` 的 C# 规则、`avalonia/**`、`spike/avalonia/**`。未改 `src/`、`src-tauri/`、`scripts/`、`tests/`、`demo/`、`PLAN.md`、`HANDOFF.md`、`AGENTS.md`、`CHANGELOG.md`、`package*.json`、`Cargo.*`、ci/release workflow；`main` 与 `../quota-tray-slint` 未动。
-- 已在主仓库之外通过 `git status` 与 `git diff --name-only a06147d..HEAD` 核对范围；构建产物均被忽略，未提交 exe/dll/pdb/运行日志。所有证据文本无本机绝对路径、无 token/凭证；probe 使用占位/合成或隔离环境输出。
-- 本次叫停后没有新增实际产品代码；S2 生产任务的代理在收到停止通知后确认没有修改或运行任何东西。任务板 `task-4` 可重新分配或关闭。
-- 未做事项：GitHub PR、CI workflow、release、S4、S5、本地数据清理 helper（明确非目标）。
+- 托盘自动化说明：实验图标在 Windows 11 溢出面板里；`tray_controls.open_overflow` 用 `Shell_NotifyIconGetRect` 打开溢出，再按紫色双条像素定位图标做真实鼠标点击，不会去点子任务栏上生产版的固定图标。
+
+## 7. 继续时的第一步（待 owner 决定）
+
+1. 先读 `REPORT.md`、`evidence/s2/tray-interactions.json`、`motion.json`、`evidence/s3/live-states.json`、`resources.json`，确认状态；当前分支应在 `spike/avalonia-demo`、worktree `../quota-tray-avalonia`。
+2. **S4 需 owner 明确同意后才启动**，不要默认开始。若获同意：
+   - 设置窗（404 宽、内容高+56、居中、90% 工作区上限、卡片内滚动、标题栏固定）：Theme / Refresh interval / Auto-start 三行 + `Save settings`；只写隔离目录 `%APPDATA%\QuotaTray-Avalonia\settings.json`（字段名与现版 `settings.json` 兼容）；**中文 IME 在手工粘贴输入框实测（必过项）**。
+   - Skills 窗（404×520 + 滚动，只读三根根目录；可按 `skills.rs` 简化，时间紧可作为可选）。
+   - 主题即时切换：四个窗口随系统 Light/Dark；可同时验证 Windows 运行时切换。
+   - WebView2 登录 PoC：独立宿主窗/子进程 + `Microsoft.Web.WebView2`，复用 InPrivate、同源 Bearer、取消导航捕获、不发 IPC 的约束；只证明「能打开 + 能捕获一个候选 + 不发 IPC」，不提交真实 token、不集成完整登录保存；必要时再向 owner 申请。
+   - S4 不做本地数据清理 helper（明确非目标）。
+3. 若 S4 通过，再做 S5：更新 `REPORT.md` 总表 + Go/No-Go；若 Go 另写产品化计划（后端路线、身份迁移、版本/发布/清理 helper、单文件与 trim/AOT 硬化）；若 No-Go/条件 Go 写明原因。**不要在本实验里改 `main`、版本载体或发布线。**
+4. 如果 owner 决定不再继续 S4：直接做 S5 汇总，按现有 S0–S3 证据给出 No-Go/条件 Go（不要声称 S4 已通过）。
+
+## 8. 本轮安全/隔离说明
+
+- 启动/刷新默认用 `QUOTA_TRAY_PROBE_EXE`；真实 Tauri 探针只在临时 `KIMI_CODE_HOME`/`APPDATA`/`LOCALAPPDATA`/`QUOTA_TRAY_APP_DATA_DIR` 且移除 `DEEPSEEK_*` 环境变量下运行，只产生无凭据的 `Not configured` 状态，证据中无真实账号数据。
+- 所有有数据截图来自惰性 FixtureProbe（`full` 的数值是手写/既有 demo 样例；`tall` 的 18 行是压力夹具），文件名/报告均标注 fixture。
+- `QUOTA_TRAY_AVALONIA_LOG` 仅 DEBUG 生效；记录生命周期/tooltip；不打印 token/凭据；Release 无日志。
+- 未在真实 `%APPDATA%` 数据或凭证上做清理/删除操作（本轮也不涉及清理 helper）。
+
+## 9. 复现/证据脚本的依赖与环境
+
+- Python 3.13 + Pillow（已在机器全局）；PowerShell 7（`measure-memory.ps1` 使用 `Get-CimInstance Win32_PerfFormattedData_PerfProc_Process`）。
+- 截图背景由 `spike/avalonia/tools/backdrop_low.py`（普通非置顶纯色窗，留出任务栏）或 S1 的 `evidence/s1/tools/backdrop.py` 提供；`.shots/` 为 gitignored 临时产物，不入库。
+- `artifacts/`（publish 产物）、`bin/`、`obj/` 均被 `.gitignore` 忽略；`packages.lock.json` 只提交正常 restore 状态（RID-less；`dotnet restore --locked-mode` 对 app/Core/Tests 均通过）。注意 `dotnet publish -r win-x64` 会按 RID 改写 app/Core 锁文件（trim 还会加入 `Microsoft.NET.ILLink.Tasks`）；复跑 publish 后用 `git restore avalonia/packages.lock.json avalonia/QuotaTray.Avalonia.Core/packages.lock.json` 还原，不要把 RID/ILLink 改写带进正常构建的锁文件；`-p:RestorePackagesWithLockFile=false` 不能与已有锁文件并用（NU1005）。
+- 未新增 `.github/workflows/ci-avalonia.yml`（计划中可选）；本轮没有从 CI runner 跑 Avalonia 构建/测试。
 
 ---
 

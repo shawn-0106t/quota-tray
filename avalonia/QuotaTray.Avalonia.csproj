@@ -10,10 +10,10 @@
   <!-- Sibling projects live under avalonia/ and are built separately (or
        referenced explicitly); keep them out of this app's default SDK globs. -->
   <ItemGroup>
-    <Compile Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**" />
-    <AvaloniaResource Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**" />
-    <EmbeddedResource Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**" />
-    <None Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**" />
+    <Compile Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**;QuotaTray.Avalonia.Tests/**" />
+    <AvaloniaResource Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**;QuotaTray.Avalonia.Tests/**" />
+    <EmbeddedResource Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**;QuotaTray.Avalonia.Tests/**" />
+    <None Remove="QuotaTray.Avalonia.Core/**;QuotaTray.Avalonia.Core.Tests/**;QuotaTray.Avalonia.Tests/**" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,5 +24,17 @@
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="QuotaTray.Avalonia.Core\QuotaTray.Avalonia.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Generated from demo/make_icon.py (SHIPPED_BARS): icon.ico carries the same
+       mark as tray.png at 16/20/24/32/48/64/128/256 so the shell picks a crisp
+       size at any taskbar DPI instead of upscaling the 48px PNG. -->
+  <ItemGroup>
+    <Content Include="..\src-tauri\icons\icon.ico" Link="Assets\tray.ico"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using QuotaTray.Avalonia.Core;
 
 namespace QuotaTray.Avalonia.Models;
 
 /// <summary>
 /// S1 sample data — inert, hand-written / demo-derived values only. No network,
-/// no credentials, no real account data (S1 excludes probes; S3 replaces this
-/// with real data).
+/// no credentials, no real account data. Kept for deterministic screenshot
+/// reproduction (--kimi/--deepseek/--source sample); live mode uses
+/// PanelDataFactory and the Core probe client.
 ///
 /// Provenance:
 ///  - Kimi managed/legacy cache, decode and CLI values mirror the shipped
@@ -16,8 +18,8 @@ namespace QuotaTray.Avalonia.Models;
 ///    booster_wallet.balance.amountLeft = 1000000000 (1e-8 yuan) -> ¥10.00,
 ///    monthlyUsed.priceInCents = 1200 -> ¥12.00, monthlyChargeLimit 10000 -> ¥100.00.
 ///  - DeepSeek four-model rows mirror demo/ui-demo.html (names, month tokens,
-///    month cost, hit rate, today cost, balance block). Formatted through
-///    TextFormat so the money/token/hit rules match src/format.ts.
+///    month cost, hit rate, today cost, balance block). Formatted through Core
+///    Formats so the money/token/hit rules match src/format.ts.
 /// </summary>
 public static class SampleData
 {
@@ -51,7 +53,7 @@ public static class SampleData
         return new KimiPanelData(
             StampText: UpdatedStamp,
             StampIsError: false,
-            Quota: QuotaLayout.Compute(windows.Select(w => w.Kind)),
+            Quota: QuotaLayouts.Build(windows.Select(w => new QuotaWindow { Kind = w.Kind })),
             Windows: windows,
             ShowCache: true,
             CacheWeek: new CacheCellData(99.5, "3,169 requests · scanned 16:42"),
@@ -63,6 +65,7 @@ public static class SampleData
             ExtraMonthly: walletActive
                 ? new ExtraMonthlyData(12.0, "Used ¥12.00 this month / ¥100.00 limit")
                 : null,
+            ShowCli: true,
             CliVersion: "0.39.1",
             CliUpdateAvailable: true);
     }
@@ -79,7 +82,7 @@ public static class SampleData
         return new KimiPanelData(
             StampText: UpdatedStamp,
             StampIsError: false,
-            Quota: QuotaLayout.Compute(windows.Select(w => w.Kind)),
+            Quota: QuotaLayouts.Build(windows.Select(w => new QuotaWindow { Kind = w.Kind })),
             Windows: windows,
             ShowCache: true,
             CacheWeek: new CacheCellData(99.5, "3,169 requests · scanned 16:42"),
@@ -89,6 +92,7 @@ public static class SampleData
             SpeedNote: "First token 1.04 s · 3,166 calls",
             ExtraBalance: "No data",
             ExtraMonthly: null,
+            ShowCli: true,
             CliVersion: "0.39.1",
             CliUpdateAvailable: false);
     }
@@ -96,7 +100,7 @@ public static class SampleData
     private static KimiPanelData KimiEmpty() => new(
         StampText: "Not configured",
         StampIsError: false,
-        Quota: QuotaLayout.Compute(null),
+        Quota: QuotaLayouts.Build(null),
         Windows: Array.Empty<QuotaWindowData>(),
         ShowCache: false,
         CacheWeek: null,
@@ -106,12 +110,13 @@ public static class SampleData
         SpeedNote: string.Empty,
         ExtraBalance: "--",
         ExtraMonthly: null,
+        ShowCli: true,
         CliVersion: "Not detected",
         CliUpdateAvailable: false);
 
     private static DeepSeekPanelData DeepSeekFour() => DeepSeekLive(
         // [name, month tokens, month cost (yuan), cache hit rate %, today cost (yuan)]
-        new (string, double, double, double?, double)[]
+        new (string, long, double, double?, double)[]
         {
             ("DeepSeek-V4.1-Flash", 665_797_039, 28.50316864, 99.6, 4.531104),
             ("DeepSeek-V4.1-Pro", 184_200_311, 12.88204117, 71.3, 1.902244),
@@ -123,7 +128,7 @@ public static class SampleData
 
     private static DeepSeekPanelData DeepSeekError()
     {
-        var live = DeepSeekLive(Array.Empty<(string, double, double, double?, double)>(), null, null);
+        var live = DeepSeekLive(Array.Empty<(string, long, double, double?, double)>(), null, null);
         return live with
         {
             StampText = "Fetch failed",
@@ -151,19 +156,19 @@ public static class SampleData
         SummaryRight: null);
 
     private static DeepSeekPanelData DeepSeekLive(
-        (string Name, double Tokens, double Cost, double? Hit, double Today)[] rows,
+        (string Name, long Tokens, double Cost, double? Hit, double Today)[] rows,
         string? summaryLeft,
         string? summaryRight)
     {
-        var maxTokens = rows.Length == 0 ? 1d : rows.Max(r => r.Tokens);
+        var maxTokens = rows.Length == 0 ? 1L : rows.Max(r => r.Tokens);
         var models = rows.Select(r => new DeepSeekModelData(
                 Name: r.Name,
-                MonthCost: TextFormat.Money(r.Cost),
-                SharePercent: Math.Min(100d, r.Tokens / maxTokens * 100d),
-                TokensAndSep: TextFormat.Tokens(r.Tokens) + " tok · ",
-                HitRateText: TextFormat.HitRate(r.Hit),
-                HitRateIsLow: r.Hit is < 60d,
-                TodayText: "today " + TextFormat.Money(r.Today)))
+                MonthCost: Formats.FmtMoney(r.Cost),
+                SharePercent: Formats.ClampPercent(r.Tokens * 100.0 / maxTokens),
+                TokensAndSep: Formats.FmtTokens(r.Tokens) + " tok · ",
+                HitRateText: Formats.FmtHitRate(r.Hit),
+                HitRateIsLow: Formats.IsLowCacheHit(r.Hit),
+                TodayText: "today " + Formats.FmtMoney(r.Today)))
             .ToArray();
 
         return new DeepSeekPanelData(

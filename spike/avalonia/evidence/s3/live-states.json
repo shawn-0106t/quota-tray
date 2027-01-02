@@ -1,0 +1,288 @@
+{
+  "cases": [
+    {
+      "name": "live-kimi-full-light",
+      "scenario": "full",
+      "tab": "kimi",
+      "theme": "light",
+      "png": "live-kimi-full-light.png",
+      "bbox": [
+        1962,
+        868,
+        2880,
+        1690
+      ],
+      "stamp": "Updated 14:49",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 382.22,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi 5h 31% · month 12%|DeepSeek ¥45.44",
+      "extra_ok": true
+    },
+    {
+      "name": "live-kimi-full-dark",
+      "scenario": "full",
+      "tab": "kimi",
+      "theme": "dark",
+      "png": "live-kimi-full-dark.png",
+      "bbox": [
+        1962,
+        868,
+        2880,
+        1690
+      ],
+      "stamp": "Updated 14:49",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 382.22,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi 5h 31% · month 12%|DeepSeek ¥45.44",
+      "extra_ok": true
+    },
+    {
+      "name": "live-deepseek-full-light",
+      "scenario": "full",
+      "tab": "deepseek",
+      "theme": "light",
+      "png": "live-deepseek-full-light.png",
+      "bbox": [
+        1962,
+        376,
+        2880,
+        1690
+      ],
+      "stamp": "Updated 14:49",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 600.89,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi 5h 31% · month 12%|DeepSeek ¥45.44",
+      "extra_ok": true
+    },
+    {
+      "name": "live-deepseek-full-dark",
+      "scenario": "full",
+      "tab": "deepseek",
+      "theme": "dark",
+      "png": "live-deepseek-full-dark.png",
+      "bbox": [
+        1962,
+        376,
+        2880,
+        1690
+      ],
+      "stamp": "Updated 14:49",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 600.89,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi 5h 31% · month 12%|DeepSeek ¥45.44",
+      "extra_ok": true
+    },
+    {
+      "name": "live-kimi-legacy",
+      "scenario": "legacy",
+      "tab": "kimi",
+      "theme": "light",
+      "png": "live-kimi-legacy.png",
+      "bbox": [
+        1962,
+        943,
+        2880,
+        1690
+      ],
+      "stamp": "Updated 14:49",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 348.89,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi 5h 31% · week 12%|DeepSeek ¥45.44",
+      "extra_ok": true
+    },
+    {
+      "name": "live-deepseek-error",
+      "scenario": "error",
+      "tab": "deepseek",
+      "theme": "light",
+      "png": "live-deepseek-error.png",
+      "bbox": [
+        1962,
+        1054,
+        2880,
+        1690
+      ],
+      "stamp": "Fetch failed",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 299.56,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi -- (fetch failed)|DeepSeek -- (fetch failed)",
+      "extra_ok": true
+    },
+    {
+      "name": "live-dark-kimi-error",
+      "scenario": "error",
+      "tab": "kimi",
+      "theme": "dark",
+      "png": "live-dark-kimi-error.png",
+      "bbox": [
+        1962,
+        1061,
+        2880,
+        1690
+      ],
+      "stamp": "Fetch failed",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 296.44,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi -- (fetch failed)|DeepSeek -- (fetch failed)",
+      "extra_ok": true
+    },
+    {
+      "name": "live-deepseek-partial",
+      "scenario": "partial",
+      "tab": "deepseek",
+      "theme": "light",
+      "png": "live-deepseek-partial.png",
+      "bbox": [
+        1962,
+        1006,
+        2880,
+        1690
+      ],
+      "stamp": "Fetch failed",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 320.89,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi 5h 31% · month 12%|DeepSeek ¥45.44 (fetch failed)",
+      "extra_ok": true
+    },
+    {
+      "name": "live-deepseek-suspect",
+      "scenario": "suspect",
+      "tab": "deepseek",
+      "theme": "light",
+      "png": "live-deepseek-suspect.png",
+      "bbox": [
+        1962,
+        969,
+        2880,
+        1690
+      ],
+      "stamp": "Updated 14:49",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 337.33,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi 5h 31% · month 12%|DeepSeek ¥45.44",
+      "extra_ok": true
+    },
+    {
+      "name": "live-deepseek-not-configured",
+      "scenario": "not-configured",
+      "tab": "deepseek",
+      "theme": "light",
+      "png": "live-deepseek-not-configured.png",
+      "bbox": [
+        1962,
+        1006,
+        2880,
+        1690
+      ],
+      "stamp": "Not configured",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 320.89,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi --|DeepSeek --",
+      "extra_ok": true
+    },
+    {
+      "name": "live-kimi-not-configured",
+      "scenario": "not-configured",
+      "tab": "kimi",
+      "theme": "light",
+      "png": "live-kimi-not-configured.png",
+      "bbox": [
+        1962,
+        1061,
+        2880,
+        1690
+      ],
+      "stamp": "Not configured",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 296.44,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi --|DeepSeek --",
+      "extra_ok": true
+    },
+    {
+      "name": "live-real-probe-isolated-kimi",
+      "scenario": "real-probe-isolated",
+      "tab": "kimi",
+      "theme": "dark",
+      "png": "live-real-probe-isolated-kimi.png",
+      "bbox": [
+        1962,
+        1061,
+        2880,
+        1690
+      ],
+      "stamp": "Not configured",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 296.44,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi --|DeepSeek --",
+      "extra_ok": true
+    },
+    {
+      "name": "live-real-probe-isolated-deepseek",
+      "scenario": "real-probe-isolated",
+      "tab": "deepseek",
+      "theme": "light",
+      "png": "live-real-probe-isolated-deepseek.png",
+      "bbox": [
+        1962,
+        1006,
+        2880,
+        1690
+      ],
+      "stamp": "Not configured",
+      "stamp_matches": true,
+      "stamp_is_error": false,
+      "height_dip": 320.89,
+      "clamped": false,
+      "tooltip": "Quota Tray|Kimi --|DeepSeek --",
+      "extra_ok": true
+    }
+  ],
+  "refresh": {
+    "before_rect": [
+      1962,
+      376,
+      2916,
+      1728
+    ],
+    "after_rect": [
+      1962,
+      1006,
+      2916,
+      1728
+    ],
+    "before_height_dip": 600.8888888888889,
+    "after_height_dip": 320.89,
+    "before_tooltip": "Quota Tray|Kimi 5h 31% · month 12%|DeepSeek ¥45.44",
+    "after_tooltip": "Quota Tray|Kimi 5h 31% · month 12%|DeepSeek ¥45.44 (fetch failed)",
+    "checks": {
+      "height_changed": true,
+      "still_anchored_bottom_right": true,
+      "tooltip_gained_failure": true
+    }
+  },
+  "verdict": "PASS"
+}
