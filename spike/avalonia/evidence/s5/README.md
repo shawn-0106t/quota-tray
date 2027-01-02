@@ -1,6 +1,8 @@
 # S5 收尾验证记录
 
 > 日期：2027-01-02。范围：S5 结论与交接（只改文档；前序最终代码提交 `7faefd8`）。实验分支 `spike/avalonia-demo`，未改 `main`、发布线、版本载体或 `../quota-tray-slint`。
+>
+> **owner 决定（2027-01-02）**：「这个版本只做实验，我不限制体积和运行内存上限。」S5 最终结论据此为 **Go（仅实验）**；体积/内存/trim/AOT 仅作观测记录，不是门槛；`PRODUCTIZATION.md` 已暂缓。详见 `REPORT.md` S5.1/S5.6。
 
 ## 1. 复跑结果
 
@@ -40,3 +42,9 @@ python spike/avalonia/evidence/s12/tools/verify_s12_visual.py --manifest spike/a
   - 全部 10 条已核对并修复；复审 **Approve**：全部 Closed，无新的阻塞性问题；唯一 Nit（fw 增量按显示值差 +1.74 MiB、按未舍入原始字节差约 1.745 MiB）已采纳并在 S4 单位说明中注明「按显示值计算」与原始字节数。
   - 逐条记录见 `spike/avalonia/REPORT.md` S5.8 与 `HANDOFF.md` §13.1。
 - 交付文档：`REPORT.md`、`HANDOFF.md`、`PRODUCTIZATION.md`、本文件。
+
+## 5. owner 决定后的修订（2027-01-02）
+
+- owner 明确「这个版本只做实验，我不限制体积和运行内存上限」；S5 结论由「条件 Go」修订为 **Go（仅实验）**，不进入产品化。
+- 仅修订文档口径：体积/运行内存/trim/AOT 从实验门禁改为观测记录；`PRODUCTIZATION.md` 标为暂缓；核心测量、S0–S12 证据与两轮审查的结论/结果未改写，仅补充后续口径修订、owner 决定与交付状态注释。
+- 修订经 `s5-reviewer` 独立只读复核 **Approve**：活跃结论统一为 Go（仅实验），无旧门槛/条件 Go/P0 残留，原始测量与证据未被不当改写；4 条非阻塞措辞 Nit 已全部采纳。完整记录见 `REPORT.md` S5.8.1 与 `HANDOFF.md` §13.1。

@@ -1,10 +1,10 @@
 # HANDOFF — Avalonia 实验分支（`spike/avalonia-demo`）
 
-> **状态：2027-01-02：S0、S1、S2、S3、S4 全部 PASS；S4 视觉缺陷（§12 面板数字底部裁切、设置窗分段选项标签未居中）已修复并复核 PASS（S12：视觉回归 baseline FAIL → final PASS + 两轮独立审查 Approve，含复审返工 H-1/H-2）；S5 结论与交接完成，最终建议「条件 Go」——可作为 v2 候选进入产品化规划，但有 P0 放行门禁与未验证项，不等于现在切主线/发版。** 前序代码与证据提交为 `b334797`、`7faefd8`；S5 文档与复核记录在独立提交中（以 `git log -1` 为准；分支 `spike/avalonia-demo`，远端 `origin/spike/avalonia-demo`，同步与工作树状态以 `git status -sb` 为准）。真实账号登录仍为 UNVERIFIED；条件 Go 的门禁、产品化计划与 owner 决策见 `REPORT.md` S5、`PRODUCTIZATION.md` 与 §7。本文件是当前分支交接入口；原始实验计划全文保留在下方「原始实验计划」。
+> **状态：2027-01-02：S0、S1、S2、S3、S4 全部 PASS；S4 视觉缺陷（§12 面板数字底部裁切、设置窗分段选项标签未居中）已修复并复核 PASS（S12：视觉回归 baseline FAIL → final PASS + 两轮独立审查 Approve，含复审返工 H-1/H-2）；S5 结论与交接完成，最终结论「Go（仅实验）」——owner 明确「这个版本只做实验，我不限制体积和运行内存上限」，故不进入产品化、不切主线/发版。** 前序代码与证据提交为 `b334797`、`7faefd8`，S5 文档提交为 `2f95a8b`，owner 决定修订见最新提交（以 `git log -1` 为准；分支 `spike/avalonia-demo`，远端 `origin/spike/avalonia-demo`，同步与工作树状态以 `git status -sb` 为准）。真实账号登录仍为 UNVERIFIED；owner 决定、结论与下一步见 `REPORT.md` S5、`PRODUCTIZATION.md`（已暂缓）与 §7。本文件是当前分支交接入口；原始实验计划全文保留在下方「原始实验计划」。
 
 ## 1. 一句话现状
 
-**S0 骨架、S1 面板、S2 壳行为、S3 真实数据与资源测量、S4 次窗口/高风险面全部 PASS；§12 两项视觉缺陷已由 S12 修复并复核通过；S5 已完成，最终建议「条件 Go」。** 分支现在有：可真实托盘常驻、188px 自定义菜单（Open/Refresh/Settings/Skills/Exit 全部可用）、失焦自动隐藏、300ms guard、单实例、tab 动效、夹取滚动、右下锚定 424 宽面板；设置窗（404 宽、内容测高、90% 上限、卡片滚动、固定标题与 Save 底栏、隔离 settings 持久化、中文 IME 实测通过）；只读 Kimi Skills 窗（404×520、懒加载/刷新）；四窗运行时跟随系统主题；WebView2 InPrivate 登录 PoC（`--login-host` 独立子进程，通道自检 PASS，真实登录 UNVERIFIED）。数据默认走 `QuotaTray.exe --test-fetch/--test-deepseek` 探针，S1 样例保留给截图与回归。S12 修复了大号数字底部裁切与设置窗分段标签居中，并把补偿从共享 `.num` 拆到 `.num-big`；同时修复 `QuotaHost` 三窗口次卡重叠，新增 `--kimi all-three` 惰性样例与视觉回归证据。**S5 汇总确认：内存是正收益、启动有数据但缺 Tauri/Slint 对照，发布形态/体积是负收益且被 WinForms 阻断 trim；真实登录、真实账号数据、轮询、多 DPI/IME 独立证据、身份迁移、清理 helper 与发布工程尚未闭环。** 因此「条件 Go」只支持进入 P0 产品化门禁讨论，不等于批准切主线、发版或接受当前发布形态；详见 `REPORT.md` S5 与 `PRODUCTIZATION.md`。仍只在主屏 225% 做了完整实测。
+**S0 骨架、S1 面板、S2 壳行为、S3 真实数据与资源测量、S4 次窗口/高风险面全部 PASS；§12 两项视觉缺陷已由 S12 修复并复核通过；S5 已完成，最终结论「Go（仅实验）」。** 分支现在有：可真实托盘常驻、188px 自定义菜单（Open/Refresh/Settings/Skills/Exit 全部可用）、失焦自动隐藏、300ms guard、单实例、tab 动效、夹取滚动、右下锚定 424 宽面板；设置窗（404 宽、内容测高、90% 上限、卡片滚动、固定标题与 Save 底栏、隔离 settings 持久化、中文 IME 实测通过）；只读 Kimi Skills 窗（404×520、懒加载/刷新）；四窗运行时跟随系统主题；WebView2 InPrivate 登录 PoC（`--login-host` 独立子进程，通道自检 PASS，真实登录 UNVERIFIED）。数据默认走 `QuotaTray.exe --test-fetch/--test-deepseek` 探针，S1 样例保留给截图与回归。S12 修复了大号数字底部裁切与设置窗分段标签居中，并把补偿从共享 `.num` 拆到 `.num-big`；同时修复 `QuotaHost` 三窗口次卡重叠，新增 `--kimi all-three` 惰性样例与视觉回归证据。**S5 与 owner 决定（2027-01-02）：S0–S4 + S12 全部 PASS，结论为 Go（仅实验）；owner 明确本版本只做实验、不限制体积和运行内存上限，因此体积/内存/trim/AOT 均只作观测记录，不作为实验门槛；产品化计划已暂缓。** 真实登录、真实账号数据、轮询、多 DPI/IME 独立证据、身份迁移、清理 helper 与发布工程仍未完成/未验证，如实保留但不阻断这一仅实验结论；详见 `REPORT.md` S5 与 `PRODUCTIZATION.md`（已暂缓）。仍只在主屏 225% 做了完整实测。
 
 ## 2. 分支、提交与工作区
 
@@ -14,10 +14,10 @@
 | 分支 | `spike/avalonia-demo`，已推送 `origin/spike/avalonia-demo` |
 | 基点 | `main` @ `a06147d`（未改 `main`、未改 `../quota-tray-slint`） |
 | 外部变化 | 主工作区 `main` 已由外部 PR #91 到 `2447639`（CodeQL 配置）；不属本实验改动，本分支未合并/未触碰其产品文件 |
-| 提交 | S5 文档与复核记录提交（以 `git log -1` 为准；前序代码/证据提交 `b334797`、`7faefd8`）；跟踪分支 `origin/spike/avalonia-demo`，同步与工作树状态以 `git status -sb` 为准。更早阶段提交 `0411e77`（S4 视觉缺陷记录）、`c580fa7`（S4 文档）、`9ba75d0`（S4 代码+证据） |
+| 提交 | S5 文档提交 `2f95a8b` + owner 决定修订（最新提交，以 `git log -1` 为准）；前序代码/证据提交 `b334797`、`7faefd8`；跟踪分支 `origin/spike/avalonia-demo`，同步与工作树状态以 `git status -sb` 为准。更早阶段提交 `0411e77`（S4 视觉缺陷记录）、`c580fa7`（S4 文档）、`9ba75d0`（S4 代码+证据） |
 | 本轮新增（S4） | Core：`SettingsStore.cs`、`SkillsScanner.cs`、`LoginCapture.cs` + 3 个测试文件（Core 196→249）；App：`Platform/ThemeController.cs`、`Platform/LoginHook.cs`、`LoginHost.cs`、`Views/SettingsWindow.axaml(.cs)`、`Views/SkillsWindow.axaml(.cs)`，改动 `App.axaml.cs`、`AppController.cs`、`AppOptions.cs`、`Program.cs`、`MainWindow`（Settings/TabChanged/子窗抑制/初始 tab 日志）、`MenuWindow`（Settings/Skills 启用）、`Styles.axaml`（S4 primitives/IME 输入框/开关/键盘 focus）、csproj（`UseWindowsForms`、`Microsoft.Web.WebView2 1.0.4129.50`）、`avalonia/Directory.Build.targets`（丢弃未用 WebView2 WPF 引用，app+测试项目 0 warning）、锁文件；`spike/avalonia/evidence/s4/**` 7 个证据脚本 + 辅助 `capture_ime_manual.py` + 截图/JSON/`publish-size.json`；`REPORT.md` S4 段、`HANDOFF.md` |
 | 本轮新增（S12） | 产品/测试：`Themes/Styles.axaml`（`.num` 纯字体、新增 `.num-big`、`num-placeholder` 40 行盒）、`Views/KimiPane.axaml(.cs)`（`QuotaHost` 改 StackPanel、30px 使用点加 `num-big`、16px 次卡不继承补偿）、`Views/DeepSeekPane.axaml`（`BalanceTotal` 加 `num-big`）、`Views/SettingsWindow.axaml`（7 个 `seg-item` 居中）、`Models/PanelData.cs` + `Models/SampleData.cs` + `AppOptions.cs`（`KimiSampleState.AllThree` / `--kimi all-three`）；测试 `NumericTextStyleTests`、`KimiPaneLayoutTests`、`SampleDataTests`、`TestWorkspace` 与 `AppOptionsTests` 增项（App 36→46）。证据：`spike/avalonia/evidence/s12/**`（74 文件：tools 7、manifests 2、README、baseline.json/final.json、baseline 16、final 46）；`evidence/s4` 17 个 tracked 文件重生成；S1/S2/S3 历史证据未改 |
-| 本轮新增（S5） | 文档/证据：`spike/avalonia/REPORT.md`（S5 最终结论、阶段总表、Tauri/Slint/Avalonia 测量对照、已知差异/未验证项、风险、owner 决策、复核与交接）、`spike/avalonia/PRODUCTIZATION.md`（条件 Go 的产品化计划草案 P0–P4）、`spike/avalonia/evidence/s5/README.md`（收尾复跑记录）；本文件。无运行时代码改动 |
+| 本轮新增（S5） | 文档/证据：`spike/avalonia/REPORT.md`（S5 最终结论、阶段总表、Tauri/Slint/Avalonia 测量对照、已知差异/未验证项、风险、owner 决定、复核与交接）、`spike/avalonia/PRODUCTIZATION.md`（原产品化计划草案，已按 owner 决定暂缓）、`spike/avalonia/evidence/s5/README.md`（收尾复跑记录）；本文件。无运行时代码改动 |
 | 当前可运行内容 | `dotnet build avalonia` → 0 warning / 0 error；`dotnet run --project avalonia` 默认以托盘常驻启动（live 模式）；`--open settings|skills|login|menu` 可拉起次窗口（DEBUG）；`--show --source sample --kimi all-three` 可渲染三窗口（5h+Monthly 主卡 + Weekly 次卡） |
 
 ## 3. 阶段状态（验收口径以 `REPORT.md` 为准）
@@ -27,17 +27,17 @@
 | S0 骨架 | **PASS** | worktree/分支、HANDOFF/REPORT、Avalonia 12.2.2、net10.0-windows、锁文件、真实启动与截图 | 无 |
 | S1 面板 POC | **PASS** | Tokens Light/Dark、Kimi/DeepSeek 全状态、424 宽测高窗、368 卡片/12 圆角/阴影/DWM 禁圆角、右下锚定、17 张截图与几何/token 实测 | 仅主屏 225%；S2 重构后 7 个浅色样例状态高度 diff=0 |
 | S2 壳行为 | **PASS** | Win32 `Shell_NotifyIconW` 托盘（真实左/右键）、188px 菜单（S2 时 Settings/Skills 为禁用占位，**S4 已启用**）、单实例、失焦隐藏、300ms guard、WM_CLOSE 仅隐藏、显隐动画、tab 200/167ms 动效、夹取 + 内部滚动、footer 动作 | 100/150/200% DPI、多屏混合 DPI、运行时缩放、TaskbarCreated 实机、Esc/Taskbar 固定图标点击未实测；`prefers-reduced-motion` 未实现 |
-| S3 真实数据与测量 | **PASS** | Core 探针接入主 app；Kimi/DeepSeek 映射；隐藏真实 Kimi 无数据的 cache/decode/CLI 块；失败/未配置/last-good/漂移文案；真实 tooltip；FixtureProbe；Core 196 + App 31 单测；冷启动/内存/发布体积实测；**Core 另有从 Rust 移植的 raw payload parsers：`KimiQuotaParser.cs` 526 行、`DeepSeekParser.cs` 803 行、59 个解析测试（仅测试引用、未接入 live，S5 复核确认）** | 未用真实账号凭证跑有数据状态（只用隔离真实探针无凭据 + 惰性 fixtures）；无定时轮询/缓存/更新检查；trim 有 IL2026、未做生产级硬化；AOT 未尝试；**raw parser 未接线，P0.2 必须处置这份重复实现** |
+| S3 真实数据与测量 | **PASS** | Core 探针接入主 app；Kimi/DeepSeek 映射；隐藏真实 Kimi 无数据的 cache/decode/CLI 块；失败/未配置/last-good/漂移文案；真实 tooltip；FixtureProbe；Core 196 + App 31 单测；冷启动/内存/发布体积实测；**Core 另有从 Rust 移植的 raw payload parsers：`KimiQuotaParser.cs` 526 行、`DeepSeekParser.cs` 803 行、59 个解析测试（仅测试引用、未接入 live，S5 复核确认）** | 未用真实账号凭证跑有数据状态（只用隔离真实探针无凭据 + 惰性 fixtures）；无定时轮询/缓存/更新检查；trim 有 IL2026、AOT 未尝试；**raw parser 未接线，仅为后继实验/产品化需处理的事项，不阻断当前仅实验结论** |
 | S4 次窗口/高风险面 | **PASS** | 设置窗（404 宽/内容测高/90% 上限/卡片内滚动/隔离 settings/重启回读/保存失败不关窗/阴影留白/主题保存即时生效/真实 tab 切换落盘 ActiveTab）；Skills 窗（404×520 三根只读、懒加载/Refresh、滚动、空态、阴影）；四窗运行时跟随系统主题；中文 IME 手工实测（owner：候选窗/上屏/退格/Esc 正常）+ 自动化文本输入预检（日志脱敏）；WebView2 登录 PoC（独立子进程、InPrivate、注入 hook、取消导航 nonce 捕获、kind=request 形状验证、无 host object/web message、不保存 token；probe PASS）；托盘/页脚菜单接线与焦点协同（含 `--no-autohide`）；Core 249 + App 46 测试（S4 时 36 + S12 新增 10），app/Release/Tests 构建 0 warning；S12 后 S4 七脚本与截图/JSON 重生成并全部 PASS | **S4 视觉缺陷已由 S12 修复并复核 PASS**（详见下一行与 REPORT S12 段）。真实账号登录未做（UNVERIFIED）；IME 证据等级为 owner 自述确认 + 修复前 DEBUG 日志（无候选窗/手工态截图或录屏；补录脚本等待超时未取得输入）；刷新间隔只持久化不驱动轮询；Auto-start 不写 HKCU Run；设置窗滚动以 `--settings-max-height 300` 验证（当前 225% 下自然高 675 < 上限 676.8）；标题栏拖动/保留位置、分段控件键盘操作未自动化；WebView2 PoC 不隐藏设置窗、不支持弹窗；本地数据清理 helper 不在范围。**S4 新增 WinForms+WebView2 使发布体积/trim 变差（见 §5/§11）**。详见 `REPORT.md` S4「已知差异 / 未验证」 |
 | S12 视觉缺陷修复（§12） | **PASS** | 大号数字底缘修复（`.num` 纯字体 + `.num-big` 40 行盒/-8.5 底 margin；placeholder 40 行盒 + 调用方补偿）；设置窗 7 个分段标签居中；H-1 返工（16px 次卡不继承补偿）；H-2 返工（`QuotaHost` 改 StackPanel，三窗口不重叠）；新增 `--kimi all-three` 样例与测试；`evidence/s12/final.json`：数字 38/38、mcost 18/18、% 24/24、小字 102/102、标签 42/42、all-three 12/12、选中覆盖 complete；两轮独立审查（首轮 Request Changes → 返工 → 复审 Approve）；S4 七脚本、S2/S3 回归全部 PASS；7 样例高度与 settings 高度不变 | 已记录残余：视觉判据对约 1 px 轻微裁切记为灵敏度边界（2–3 px 可检出），按 Segoe UI/225% 标定；placeholder/empty/wallet/legacy/no-key/error 的逐像素验证在 gitignored 探针与 S3/S4 中，不在 tracked manifest；`--report` 的 `options.kimi` 对 all-three 输出 `allthree`（仅 DEBUG 字段）；真实 live 账号未截图。详见 REPORT S12「已知限制 / 残余」 |
-| S5 结论与交接 | **PASS / 条件 Go** | 最终报告 `REPORT.md` S5、产品化计划草案 `PRODUCTIZATION.md`、`evidence/s5/README.md`；S5 复跑 build 0 warning / 0 error、Core 249 + App 46、S12 离线复验 final PASS / baseline FAIL | 结论：Avalonia 可作 v2 候选进入产品化规划，但发布形态/体积/trim、真实账号登录与真实数据/轮询、身份迁移、多 DPI 与 IME 独立证据、清理 helper 与发布工程均未闭环；P0 门禁与 owner 决策见 `REPORT.md` S5.6/S5.9 与 §7。**未验证项如实保留：真实登录 UNVERIFIED，真实账号 live 数据未在 Avalonia 壳验收** |
+| S5 结论与交接 | **PASS / Go（仅实验）** | 最终报告 `REPORT.md` S5、`PRODUCTIZATION.md`（已暂缓）、`evidence/s5/README.md`；S5 复跑 build 0 warning / 0 error、Core 249 + App 46、S12 离线复验 final PASS / baseline FAIL；owner 决定本版本只做实验、不限制体积和运行内存 | 结论：Avalonia 壳在实验范围内可行（Go（仅实验）），**不进入产品化**；体积/内存/trim/AOT 为观测记录，不是门槛；产品化计划暂缓。真实账号登录、真实数据/轮询、身份迁移、多 DPI/IME 独立证据、清理 helper 与发布工程仍未完成/未验证，如实保留但不阻断本结论。可选后续实验见 `REPORT.md` S5.6 与 §7 |
 
 ## 4. 关键证据在哪里
 
 | 路径 | 内容 |
 |---|---|
 | `spike/avalonia/REPORT.md` | S0–S4 + S12 + S5 完整报告、验收表、资源测量、三方对照、未验证项、风险与独立审查 |
-| `spike/avalonia/PRODUCTIZATION.md` | S5 条件 Go 的产品化计划草案（P0 放行门禁、P0–P4 路线、停止条件；不在本实验实施） |
+| `spike/avalonia/PRODUCTIZATION.md` | 原产品化计划草案；已按 owner「仅实验」决定**暂缓、仅归档**，当前不执行 |
 | `spike/avalonia/evidence/s5/README.md` | S5 收尾复跑（构建/测试/锁文件/S12 离线复验/范围边界）与复核索引 |
 | `spike/avalonia/evidence/s1/` | S1 状态矩阵、17 张 PNG、`geometry/*.json`、复现脚本 |
 | `spike/avalonia/evidence/s2/tray-interactions.json`、`menu-{light,dark}.png` | 真实托盘左/右键、菜单打开/Open/Exit/外部关闭、失焦隐藏、300ms guard、WM_CLOSE、单实例 |
@@ -66,11 +66,11 @@
 - S2：真实托盘左键打开后窗 954×1255 px 位于 (1962,473)–(2916,1728)，卡片右/下距工作区 27 px；真实右键菜单 423×495 px（188×220 DIP）；失焦到窗口不可见约 0.18 s（终轮 0.1802 s）；二次实例 0.0588 s 内 exit 0；tab 窗高 1255→1352→1255，grow 只出现这两个高度，shrink 在采样后约 186 ms 落回，left/bottom 不动；`tall` 18 行 fixture 自然窗高 1596.44 DIP → 夹到 728 DIP，pane 1398.22 DIP，滚动区 max 529.78 DIP，header/footer 像素不变、内容区变化。
 - S3：核心/应用单测 **196 + 31 = 227 passed**；Release fw 冷启动到托盘就绪中位 **0.698 s**（0.686–0.768，n=5）；Debug `--show` 到面板完整显示中位 **1.343 s**（1.329–1.354，n=5）；私有工作集托盘常驻 **43.2 MB**（43.2–43.3，n=3）、面板打开 **108.4 MB**（107.9–108.6，n=3），1 进程。
 - 发布体积（payload 不含 100.16 MiB PDB；S3 `measure_resources.py` 按 1,048,576 字节折算，以下为 **MiB**）：fw **27.65 MiB** / 35 文件（exe 0.16 MiB，需 .NET 10 运行时）；sc-single **97.67 MiB**（exe 79.69 + native Skia/HarfBuzz/ANGLE 17.96 + icon）；sc-trim **37.55 MiB**（exe 19.57 + 同一组 native 17.96 + icon，带 IL2026 警告）。对照：Tauri 7.2 MB/10 进程 147–205 MB；Slint 约 25 MB/1 进程 81–122 MB（来自 Slint 分支既有报告，原单位未统一）。
-- 对照结论（S3 构建）：内存明显低于 Tauri，面板打开后略低于/接近 Slint；启动时间 Tauri/Slint 未测，不能判优劣；**体积是负收益/需决策项**（自包含 trim 后 37.55 MiB 仍重于 Slint 约 25 MB、远重于 Tauri 7.2 MB；fw 27.65 MiB 依赖 .NET 10 运行时）。
+- 对照结论（S3 构建）：内存明显低于 Tauri，面板打开后略低于/接近 Slint；启动时间 Tauri/Slint 未测，不能判优劣；**体积当时判断为负收益/需决策项**（自包含 trim 后 37.55 MiB 仍重于 Slint 约 25 MB、远重于 Tauri 7.2 MB；fw 27.65 MiB 依赖 .NET 10 运行时）。后由 owner 定为只做实验、不限制体积和运行内存，见 §7/§13。
 - S4（2027-01-02）：核心/应用单测 **249 + 36 = 285 passed**（S4 当时；S12 后 App 为 46，见下）；设置窗自然高 **618 DIP** → 窗 **675 DIP**（+56+1），225% 下 909×1519 px、居中偏差 0.5 px、DWM=1；夹取用 `--settings-max-height 300` → 窗 404×300 DIP（`clamped=True`，标题/底栏不动）；Skills 窗 404×520 DIP、夹具 15 条 → Refresh 后 16 条；主题运行时切换四窗 median luma 250↔24（约 0.7–2 s 内落地）；WebView2 probe：InPrivate=true、hook=true、probe capture ok、fetch capture ok、forged nonce dropped=1、hostObjects=0、耗时 **3.34 s**；交互 host 客户端 2025×1530 px（900×680 DIP@225%）、HTTP 200；`--parent-pid` 父死 → exit 3；中文 IME owner 手工实测通过。
 - S12（2027-01-02）：核心/应用单测 **249 + 46 = 295 passed**（S4 的 36 + S12 新增 10：NumericTextStyleTests 6、KimiPaneLayoutTests 1、SampleDataTests 2、AppOptionsTests 1）；`evidence/s12` baseline 数字目标 14/14 FAIL（0 PASS）、标签 28/28 FAIL → final 数字目标 **38/38**、mcost 18/18、`%` 单位 24/24、小字 102/102、标签 **42/42**、all-three **12/12**、选中覆盖 complete；7 样例状态高度与 S4 设置窗 675 DIP 均不变；all-three 窗高 **608.0 DIP**（954×1368 px）、次卡 50.222 DIP、16 DIP 值盒高 19.556 DIP、值盒底→bar 7.111 DIP、主卡 notes 底→次卡发丝线 clear gap 14.222 DIP；S4 七脚本重跑 PASS、S2/S3 回归 PASS；两轮独立审查（首轮 Request Changes → 返工 → 复审 Approve）。
-- S4 体积（`evidence/s4/publish-size.json`，十进制 MB）：fw **29.39 MiB（30.82 MB）/ 41 文件**（S3 27.65 MiB；同口径 +1.74 MiB / +1.83 MB，runtimeconfig 新增 `Microsoft.WindowsDesktop.App` 10.0.0）；sc-single **140.02 MiB（146.82 MB）**（S3 97.67 MiB；同口径 +42.35 MiB / +44.41 MB；exe 126.99 + native 18.84 + loader/xml/icon）；**sc-trim 发布失败 NETSDK1175**（Windows Forms 不支持/不推荐裁剪；S3 为 37.55 MiB + IL2026）。trim 阻断与体积上涨是 S4 的主要负面发现，产品化需把登录宿主拆出主壳或改纯 Win32 宿主后重测；**S4 当前构建未复测内存/启动（S3 数据不代表 S4）**；publish 会改写 RID 锁文件，跑完已从 `.shots/s4/lock-before-publish/` 拷回当前锁文件。
-- S5（2027-01-02）：不改运行时；复跑 build **0 warning / 0 error**、Core **249** + App **46**、四个项目 `--locked-mode` restore PASS；S12 离线复验（输出写到 `.shots/s5`，tracked 证据未覆盖）final **PASS**（38/38 数字、42/42 标签、12/12 all-three）、baseline 仍 **FAIL**（14/14 数字、28/28 标签）。三方测量对照与限制见 `REPORT.md` S5.3；结论为 **条件 Go**。
+- S4 体积（`evidence/s4/publish-size.json`，十进制 MB）：fw **29.39 MiB（30.82 MB）/ 41 文件**（S3 27.65 MiB；同口径 +1.74 MiB / +1.83 MB，runtimeconfig 新增 `Microsoft.WindowsDesktop.App` 10.0.0）；sc-single **140.02 MiB（146.82 MB）**（S3 97.67 MiB；同口径 +42.35 MiB / +44.41 MB；exe 126.99 + native 18.84 + loader/xml/icon）；**sc-trim 发布失败 NETSDK1175**（Windows Forms 不支持/不推荐裁剪；S3 为 37.55 MiB + IL2026）。trim 阻断与体积上涨是 S4 的主要实测发现；若未来考虑产品化，再评估把登录宿主拆出主壳或改纯 Win32 宿主后重测；当前仅实验且 owner 不设上限，不作为门槛。**S4 当前构建未复测内存/启动（S3 数据不代表 S4）**；publish 会改写 RID 锁文件，跑完已从 `.shots/s4/lock-before-publish/` 拷回当前锁文件。
+- S5（2027-01-02）：不改运行时；复跑 build **0 warning / 0 error**、Core **249** + App **46**、四个项目 `--locked-mode` restore PASS；S12 离线复验（输出写到 `.shots/s5`，tracked 证据未覆盖）final **PASS**（38/38 数字、42/42 标签、12/12 all-three）、baseline 仍 **FAIL**（14/14 数字、28/28 标签）。三方测量对照与限制见 `REPORT.md` S5.3；**owner 明确本版本只做实验、不限制体积和运行内存上限后，结论修订为 Go（仅实验）**。
 
 ## 6. 运行与验证命令（worktree 根）
 
@@ -126,13 +126,13 @@ python spike/avalonia/evidence/s4/tools/capture_ime_manual.py --timeout 240
 - S4 证据脚本环境：设置状态默认走 `QUOTA_TRAY_AVALONIA_STATE_DIR`（脚本统一放 `.shots/s4/...`）；WebView2 PoC profile 走 `QUOTA_TRAY_AVALONIA_WEBVIEW2_DIR`（脚本用 `.shots/s4/verify-wv2`）；Skills 证据用 `USERPROFILE` + `KIMI_CODE_HOME` 指向 `.shots/s4/...` 夹具目录，不读真实技能内容。
 - S12 样例/证据：`--kimi` 新增 `all-three`（惰性样例：5-Hour 31% + Monthly 12% + Weekly 73%；`--report` 的 `options.kimi` 仍输出 `allthree`，属已知小差异）。S12 验证脚本离线读截图，输出 `baseline.json`/`final.json` 与标注图；捕获脚本与 S4 相同走隔离状态目录，不读真实账号数据。
 
-## 7. 下一步（S5 已完成，转 owner 决策 / 产品化 P0）
+## 7. 下一步（S5 已收尾；当前仅实验，产品化暂缓）
 
-1. **S5 已完成**：最终建议 **条件 Go**；`REPORT.md` S5 是结论事实源，`PRODUCTIZATION.md` 是产品化计划草案，`evidence/s5/README.md` 是收尾复跑记录。开新对话先读本文件（尤其 §2/§3/§7/§13）+ `REPORT.md`（S5 段与 §S5.4 已知差异/未验证）+ `PRODUCTIZATION.md`；核对 `git status -sb` 干净、与 `origin/spike/avalonia-demo` 同步、`dotnet build avalonia`（0 warning / 0 error）、Core 249 + App 46、四项目 `--locked-mode` restore 通过。
-2. **先等 owner 决策，不在实验分支继续堆产品代码**：S5.6 四个决策点——① 是否批准先做 P0 发布形态/登录宿主拆分与主壳 trim 的限定 spike（含 AOT 实验或书面不采用），以及可接受的体积/运行时前提；② 真实登录闭环与多 DPI/IME 独立证据放在哪个放行位置（建议 beta 前硬门禁）；③ 后端路线是否按 P0 spike 选择共享 Rust core，同时处置 Core 已有 C# raw parser 重复实现，不做纯 C# 重写；④ 是否进入下一阶段——只有 G0.1 发布形态、G0.2 后端路线与 G0.3 身份迁移 ADR 都有证据且 G0.4 owner 同意继续，才另立产品化阶段计划。P0/P1–P4 的具体门禁、kill criteria 与工作单见 `PRODUCTIZATION.md` §2–§3。
-3. **不要把 S5 的 PASS 扩展解读**：S4 的 PASS 不表示真实登录已验证或产品化体积已接受；S5「条件 Go」也不表示已批准切主线、改版本载体、改 `release.yml` 或发版。`main`、`../quota-tray-slint`、版本号、发布线与 `PLAN.md` 当前均未被本实验改动。
-4. **若进入 P0**：按 `PRODUCTIZATION.md` §3 开新分支/新计划；先做 P0.1 发布形态（拆登录宿主或纯 Win32/COM 宿主，跑 fw/sc-single/sc-trim 与 probe，并评估 AOT）、P0.2 后端路线（先处置 Core 已有 raw parser，再做共享 Rust core 的 FFI/helper 对照；注意 Slint 线 `quota-core` 快照旧于 v1.0.7–v1.0.13，不能直接照搬）与 P0.3 身份迁移 ADR，再回 owner 决定是否继续。若 P0 kill criteria 成立，保持 Tauri 并记录条件 No-Go。
-5. **S5 之前未验证/残余不因收尾消失**：真实账号登录 UNVERIFIED；真实凭据 live 数据未在 Avalonia 壳验收；IME 独立录制缺失；多 DPI/多屏、TaskbarCreated 未实机；周期轮询/退避/更新检查/本地 usage/清理 helper 未实现；S12 1px 灵敏度与次要状态覆盖限界见 `REPORT.md` S5.4 与 S12「已知限制 / 残余」。
+1. **S5 已按 owner 决定完成**：最终结论 **Go（仅实验）**。owner 明确「这个版本只做实验，我不限制体积和运行内存上限。」`REPORT.md` S5 是结论与原始测量的事实源，`PRODUCTIZATION.md` 已暂缓、仅归档，`evidence/s5/README.md` 是收尾复跑记录。开新对话先读本文件（尤其 §1/§2/§3/§7/§13）+ `REPORT.md`（S5 段与 §S5.4 观测记录）；核对 `git status -sb` 干净、与 `origin/spike/avalonia-demo` 同步、`dotnet build avalonia`（0 warning / 0 error）、Core 249 + App 46、四项目 `--locked-mode` restore 通过。
+2. **没有待批的产品化/P0 动作**：不启动 P0/P1–P4，不拆登录宿主、不追 trim/AOT，不切主线、不改版本载体或 `release.yml`，不发版。`PRODUCTIZATION.md` 是已暂缓的原计划，不能当作当前门禁；`main`、`../quota-tray-slint`、版本号、`PLAN.md`、`CHANGELOG.md`、发布线与本机正式安装均未被本实验改动。
+3. **体积/运行内存/启动不是门槛**：S4 体积（含 sc-trim NETSDK1175 失败）、AOT 未尝试、S3 的内存/启动数据都只作记录；不要因体积/内存阻断实验结论、要求拆分宿主或重做 AOT，除非 owner 另行决定产品化。
+4. **若 owner 要继续实验**（不自动开始）：可选方向见 `REPORT.md` S5.6 —— ① 真实 DeepSeek 账号登录闭环实验（InPrivate → 捕获 → 校验 → 保存 → Refresh → Clear，不提交真实 token）；② 真实账号数据与轮询/失败退避实验；③ 多 DPI/多屏、TaskbarCreated 与 IME 独立录制；④ 如继续数据层，先处置 Core 里未接线的 C# raw parser（删除或纳入对等验证/接线）。具体选哪个由 owner 指定；仍不改 `main` 或发布线。
+5. **未验证/残余不因收尾消失**：真实账号登录 UNVERIFIED、真实凭据 live 数据未在 Avalonia 壳验收、IME 独立录制缺失、多 DPI/多屏与 TaskbarCreated 未实机、周期轮询/退避/更新检查/本地 usage/清理 helper 未实现；S12 1px 灵敏度与次要状态覆盖限界见 `REPORT.md` S5.4 与 S12「已知限制 / 残余」。这些是实验事实，不阻断「仅实验」结论，也不表示产品化已通过。
 
 ## 8. 本轮安全/隔离说明
 
@@ -225,23 +225,25 @@ python spike/avalonia/evidence/s4/tools/capture_ime_manual.py --timeout 240
 
 ---
 
-## 13. S5 结论与交接记录（2027-01-02，PASS / 条件 Go）
+## 13. S5 结论与交接记录（2027-01-02，PASS / Go（仅实验））
 
-- **最终结论**：**条件 Go**。Avalonia 12.2.2 / .NET 10 壳通过 S0–S4 与 S12 的全部实验验收，可作 v2 候选进入产品化规划；但发布形态/体积（S4 JSON 十进制：fw 30.82 MB = 29.39 MiB、sc-single 146.82 MB = 140.02 MiB、sc-trim NETSDK1175 失败；S3 MiB 基线 27.65/97.67/37.55）、真实账号登录、真实凭据 live 数据、周期轮询与更新/本地 usage、身份迁移、多 DPI/IME 独立证据、清理 helper 与发布/CI 工程尚未闭环。**不批准现在切主线、替换发布资产或发版。**
+- **最终结论**：**Go（仅实验；不进入产品化）**。Avalonia 12.2.2 / .NET 10 壳通过 S0–S4 与 S12 的全部实验验收；owner 明确「这个版本只做实验，我不限制体积和运行内存上限。」因此不启动产品化、不切发布线，体积/运行内存/trim/AOT 不再作为实验门槛。**本结论不批准切主线、替换发布资产或发版。**
 - **阶段汇总**：S0 PASS、S1 PASS、S2 PASS、S3 PASS、S4 PASS（视觉缺陷经 S12 修复复核）、S12 PASS、S5 PASS；逐项证据与边界见 `REPORT.md` S5.1–S5.4 与文末证据索引。实验成功标准中，S0–S3 全绿；S4 的 IME 按 owner 实测记 PASS（证据等级：owner 自述 + 修复前日志，无独立录制）；WebView2 PoC 通道 PASS，真实账号登录 UNVERIFIED（S4 原始验收仅要求 PoC，因此 PoC 记 PASS，但不等于产品登录验收）。
-- **测量对照（不同分支/日期，仅读数量级；详见 REPORT S5.3）**：Tauri 1.0.4 基线约 7.2 MB、10 进程、空闲 147–205 MB；Slint 2026-11-21 记录约 25.0 MB、1 进程、空闲 81–82 MB / 面板后约 122 MB；Avalonia S3 无登录宿主 fw 27.65 MiB、sc-trim 37.55 MiB（带 IL2026），S4 当前 fw 29.39 MiB（30.82 MB）、sc-single 140.02 MiB（146.82 MB）、trim 失败；S3 构建实测托盘就绪 0.698 s（Release fw，n=5）、空闲 43.2 MB / 面板打开 108.4 MB（private working set，n=3）、稳定态 1 进程。**内存是正收益；启动有实测但缺 Tauri/Slint 对照；S4 当前构建未复测内存/启动；体积是负收益。**非同时段受控基准。
-- **后端重复实现（复核发现，已入报告/计划）**：Core 从 S3 起已有 `KimiQuotaParser.cs`（526 行）与 `DeepSeekParser.cs`（803 行）两份 raw payload 解析移植，共 59 个解析测试；live 路径只用 `ProbeClient → ProbeJson`，raw parsers 仅测试引用、未接线。产品化计划已改为 P0.2 先决定删除或纳入对等验证/接线，不能声称“只移植了格式化/布局”，也不能双事实源并存。
-- **交付物**：`spike/avalonia/REPORT.md`（S5 最终汇总与三方对照）、`spike/avalonia/PRODUCTIZATION.md`（条件 Go 产品化计划草案 P0–P4，仅规划未实施）、`spike/avalonia/evidence/s5/README.md`（收尾验证记录）、本文件。S5 未改产品代码、`main`、版本载体、`release.yml`、issue 模板或 `../quota-tray-slint`。
+- **测量对照（不同分支/日期，仅读数量级；详见 REPORT S5.3）**：Tauri 1.0.4 基线约 7.2 MB、10 进程、空闲 147–205 MB；Slint 2026-11-21 记录约 25.0 MB、1 进程、空闲 81–82 MB / 面板后约 122 MB；Avalonia S3 无登录宿主 fw 27.65 MiB、sc-trim 37.55 MiB（带 IL2026），S4 当前 fw 29.39 MiB（30.82 MB）、sc-single 140.02 MiB（146.82 MB）、trim 失败；S3 构建实测托盘就绪 0.698 s（Release fw，n=5）、空闲 43.2 MB / 面板打开 108.4 MB（private working set，n=3）、稳定态 1 进程。**owner 未设体积/内存上限，这些是观测记录而非门槛；启动有实测但缺 Tauri/Slint 对照；S4 当前构建未复测内存/启动。**非同时段受控基准。
+- **后端重复实现（复核发现，已记录）**：Core 从 S3 起已有 `KimiQuotaParser.cs`（526 行）与 `DeepSeekParser.cs`（803 行）两份 raw payload 解析移植，共 59 个解析测试；live 路径只用 `ProbeClient → ProbeJson`，raw parsers 仅测试引用、未接线。当前仅实验不因此阻断；若继续数据层实验或未来产品化，需先决定删除或纳入对等验证/接线，不能双事实源并存。
+- **交付物**：`spike/avalonia/REPORT.md`（S5 最终汇总与三方对照）、`spike/avalonia/PRODUCTIZATION.md`（原产品化计划草案，**已按 owner 决定暂缓、仅归档**）、`spike/avalonia/evidence/s5/README.md`（收尾验证记录）、本文件。S5 未改产品代码、`main`、版本载体、`release.yml`、issue 模板或 `../quota-tray-slint`。
 - **S5 收尾验证**：在当前代码状态（`7faefd8`）复跑 build **0 warning / 0 error**、Core **249 passed**、App **46 passed**、四项目 `restore --locked-mode` 通过；S12 离线复验写入 `.shots/s5/`，final **PASS**（38/38 数字、42/42 标签、12/12 all-three、36 张标注图）、baseline 仍 **FAIL**（14/14 数字、28/28 标签）；tracked 的 S4/S12 证据未覆盖。命令与结果见 `evidence/s5/README.md`。
-- **独立复核**：首轮 Request Changes（1 High + 3 Medium + 5 Low + 1 Nit）已全部核对并修复；复审结果见 §13.1。
-- **owner 决策 / 下一步**：见 §7。P0 先做发布形态/登录宿主拆分、后端路线两个限定 spike，另加身份迁移 ADR；G0.1–G0.3 有证据且 G0.4 owner 同意才进入下一阶段；P0 kill criteria 成立则保持 Tauri（条件 No-Go）。不自动进入 P1。
+- **独立复核**：首轮 Request Changes（1 High + 3 Medium + 5 Low + 1 Nit）已全部核对并修复；复审 Approve；owner 决定后的文档修订复核见 §13.1。
+- **owner 决策 / 下一步**：owner 已决定本版本只做实验、不限制体积和运行内存上限；无待批的产品化/P0 动作，`PRODUCTIZATION.md` 暂缓，不进入产品化/发布。若继续实验，由 owner 从 `REPORT.md` S5.6 的可选方向中指定（不自动启动）。见 §7。
 
 ### 13.1 独立复核结果
 
 - **审查员**：`s5-reviewer`（只读 subagent，`dsh-opencode-go/deepseek-v4.1-flash`，effort=max，加载 `code-review`，证伪导向）；未修改文件。任务板 `task-1`。
 - **首轮：Request Changes** — Critical 0 / High 1 / Medium 3 / Low 5 / Nit 1（High：Core 已有 C# 移植的 raw payload parsers 1,329 行/59 测试未接线，产品化计划误述后端现状；Medium：S3 MiB 与 S4 MB 混用导致增量错误、S3/S4 内存启动口径未区分、AOT 漏项；其余为启动表述、P2/P3 门禁不一致、提交前状态/占位、G0 门禁不一致、残余漏列与版本归属 Nit）。
 - **处理**：全部 10 条已核对并修复；完整逐条记录见 `REPORT.md` S5.8。关键数字已改为同口径增量（fw +1.74 MiB / +1.83 MB、sc-single +42.35 MiB / +44.41 MB）；AOT 已纳入 P0.1/G0.1；raw parser 已写入后端现状与 P0.2 处置要求。
-- **复审：Approve**。`s5-reviewer` 只读复核确认首轮 10 条全部 Closed，未发现新矛盾或事实错误；仅提一条非阻塞 Nit（fw 增量按显示值差 +1.74 MiB、按未舍入原始字节差约 1.745 MiB），已采纳并改措辞/加原始字节说明。完整记录见 `REPORT.md` S5.8；交付物已在本次提交中，提交/推送为 lead 收尾动作。
+- **复审：Approve**。`s5-reviewer` 只读复核确认首轮 10 条全部 Closed，未发现新矛盾或事实错误；仅提一条非阻塞 Nit（fw 增量按显示值差 +1.74 MiB、按未舍入原始字节差约 1.745 MiB），已采纳并改措辞/加原始字节说明。完整记录见 `REPORT.md` S5.8；交付物已提交（`2f95a8b`）。
+- **owner 决定后的修订（2027-01-02）**：owner 明确本版本只做实验、不限制体积和运行内存上限；已把结论改为 Go（仅实验）、移除体积/内存/trim/AOT 门槛并暂缓 `PRODUCTIZATION.md`。
+- **修订复核：Approve**。`s5-reviewer` 独立只读复核确认：活跃结论统一、无旧门槛/条件 Go/P0 残留、原始测量/证据/历史审查/原计划未被不当改写、无误称产品化获批；仅 4 条非阻塞措辞 Nit（已全部采纳，详见 `REPORT.md` S5.8.1）。
 
 ---
 

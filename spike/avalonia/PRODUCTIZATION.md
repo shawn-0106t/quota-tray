@@ -1,10 +1,10 @@
-# Quota Tray v2（Avalonia 壳）产品化计划草案
+# Quota Tray v2（Avalonia 壳）产品化计划草案（已暂缓）
 
-> 状态：**草案，2027-01-02 随 S5「条件 Go」产出**。本文件只是后续产品化阶段的入口与门禁，不在本实验实施，不修改 `main`、版本载体或发布线。
+> **当前状态：暂缓、仅归档，不执行（owner 决定，2027-01-02）。** owner 明确：「这个版本只做实验，我不限制体积和运行内存上限。」因此 S5 结论为 **Go（仅实验）**，不进入产品化；本文件不再是 S5 的放行门禁，不启动 P0–P4，不改 `main`、版本载体或发布线。
+>
+> 本文件原随 S5「条件 Go」产出，以下内容仅作为**未来若 owner 重新考虑 v2 产品化时**的参考；届时需由 owner 重新确认目标、发布约束与预算并重新启用，不能把本文件当作已批准的实施计划或当前待办。
 >
 > 输入：`REPORT.md` S5、`HANDOFF.md` 原始实验计划、`main` 的 `PLAN.md` 与 `AGENTS.md` 的 Critical traps、Slint 实验线 2026-11-21 的现场教训。S5 的证据口径与未验证项以 `REPORT.md` 为准。
->
-> 进入条件：owner 先就 `REPORT.md` S5.6 的四个决策点拍板，并批准先做 P0。**P0 任一 kill criterion 成立，就保持 Tauri（条件 No-Go），不把本文件当作已批准的实施计划。**
 
 ## 1. 目标、优先级与边界
 
@@ -17,7 +17,7 @@
   - 不把 PoC 的 probe 捕获说成真实登录闭环，不把 fixture 状态说成真实账号验收。
 - **事实源**：行为合同以当前 `PLAN.md`、`docs/SPEC.md`、`docs/traps/` 与已发布 Tauri 为准；实验的 `REPORT.md` 只决定「Avalonia 是否值得继续」，不覆盖产品合同。
 
-## 2. 放行门禁总表
+## 2. 放行门禁总表（未来产品化参考；当前不适用）
 
 ### 2.1 P0（是否投入产品化实施）
 
@@ -26,7 +26,7 @@
 | G0.1 发布形态 | 登录宿主不再把 WinForms/WebView2 拖进主壳；主壳恢复可用的 `sc-trim`（或 owner 明确接受另一形态），清掉可避免的 trim 警告；测得 fw / sc-single / sc-trim 载荷、启动、内存；完成单文件/AOT 评估（AOT 最小实验或书面不采用理由）；owner 书面接受运行时前提与体积预算 | 新分支的 P0 报告、publish 实测 JSON、AOT 结论 |
 | G0.2 后端路线 | 对比「共享 Rust core（进程内/FFI）」与「常驻或短命 helper」，选一个；先处置 Core 已有 C# raw parser（1,329 行 / 59 测试、未接线）；明确不采用纯 C# 重写 1.5 万行业务，除非另有两个方案均被证伪的证据；给出接口/错误/构建/打包取舍 | 后端 ADR + raw parser 处置记录 + spike 证据（fixture 输出对照、启动/内存/包体） |
 | G0.3 身份与迁移原则 | 写清 v2 切发布时如何取得 `QuotaTray.SingleInstance`、`QuotaTray` 自启值、`%APPDATA%\QuotaTray` 与 `shared` 凭据；旧 Tauri 退出、一次性导入、共存/回滚策略；beta 阶段是否继续用隔离身份 | 身份迁移 ADR（先设计，不在 P0 对真实用户目录实施） |
-| G0.4 owner 决策 | 对 `REPORT.md` S5.6 给出决定：是否继续、可接受的发布形态/体积、真实登录与 DPI/IME 的放行位置、后端路线偏好 | 决策记录（可写在后续阶段 PLAN） |
+| G0.4 owner 决策 | 若未来重新启动产品化：由 owner 明确是否继续、可接受的发布形态/体积、真实登录与 DPI/IME 的放行位置、后端路线偏好 | 决策记录（可写在后续阶段 PLAN） |
 
 **P0 的停止条件（满足任一即保持 Tauri / 条件 No-Go）**：
 
@@ -174,7 +174,9 @@
 | 现场证据补不齐（DPI/IME/TaskbarCreated） | 只在大屏 225% 或合成输入下通过 | 加入 beta 准入门禁；明确未覆盖环境，不用自动化截图冒充人工 IME |
 | 发布/CI 工程遗漏 | 只在本地 `dotnet build` 绿、release 资产缺失/版本不一致 | P4 清单 + draft release 演练；CI 进 branch protection 后才宣布就绪 |
 
-## 9. 建议的下一轮工作单（若 owner 批准）
+## 9. 原建议的下一轮工作单（当前不执行；若未来 owner 重启产品化）
+
+> 以下均未启动；当前版本只做实验，不执行本节。
 
 1. 开新分支/新计划（不复用实验分支做产品实现），冻结 `main` 当前基线并在 P0 报告中记录。
 2. P0.1：拆登录宿主（先做独立 exe + 主壳移除 WinForms/WebView2 引用），跑三种 publish 与登录 probe；如包体/运行时仍不理想，再做纯 Win32/COM 宿主 spike。
