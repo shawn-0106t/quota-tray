@@ -2,7 +2,7 @@
 
 > 基线：`main` @ `a06147d`（v1.0.13）。实验分支：`spike/avalonia-demo`，worktree `../quota-tray-avalonia`。计划全文见 `HANDOFF.md`。
 >
-> **2027-01-02 更新（继续执行）**：S0、S1、**S2、S3 均为 PASS**。S4 尚未开始（按计划需 owner 明确同意）；S5 尚未做最终 Go/No-Go 汇总。本报告只记录可复现证据；未验证项逐项标注。
+> **2027-01-02 更新（继续执行）**：S0、S1、**S2、S3 均为 PASS**。S4 尚未开始：owner 已明确选择“更新 HANDOFF，将在新的对话中开启 S4”，本轮不启动；S5 尚未做最终 Go/No-Go 汇总。本报告只记录可复现证据；未验证项逐项标注。
 >
 > 主工作区 `main` 在本轮期间由外部 PR #91 前进到 `2447639`（CodeQL 配置）；本实验分支基于 `a06147d`，未改 `main` 产品文件、版本载体、发布线或 `../quota-tray-slint`。
 
@@ -171,7 +171,7 @@ PYTHONUTF8=1 python spike/avalonia/evidence/s3/tools/measure_resources.py
 
 ## S4 / S5 状态
 
-- **S4 未开始**。按计划，S4 的次窗口（设置/Skills/主题即时切换）与两项高风险面（中文 IME、WebView2 登录宿主）必须等 S1–S3 通过且 **owner 明确同意** 后再做；本轮不启动。S4 的本地数据清理 helper 明确不在实验范围。
+- **S4 未开始**。按计划，S4 的次窗口（设置/Skills/主题即时切换）与两项高风险面（中文 IME、WebView2 登录宿主）必须等 S1–S3 通过且 **owner 明确同意** 后再做；owner 已决定在本轮结束后于**新对话**中开启 S4（本轮不启动），启动清单见 `HANDOFF.md` §10。S4 的本地数据清理 helper 明确不在实验范围。
 - **S5 尚未完成**。当前只到 S3 通过后的「条件评估」：
   - 正面：S0/S1/S2/S3 全绿；视觉、动效、窗几何、托盘/菜单/失焦/单实例/夹取可复现；真实探针接入与失败语义有测试与隔离实跑；内存/启动优于 Tauri；单进程、无 WebView2 主壳。
   - 负面/条件：单文件自包含体积明显重于 Tauri 和 Slint（trim 后仍 37.55 MB 且有 IL2026）；S4 的 IME 与 WebView2 登录宿主尚未验证；多 DPI/多屏、运行时主题切换、系统托盘固定图标点击/TaskbarCreated 未实测。

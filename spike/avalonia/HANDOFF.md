@@ -1,10 +1,10 @@
 # HANDOFF — Avalonia 实验分支（`spike/avalonia-demo`）
 
-> **状态：2027-01-02 继续执行后，S0、S1、S2、S3 全部 PASS。S4（设置/Skills/运行时主题切换/中文 IME/WebView2 登录宿主）尚未开始，按计划需 owner 明确同意；S5（最终 Go/No-Go）未完成。** 本文件是当前分支的交接入口；原始实验计划全文保留在下方「原始实验计划」。所有实验产物已落盘并提交到分支，分支已推送 `origin/spike/avalonia-demo`（本轮提交记录见 `git log --oneline a06147d..HEAD`）。
+> **状态：2027-01-02 继续执行后，S0、S1、S2、S3 全部 PASS；当前提交 `d7237a3` 已推送 `origin/spike/avalonia-demo`，worktree 干净。S4（设置/Skills/运行时主题切换/中文 IME/WebView2 登录宿主）尚未开始——owner 已明确选择“更新 HANDOFF，将在新的对话中开启 S4”，本轮不启动；S5（最终 Go/No-Go）未完成。** 本文件是当前分支的交接入口；原始实验计划全文保留在下方「原始实验计划」。下一对话从 §7 和 §10 开始。
 
 ## 1. 一句话现状
 
-**S0 骨架、S1 面板、S2 壳行为、S3 真实数据接入与资源测量均已完成并通过；S4 等 owner 明确同意后再启动。** 分支现在有一个可真实托盘常驻、带 188px 自定义菜单、失焦自动隐藏、300ms guard、单实例、PLAN §3.6 tab 动效、工作区夹取与内部滚动、底部右下锚定的 424 宽面板；数据默认走现有 `QuotaTray.exe --test-fetch/--test-deepseek` 探针，S1 样例保留给截图。当前只在主屏 225% 做了完整实测。
+**S0 骨架、S1 面板、S2 壳行为、S3 真实数据接入与资源测量均已完成并通过；S4 尚未开始，owner 将在新的对话中开启（本轮只更新 HANDOFF）。** 分支现在有一个可真实托盘常驻、带 188px 自定义菜单、失焦自动隐藏、300ms guard、单实例、PLAN §3.6 tab 动效、工作区夹取与内部滚动、底部右下锚定的 424 宽面板；数据默认走现有 `QuotaTray.exe --test-fetch/--test-deepseek` 探针，S1 样例保留给截图。当前只在主屏 225% 做了完整实测。
 
 ## 2. 分支、提交与工作区
 
@@ -14,6 +14,7 @@
 | 分支 | `spike/avalonia-demo`，已推送 `origin/spike/avalonia-demo` |
 | 基点 | `main` @ `a06147d`（未改 `main`、未改 `../quota-tray-slint`） |
 | 外部变化 | 主工作区 `main` 已由外部 PR #91 到 `2447639`（CodeQL 配置）；不属本实验改动，本分支未合并/未触碰其产品文件 |
+| 当前提交 | `d7237a3 spike(avalonia): complete S2 shell and S3 live probe integration`；与 `origin/spike/avalonia-demo` 同步，工作树干净（2027-01-02 收尾时） |
 | 本轮新增 | S2 壳实现（`Platform/TrayIconHost.cs`、`ScreenPlacement.cs`、`Motion.cs`、`DebugLog.cs`、`Views/MenuWindow.*`、`AppController.cs`、`MainWindow` 重构）、S3 映射与探针接入（`Models/PanelDataFactory.cs`、Core ProjectReference、删除旧 `QuotaLayout.cs`/`TextFormat.cs`）、31 条 App 单测、FixtureProbe 与全部 S2/S3 证据脚本/截图/数据 |
 | 当前可运行内容 | `dotnet build avalonia` → 0 warning / 0 error；`dotnet run --project avalonia` 默认以托盘常驻启动（live 模式） |
 
@@ -25,7 +26,7 @@
 | S1 面板 POC | **PASS** | Tokens Light/Dark、Kimi/DeepSeek 全状态、424 宽测高窗、368 卡片/12 圆角/阴影/DWM 禁圆角、右下锚定、17 张截图与几何/token 实测 | 仅主屏 225%；S2 重构后 7 个浅色样例状态高度 diff=0 |
 | S2 壳行为 | **PASS** | Win32 `Shell_NotifyIconW` 托盘（真实左/右键）、188px 菜单（Open/Refresh/Exit 可用，Settings/Skills 禁用占位）、单实例、失焦隐藏、300ms guard、WM_CLOSE 仅隐藏、显隐动画、tab 200/167ms 动效、夹取 + 内部滚动、footer 动作 | 100/150/200% DPI、多屏混合 DPI、运行时缩放、TaskbarCreated 实机、Esc/Taskbar 固定图标点击未实测；`prefers-reduced-motion` 未实现；Settings/Skills 窗留给 S4 |
 | S3 真实数据与测量 | **PASS** | Core 探针接入主 app；Kimi/DeepSeek 映射；隐藏真实 Kimi 无数据的 cache/decode/CLI 块；失败/未配置/last-good/漂移文案；真实 tooltip；FixtureProbe；Core 196 + App 31 单测；冷启动/内存/发布体积实测 | 未用真实账号凭证跑有数据状态（只用隔离真实探针无凭据 + 惰性 fixtures）；无定时轮询/缓存/更新检查；trim 有 IL2026、未做生产级硬化；AOT 未尝试 |
-| S4 次窗口/高风险面 | **未开始** | — | **需 owner 明确同意**：设置/Skills 窗、主题即时切换、中文 IME 手工输入、WebView2 登录宿主 PoC（只证明能开 + 能捕获候选 + 不发 IPC，不集成真实 token）；本地数据清理 helper 明确不在实验范围 |
+| S4 次窗口/高风险面 | **未开始（owner 将在新对话开启）** | — | 设置/Skills 窗、主题即时切换、中文 IME 手工输入、WebView2 登录宿主 PoC（只证明能开 + 能捕获候选 + 不发 IPC，不集成真实 token）；本地数据清理 helper 明确不在实验范围。启动清单见 §10 |
 | S5 结论 | **未完成** | 仅给出「条件 Go（进入 S4）」的初步判断 | 需 S4 的 IME/WebView2 结论 + owner 对发布体积（fw 依赖 .NET 10 / 自包含 37.55–97.67 MB）的决策后，才能给最终 Go/No-Go |
 
 ## 4. 关键证据在哪里
@@ -83,17 +84,12 @@ python spike/avalonia/evidence/s3/tools/measure_resources.py
 
 - 托盘自动化说明：实验图标在 Windows 11 溢出面板里；`tray_controls.open_overflow` 用 `Shell_NotifyIconGetRect` 打开溢出，再按紫色双条像素定位图标做真实鼠标点击，不会去点子任务栏上生产版的固定图标。
 
-## 7. 继续时的第一步（待 owner 决定）
+## 7. 继续时的第一步（新对话开启 S4）
 
-1. 先读 `REPORT.md`、`evidence/s2/tray-interactions.json`、`motion.json`、`evidence/s3/live-states.json`、`resources.json`，确认状态；当前分支应在 `spike/avalonia-demo`、worktree `../quota-tray-avalonia`。
-2. **S4 需 owner 明确同意后才启动**，不要默认开始。若获同意：
-   - 设置窗（404 宽、内容高+56、居中、90% 工作区上限、卡片内滚动、标题栏固定）：Theme / Refresh interval / Auto-start 三行 + `Save settings`；只写隔离目录 `%APPDATA%\QuotaTray-Avalonia\settings.json`（字段名与现版 `settings.json` 兼容）；**中文 IME 在手工粘贴输入框实测（必过项）**。
-   - Skills 窗（404×520 + 滚动，只读三根根目录；可按 `skills.rs` 简化，时间紧可作为可选）。
-   - 主题即时切换：四个窗口随系统 Light/Dark；可同时验证 Windows 运行时切换。
-   - WebView2 登录 PoC：独立宿主窗/子进程 + `Microsoft.Web.WebView2`，复用 InPrivate、同源 Bearer、取消导航捕获、不发 IPC 的约束；只证明「能打开 + 能捕获一个候选 + 不发 IPC」，不提交真实 token、不集成完整登录保存；必要时再向 owner 申请。
-   - S4 不做本地数据清理 helper（明确非目标）。
-3. 若 S4 通过，再做 S5：更新 `REPORT.md` 总表 + Go/No-Go；若 Go 另写产品化计划（后端路线、身份迁移、版本/发布/清理 helper、单文件与 trim/AOT 硬化）；若 No-Go/条件 Go 写明原因。**不要在本实验里改 `main`、版本载体或发布线。**
-4. 如果 owner 决定不再继续 S4：直接做 S5 汇总，按现有 S0–S3 证据给出 No-Go/条件 Go（不要声称 S4 已通过）。
+1. **Owner 的决定（2027-01-02）**：本轮只更新 HANDOFF，S4 将在**新的对话**中开启。新对话开场可直接说「继续 Avalonia 实验 S4」，先读本文件 + `REPORT.md` + `evidence/s2/tray-interactions.json`、`motion.json`、`evidence/s3/live-states.json`、`resources.json`，确认状态；当前分支应在 `spike/avalonia-demo`、worktree `../quota-tray-avalonia`、提交 `d7237a3` 或其后提交。
+2. 开新的 S4 对话前先核对：`git status -sb`（应干净且与 origin 同步）、`git log --oneline -3`、`dotnet build avalonia`、`dotnet test avalonia/QuotaTray.Avalonia.Core.Tests`、`dotnet test avalonia/QuotaTray.Avalonia.Tests`。基线应为 **Core 196 + App 31 passed**。
+3. **S4 实施顺序、挂点与验收要点见 §10**；S4 通过后再做 S5（更新 `REPORT.md` 总表 + Go/No-Go，若 Go 另写产品化计划）。**不要在本实验里改 `main`、版本载体或发布线。**
+4. 如果新对话中 owner 改变主意不做 S4：直接做 S5 汇总，按现有 S0–S3 证据给出 No-Go/条件 Go，并写明 S4 未做原因（不要声称 S4 已通过）。
 
 ## 8. 本轮安全/隔离说明
 
@@ -108,6 +104,41 @@ python spike/avalonia/evidence/s3/tools/measure_resources.py
 - 截图背景由 `spike/avalonia/tools/backdrop_low.py`（普通非置顶纯色窗，留出任务栏）或 S1 的 `evidence/s1/tools/backdrop.py` 提供；`.shots/` 为 gitignored 临时产物，不入库。
 - `artifacts/`（publish 产物）、`bin/`、`obj/` 均被 `.gitignore` 忽略；`packages.lock.json` 只提交正常 restore 状态（RID-less；`dotnet restore --locked-mode` 对 app/Core/Tests 均通过）。注意 `dotnet publish -r win-x64` 会按 RID 改写 app/Core 锁文件（trim 还会加入 `Microsoft.NET.ILLink.Tasks`）；复跑 publish 后用 `git restore avalonia/packages.lock.json avalonia/QuotaTray.Avalonia.Core/packages.lock.json` 还原，不要把 RID/ILLink 改写带进正常构建的锁文件；`-p:RestorePackagesWithLockFile=false` 不能与已有锁文件并用（NU1005）。
 - 未新增 `.github/workflows/ci-avalonia.yml`（计划中可选）；本轮没有从 CI runner 跑 Avalonia 构建/测试。
+
+## 10. S4 新对话启动清单（2027-01-02 交接）
+
+> Owner 已决定：本轮不启动 S4，在**新对话**中开启。S4 范围与验收以本文件下方原始计划的「S4」段为准；以下是当前代码的具体落点与交接提示。
+
+### 10.1 先核对基线
+
+- worktree `../quota-tray-avalonia`、分支 `spike/avalonia-demo`，`git status -sb` 干净、与 `origin` 同步；最新提交 `d7237a3`（若新对话中已有新提交，以 `git log` 为准）。
+- `dotnet build avalonia`（0 warning / 0 error）、`dotnet test avalonia/QuotaTray.Avalonia.Core.Tests`（196）、`dotnet test avalonia/QuotaTray.Avalonia.Tests`（31）。`dotnet restore` 用正常 RID-less 锁文件；`--locked-mode` 对 app/Core/Tests 应通过。
+- 当前 app 结构：`App.axaml.cs`（主题在启动时一次性设置、创建 MainWindow/MenuWindow/AppController；**不设 `desktop.MainWindow`**，`ShutdownMode=OnExplicitShutdown`）、`AppController.cs`（托盘 + 菜单 + live 刷新循环）、`MainWindow.axaml(.cs)`（面板、动效、尺寸/夹取）、`MenuWindow.axaml(.cs)`（188px 菜单，Settings/Skills 目前是禁用占位）、`Models/PanelDataFactory.cs`、`QuotaTray.Avalonia.Core`（196 测试的纯逻辑库）、`QuotaTray.Avalonia.Tests`（31 测试）。
+
+### 10.2 S4 要做的四件事（按风险/依赖排序）
+
+1. **设置窗（404 宽）**：
+   - 视觉/几何按原始计划：404 宽、透明留白 28、卡片 12 圆角/1px hair/阴影、内容高 + 56、工作区居中、窗口高不超过工作区 90%、卡片内滚动且标题栏固定；同样 `DwmSetWindowAttribute(33, 1)`。可抽公共窗口壳/样式，避免破坏现有面板。
+   - 三行设置：Theme（system/light/dark）、Refresh interval、Auto-start + `Save settings`。保存**只写隔离目录** `%APPDATA%\QuotaTray-Avalonia\settings.json`（可加环境变量覆盖测试目录；字段名与现版 `settings.json` 兼容，便于未来迁移）；重启读回。**绝不写真实 `%APPDATA%\QuotaTray` / HKCU Run**；不要接真实自启注册表。
+   - 计划要求的「手工粘贴输入框」用于 **中文 IME 实测**：按计划加入一个可输入的文本框（可只做测试粘贴框、不保存真实凭证，或保存到隔离测试文件且明确标注试验用途）；必须由 owner/人工在真实输入法下实测中文候选、上屏、删除、Esc 取消，截图/录屏与文字记录证据。**不要把真实 token 提交/写进 repo。**
+2. **Skills 窗（404×520，按时间可作可选项）**：只读三根目录并展示；规则参考 `src-tauri/src/skills.rs` / `quota-core::skills`，当前仓库有省事实现可参考。不要写任何 Kimi 配置。
+3. **主题即时切换**：当前 `App.OnFrameworkInitializationCompleted` 仅启动时按 `options.Theme` 设 `RequestedThemeVariant`；S4 需让四个窗口随系统 Light/Dark 运行时切换（先核实 Avalonia 12 的 `PlatformSettings`/主题变更事件，是否需要订阅 `ColorValuesChanged` 并更新 `RequestedThemeVariant`；现有 Tokens 用 `ThemeDictionaries` + `DynamicResource`，应可直接切换）。记录运行时切换实测结果。
+4. **WebView2 登录 PoC（高风险）**：
+   - 用 `Microsoft.Web.WebView2` NuGet（先查本机缓存/确认版本），宿主可为独立 Win32/WinForms 子进程或 Avalonia `NativeControlHost`；参考 `src-tauri/src/login.rs` 的 InPrivate、同源 `/api/v0/users/current` Bearer 候选、取消导航捕获、版本头、`x-app-version`/usage base 学习与「不发 IPC」；PoC **不要求完整保存/验证/清理登录集成**。
+   - 必须有：能打开 console、能在不侵入页面的前提下捕获一个候选（或用自有 hook 合成 sender 证明通道，同时说明真人登录未测部分）、登录窗无 Tauri IPC/不把 token 写入 repo/日志。
+   - 真实账号登录需要 owner 手动参与；若本轮无法完成真人登录，如实标 `UNVERIFIED`，不要把合成 sender 说成真人登录通过。
+
+### 10.3 现有代码挂点/约束（避免踩坑）
+
+- **打开子窗口与失焦抑制**：`MainWindow.SetChildWindowOpen(true)` 已预留（S2/S3 未使用）；打开设置/Skills 前调用 true、关闭后 false。主窗 `Deactivated` 现在会直接 `HidePanel()`；请参考 `src-tauri/src/panel.rs::collapse_after_settings_close` 的 150ms 收尾逻辑，子窗关闭后按需隐藏/保留面板。子窗自己的失焦/Esc/Alt+F4 行为按 PLAN §4/§7 参考实现。
+- **菜单/页脚接线**：`MenuWindow` 的 `SettingsItem`、`SkillsItem` 目前只有禁用样式；启用并加事件（`SettingsRequested`/`SkillsRequested`）。`MainWindow` 的 `SettingsAction` 目前占位（无事件）；其余页脚 Console/Refresh/Exit 已接好。`AppController` 持有两窗口，可新增打开/关闭与 `_suppressAutoHide` 协调。
+- **窗口主题**：`MenuWindow`/`MainWindow` 的卡片颜色用 `DynamicResource`；新窗口请沿用 `Styles.axaml` 的 tokens/类。不要写死 hex。
+- **托盘/菜单自动化**：`spike/avalonia/tools/tray_controls.py` 的 `open_overflow`/`accent_center` 针对紫色双条图标与当前 225% 屏（右工作区 2880×1692）；新窗口截图可复用 `backdrop_low.py`；`verify_tray.py`/`verify_motion.py` 可作为点击/断言写法参考。
+- **调试参数**：`--show`、`--no-autohide`、`--source sample|live`、`--theme`、`--tab`、样例状态、`--report` 仅在 DEBUG 生效；`--report` 隐含 `--show --no-autohide`。Release 忽略参数。`QUOTA_TRAY_AVALONIA_LOG` 仅在 DEBUG 生效，不记录凭据/token。所有这些都不应被新代码破坏。
+- **单实例/探针**：`Program.Main` 在 Avalonia 前拿 `Mutex("QuotaTray.Avalonia.SingleInstance")`；`AppController` 在 live 模式用 `ProbeClient` 跑现有 `QuotaTray.exe --test-fetch/--test-deepseek`。S4 不要改单实例名、不要读真实凭证文件或真实 `%APPDATA%\QuotaTray` 设置；本地数据清理 helper 明确不做。
+- **面板尺寸/动效**：`RefreshNaturalLayout` 用第一次折叠 pane 测得的 `_cardChrome`（header/footer/边框）缓存，再按当前 pane 自然高与工作区夹取；窗口保持底部右下锚定。新窗口请复用已核对的几何/动效规则（`Platform/Motion.cs` 的 cubic-bezier、`ScreenPlacement.cs`、DWM 调用）。
+- **测试/证据**：新纯逻辑（settings 读写/隔离、主题映射、skills 解析等）加 App 测试；手动 IME/WebView2 证据写 `REPORT.md` 和 `spike/avalonia/evidence/s4/`（并更新 HANDOFF、提交推送）。截图/文档不要含真实账号数据或本机绝对路径。
+- **构建/锁文件**：`dotnet publish -r win-x64` 会改写 app/Core 的 `packages.lock.json`（trim 还会加 ILLink）；publish 后 `git restore` 还原锁文件。体积/trim 结论见 REPORT；若要产品化需要处理 trim IL2026、决定是否依赖 .NET 10 运行时，这些属 S5/产品化讨论，不在 S4 里顺手改发布线。
 
 ---
 
