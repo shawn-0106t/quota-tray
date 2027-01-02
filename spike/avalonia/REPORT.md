@@ -2,7 +2,7 @@
 
 > 基线：`main` @ `a06147d`（v1.0.13）。实验分支：`spike/avalonia-demo`，worktree `../quota-tray-avalonia`。计划全文见 `HANDOFF.md`。
 >
-> **2027-01-02 更新（S4 完成）**：S0、S1、S2、S3、**S4 均为 PASS**（S4 含 owner 手工中文 IME 实测与 WebView2 登录 PoC；真实账号登录未做，标 UNVERIFIED）。S5 的最终 Go/No-Go 汇总尚未完成。本报告只记录可复现证据；未验证项逐项标注。
+> **2027-01-02 更新（S4 功能/高风险面完成；视觉待修）**：S0、S1、S2、S3 为 PASS；**S4 功能/高风险面 PASS**（owner 手工中文 IME 实测通过；WebView2 登录 PoC 通道 PASS，真实账号登录未做、标 UNVERIFIED），但 **owner 随后肉眼自测发现 2 项视觉缺陷：面板大号数字底部被裁切、设置窗分段选项标签未居中**（详见文末「Owner 肉眼补充验收」与 `HANDOFF.md` §12）。自动化几何/像素断言与独立代码审查均未覆盖这两项；S4 视觉验收暂记「待修后复核」，S5 最终 Go/No-Go 汇总未做。本报告只记录可复现证据；未验证项逐项标注。
 >
 > 主工作区 `main` 在本轮期间由外部 PR #91 前进到 `2447639`（CodeQL 配置）；本实验分支基于 `a06147d`，未改 `main` 产品文件、版本载体、发布线或 `../quota-tray-slint`。
 
@@ -14,7 +14,7 @@
 | S1 面板 POC | **PASS** | 本文件「S1」、`evidence/s1/NOTES.md`、`evidence/s1/*.png` |
 | S2 壳行为 | **PASS** | `evidence/s2/tray-interactions.json`、`motion.json`、`*.png`；S2 回归（7 个样例状态高度差 0） |
 | S3 真实数据与测量 | **PASS** | `evidence/s3/live-states.json`、`refresh.json`、`resources.json`、`*.png`；Core 196 + App 31 单测 |
-| S4 次窗口/高风险面 | **PASS** | `evidence/s4/settings.json`、`skills.json`、`layout-clamp.json`、`theme.json`、`ime-manual.json`、`ime-automation.json`、`login.json`、`login-probe.json`、`windows.json` 与截图；Core 249 + App 36 单测 |
+| S4 次窗口/高风险面 | **PASS（功能/高风险面）；视觉待修** | `evidence/s4/settings.json`、`skills.json`、`layout-clamp.json`、`theme.json`、`ime-manual.json`、`ime-automation.json`、`login.json`、`login-probe.json`、`windows.json` 与截图；Core 249 + App 36 单测。**owner 肉眼发现 2 项视觉缺陷待修（数字底部裁切、设置窗分段标签未居中；见文末）** |
 | S5 结论 | 未完成 | 现仅给出「条件评估」结论，见文末 |
 
 ---
@@ -169,7 +169,7 @@ PYTHONUTF8=1 python spike/avalonia/evidence/s3/tools/measure_resources.py
 
 ---
 
-## S4 — 次窗口与高风险面（PASS）
+## S4 — 次窗口与高风险面（功能/高风险面 PASS；owner 肉眼发现 2 项视觉缺陷待修）
 
 > 2027-01-02：owner 明确要求继续 S4。设置窗、Skills 窗、运行时主题切换、中文 IME 手工实测与 WebView2 登录 PoC 全部完成；本地数据清理 helper 按计划不在实验范围。
 
@@ -245,12 +245,20 @@ S2/S3 回归复跑：`verify_motion.py`、`verify_tray.py`、`verify_live.py` �
 - 首轮审查同时指出：`--login-host`/WinForms 让 fw 运行时依赖新增 `Microsoft.WindowsDesktop.App`、trim 失败、发布体积需重测——已在「S4 体积影响」实测并记录。
 - **复审（修复后，只读）**：`s4-reviewer` 第二轮结论 **Approve**：首轮 9 项全部 Closed，无 Critical/High/Medium 回归；另提出 N-1 Low（`SwitchTab` 等高中断分支漏发 `TabChanged`，该分支下 ActiveTab 不落盘）、N-2 Nit（probe 等待循环与超时文案未包含 `_usageRequestSeen`，存在理论竞态）、N-3 Nit（HANDOFF 占位/状态与 REPORT「全部截图」措辞）。已修复 N-1（等高分枝补发 `TabChanged`）、N-2（等待与超时判定含 usage 标志并写入错误文本）、N-3（措辞改为「非裁切窗图」；提交后替换哈希并确认 worktree 干净）。修复后主审复跑：Build(Debug/Release/Tests rebuild) 0 warning、Core 249 + App 36、S4 七个脚本全部 PASS、S2/S3 回归 exit 0（其中 `verify_tray.py` 有一次启动时 `Shell_NotifyIconGetRect` 尚未就绪的既有脚本时序 flake，立即重跑 PASS；未改 S2 脚本）。
 
+### Owner 肉眼补充验收（2027-01-02，待修，未改代码）
+
+> Owner 在自己测试过程中肉眼发现，主审已核对源码与截图并记录到 `HANDOFF.md` §12；S4 功能/高风险面仍为 PASS，但视觉验收需修复后复核，S5 之前处理。
+
+1. **面板大号数字底部被裁切**：`evidence/s4/theme-light-panel.png`（及 `theme-*` 系列）里 “31 %” / “12 %” 等 `TextBlock.num` 数字底部像被水平切平（“3”/“2” 的底部弧线/overshoot 缺一截）；疑似 `Styles.axaml` 的 `num` / `num-placeholder` 照抄 CSS `line-height:1.05` 设了 `LineHeight=31.5`（FontSize 30），Avalonia/Skia 可能按行高/布局框裁剪字形 ink，而 Chromium 不会。`num-unit`、DeepSeek 余额（同 `num`）等也需检查。建议去掉/增大 `LineHeight` 或留出 padding 后对比截图，并重跑高度回归（pane 自然高可能变化）。
+2. **设置窗分段选项标签未居中**：`evidence/s4/settings-light.png` 的 Theme / Refresh interval 文字靠左；根因是 `SettingsWindow.axaml` 的 7 个 `TextBlock.seg-item` 没写居中，`Styles.axaml` 的 `seg-item` 也无 alignment setter，而面板 tab 明确写了 `HorizontalAlignment="Center" VerticalAlignment="Center"`。修法：给设置窗分段文字（或统一样式）加水平/垂直居中，重截浅/深主题并对照 Tauri 参考。
+3. **与 Tauri 一致的边界**：与 Tauri（WebView2/Chromium HTML/CSS）**逐像素完全一致**不是合理目标（排版引擎、字体 shaping/hinting/抗锯齿、`line-height` 语义、flex、`-webkit-line-clamp`、滚动条样式均不同，像素差异会长期存在；S1 已记录 ±1–2 DIP 容差）；但结构/几何/token/层级一致、肉眼无缺陷是可达到的。上述两项是**实现缺陷**而非引擎不可能，需在 S5 前修复，并把「肉眼视觉验收清单」（数字底缘、分段/按钮居中、行高与截断、滚动条、深浅主题对照）补进证据。
+
 ## S5 尚未完成
 
-- S5 的最终 Go/No-Go 汇总尚未做。S0–S4 全绿后的当前判断（待 S5 定稿）：
-  - 正面：S0–S4 全部 PASS；视觉/动效/窗口几何/托盘/菜单/Skills/设置持久化/运行时主题/中文 IME 手工实测/WebView2 登录通道均有可复现证据；内存/启动优于 Tauri；主壳单进程、无 WebView2。
-  - 条件/负面：**S4 引入 WinForms + WebView2 后，fw payload 30.82 MB 且需要 .NET Desktop Runtime（Microsoft.WindowsDesktop.App），sc-single 146.82 MB，sc-trim 因 NETSDK1175 失败**；登录宿主若不拆出，体积/trim 负收益比 S3 更明显。真实账号登录闭环未做人肉验证；IME 手工证据无独立录制；多 DPI/多屏等仍未实测。
-  - 结论：**条件 Go（进入 S5 汇总）**——S4 的 IME 与 WebView2 通道已给出明确 PASS，但最终 Go 仍需 owner 决定是否接受发布体积/运行时形态（或把登录宿主拆出主壳后重测 trim）并补齐真实登录与多 DPI 的现场验证。
+- S5 的最终 Go/No-Go 汇总尚未做。S0–S4 后的当前判断（待 S5 定稿）：
+  - 正面：S0–S3 全绿、S4 功能/高风险面 PASS；视觉/动效/窗口几何/托盘/菜单/Skills/设置持久化/运行时主题/中文 IME 手工实测/WebView2 登录通道均有可复现证据；内存/启动优于 Tauri；主壳单进程、无 WebView2。
+  - 条件/负面：**owner 肉眼发现 2 项 S4 视觉缺陷未修（数字底部裁切、设置窗分段标签未居中）**，需先修并补肉眼视觉验收；**S4 引入 WinForms + WebView2 后，fw payload 30.82 MB 且需要 .NET Desktop Runtime（Microsoft.WindowsDesktop.App），sc-single 146.82 MB，sc-trim 因 NETSDK1175 失败**；登录宿主若不拆出，体积/trim 负收益比 S3 更明显。真实账号登录闭环未做人肉验证；IME 手工证据无独立录制；多 DPI/多屏等仍未实测。
+  - 结论：**条件 Go（进入 S5 汇总）**——先修复并复核 S4 两项视觉缺陷；最终 Go 仍需 owner 决定是否接受发布体积/运行时形态（或把登录宿主拆出主壳后重测 trim）并补齐真实登录与多 DPI 的现场验证。
 
 ## 复现命令（worktree 根）
 

@@ -1,10 +1,10 @@
 # HANDOFF — Avalonia 实验分支（`spike/avalonia-demo`）
 
-> **状态：2027-01-02：S0、S1、S2、S3、**S4 全部 PASS**（S4 含 owner 手工中文 IME 实测通过；WebView2 登录 PoC 通道 PASS，真实账号登录未做、标 UNVERIFIED）；S4 代码与证据已提交并推送 `origin/spike/avalonia-demo`（提交哈希见 §2），worktree 干净。S5（最终 Go/No-Go 汇总）未完成，是唯一下一步。** 本文件是当前分支的交接入口；原始实验计划全文保留在下方「原始实验计划」。下一对话从 §7 和 §10 开始。
+> **状态：2027-01-02：S0、S1、S2、S3 PASS；S4 功能/高风险面 PASS（owner 手工中文 IME 实测通过；WebView2 登录 PoC 通道 PASS，真实账号登录未做、标 UNVERIFIED），但 owner 随后肉眼自测发现 **2 个视觉缺陷（面板数字底部被裁切、设置窗选项标签未居中，详见 §12）**——自动化几何/像素证据未覆盖，S4 视觉验收待修后复核，S5（最终 Go/No-Go）未开始，下一对话先处理 §12。** S4 代码与证据（`9ba75d0`）+ 文档（`c580fa7`）已推送 `origin/spike/avalonia-demo`；本次仅把 owner 发现记录进 HANDOFF/REPORT（另一次文档提交），未改代码。本文件是当前分支的交接入口；原始实验计划全文保留在下方「原始实验计划」。下一对话从 §7 和 §12 开始。
 
 ## 1. 一句话现状
 
-**S0 骨架、S1 面板、S2 壳行为、S3 真实数据接入与资源测量、S4 次窗口/高风险面均已完成并通过；S5 最终 Go/No-Go 汇总待做。** 分支现在有：可真实托盘常驻、188px 自定义菜单（Open/Refresh/Settings/Skills/Exit 全部可用）、失焦自动隐藏、300ms guard、单实例、tab 动效、夹取滚动、右下锚定 424 宽面板；设置窗（404 宽、内容测高、90% 上限、卡片滚动、固定标题与 Save 底栏、隔离 settings 持久化、中文 IME 实测通过）；只读 Kimi Skills 窗（404×520、懒加载/刷新）；四窗运行时跟随系统主题；WebView2 InPrivate 登录 PoC（`--login-host` 独立子进程，通道自检 PASS，真实登录 UNVERIFIED）。数据默认走 `QuotaTray.exe --test-fetch/--test-deepseek` 探针，S1 样例保留给截图。仍只在主屏 225% 做了完整实测。
+**S0 骨架、S1 面板、S2 壳行为、S3 真实数据接入与资源测量全部 PASS；S4 次窗口/高风险面功能上 PASS，但 owner 肉眼自测发现 2 个视觉缺陷（§12：数字底部裁切、设置窗分段标签未居中）待修，S4 视觉验收与 S5 最终 Go/No-Go 汇总未完成。** 分支现在有：可真实托盘常驻、188px 自定义菜单（Open/Refresh/Settings/Skills/Exit 全部可用）、失焦自动隐藏、300ms guard、单实例、tab 动效、夹取滚动、右下锚定 424 宽面板；设置窗（404 宽、内容测高、90% 上限、卡片滚动、固定标题与 Save 底栏、隔离 settings 持久化、中文 IME 实测通过）；只读 Kimi Skills 窗（404×520、懒加载/刷新）；四窗运行时跟随系统主题；WebView2 InPrivate 登录 PoC（`--login-host` 独立子进程，通道自检 PASS，真实登录 UNVERIFIED）。数据默认走 `QuotaTray.exe --test-fetch/--test-deepseek` 探针，S1 样例保留给截图。仍只在主屏 225% 做了完整实测。
 
 ## 2. 分支、提交与工作区
 
@@ -26,8 +26,8 @@
 | S1 面板 POC | **PASS** | Tokens Light/Dark、Kimi/DeepSeek 全状态、424 宽测高窗、368 卡片/12 圆角/阴影/DWM 禁圆角、右下锚定、17 张截图与几何/token 实测 | 仅主屏 225%；S2 重构后 7 个浅色样例状态高度 diff=0 |
 | S2 壳行为 | **PASS** | Win32 `Shell_NotifyIconW` 托盘（真实左/右键）、188px 菜单（S2 时 Settings/Skills 为禁用占位，**S4 已启用**）、单实例、失焦隐藏、300ms guard、WM_CLOSE 仅隐藏、显隐动画、tab 200/167ms 动效、夹取 + 内部滚动、footer 动作 | 100/150/200% DPI、多屏混合 DPI、运行时缩放、TaskbarCreated 实机、Esc/Taskbar 固定图标点击未实测；`prefers-reduced-motion` 未实现 |
 | S3 真实数据与测量 | **PASS** | Core 探针接入主 app；Kimi/DeepSeek 映射；隐藏真实 Kimi 无数据的 cache/decode/CLI 块；失败/未配置/last-good/漂移文案；真实 tooltip；FixtureProbe；Core 196 + App 31 单测；冷启动/内存/发布体积实测 | 未用真实账号凭证跑有数据状态（只用隔离真实探针无凭据 + 惰性 fixtures）；无定时轮询/缓存/更新检查；trim 有 IL2026、未做生产级硬化；AOT 未尝试 |
-| S4 次窗口/高风险面 | **PASS** | 设置窗（404 宽/内容测高/90% 上限/卡片内滚动/隔离 settings/重启回读/保存失败不关窗/阴影留白/主题保存即时生效/真实 tab 切换落盘 ActiveTab）；Skills 窗（404×520 三根只读、懒加载/Refresh、滚动、空态、阴影）；四窗运行时跟随系统主题；中文 IME 手工实测（owner：候选窗/上屏/退格/Esc 正常）+ 自动化文本输入预检（日志脱敏）；WebView2 登录 PoC（独立子进程、InPrivate、注入 hook、取消导航 nonce 捕获、kind=request 形状验证、无 host object/web message、不保存 token；probe PASS）；托盘/页脚菜单接线与焦点协同（含 `--no-autohide`）；Core 249 + App 36 测试，app/Release/Tests 构建 0 warning | 真实账号登录未做（UNVERIFIED）；IME 证据等级为 owner 自述确认 + 修复前 DEBUG 日志（无候选窗/手工态截图或录屏；补录脚本等待超时未取得输入）；刷新间隔只持久化不驱动轮询；Auto-start 不写 HKCU Run；设置窗滚动以 `--settings-max-height 300` 验证（当前 225% 下自然高 675 < 上限 676.8）；标题栏拖动/保留位置、分段控件键盘操作未自动化；WebView2 PoC 不隐藏设置窗、不支持弹窗；本地数据清理 helper 不在范围。**S4 新增 WinForms+WebView2 使发布体积/trim 变差（见 §5/§11）**。详见 `REPORT.md` S4「已知差异 / 未验证」 |
-| S5 结论 | **未完成** | 初步判断：条件 Go（进入 S5 汇总） | S4 的 IME 与 WebView2 通道有明确 PASS；但 S4 引入 WinForms+WebView2 后 fw 需 .NET Desktop Runtime 且 sc-trim 失败（NETSDK1175），sc-single 146.82 MB；owner 需决定发布形态（例如把登录宿主拆出主壳）并评估真实登录/多 DPI 现场验证，才能给最终 Go/No-Go |
+| S4 次窗口/高风险面 | **PASS（功能/高风险面）；视觉待修** | 设置窗（404 宽/内容测高/90% 上限/卡片内滚动/隔离 settings/重启回读/保存失败不关窗/阴影留白/主题保存即时生效/真实 tab 切换落盘 ActiveTab）；Skills 窗（404×520 三根只读、懒加载/Refresh、滚动、空态、阴影）；四窗运行时跟随系统主题；中文 IME 手工实测（owner：候选窗/上屏/退格/Esc 正常）+ 自动化文本输入预检（日志脱敏）；WebView2 登录 PoC（独立子进程、InPrivate、注入 hook、取消导航 nonce 捕获、kind=request 形状验证、无 host object/web message、不保存 token；probe PASS）；托盘/页脚菜单接线与焦点协同（含 `--no-autohide`）；Core 249 + App 36 测试，app/Release/Tests 构建 0 warning | **owner 肉眼自测发现 2 项视觉缺陷（§12）：面板数字底部被裁切、设置窗分段选项标签未居中——自动化几何/像素证据未覆盖，待新对话修复并复测后 S4 视觉验收才算完成**。真实账号登录未做（UNVERIFIED）；IME 证据等级为 owner 自述确认 + 修复前 DEBUG 日志（无候选窗/手工态截图或录屏；补录脚本等待超时未取得输入）；刷新间隔只持久化不驱动轮询；Auto-start 不写 HKCU Run；设置窗滚动以 `--settings-max-height 300` 验证（当前 225% 下自然高 675 < 上限 676.8）；标题栏拖动/保留位置、分段控件键盘操作未自动化；WebView2 PoC 不隐藏设置窗、不支持弹窗；本地数据清理 helper 不在范围。**S4 新增 WinForms+WebView2 使发布体积/trim 变差（见 §5/§11）**。详见 `REPORT.md` S4「已知差异 / 未验证」 |
+| S5 结论 | **未完成** | 初步判断：条件 Go（进入 S5 汇总） | **先修复 §12 两项 owner 肉眼发现的视觉缺陷并补视觉回归**；另需 owner 决定发布形态（S4 引入 WinForms+WebView2 后 fw 需 .NET Desktop Runtime、sc-trim 因 NETSDK1175 失败、sc-single 146.82 MB，建议评估把登录宿主拆出主壳），并评估真实账号登录/多 DPI 现场验证，才能给最终 Go/No-Go |
 
 ## 4. 关键证据在哪里
 
@@ -109,10 +109,10 @@ python spike/avalonia/evidence/s4/tools/capture_ime_manual.py --timeout 240
 - 托盘自动化说明：实验图标在 Windows 11 溢出面板里；`tray_controls.open_overflow` 用 `Shell_NotifyIconGetRect` 打开溢出，再按紫色双条像素定位图标做真实鼠标点击，不会去点子任务栏上生产版的固定图标。
 - S4 证据脚本环境：设置状态默认走 `QUOTA_TRAY_AVALONIA_STATE_DIR`（脚本统一放 `.shots/s4/...`）；WebView2 PoC profile 走 `QUOTA_TRAY_AVALONIA_WEBVIEW2_DIR`（脚本用 `.shots/s4/verify-wv2`）；Skills 证据用 `USERPROFILE` + `KIMI_CODE_HOME` 指向 `.shots/s4/...` 夹具目录，不读真实技能内容。
 
-## 7. 继续时的第一步（只剩 S5）
+## 7. 继续时的第一步（先修 §12 视觉缺陷，再做 S5）
 
-1. **S4 已于 2027-01-02 完成**（代码+证据提交 `9ba75d0`，文档提交见 `git log -2`）；S0–S4 全部 PASS。开新对话先读本文件 + `REPORT.md`（S4 段与「S5 尚未完成」）+ `evidence/s4/*.json`，核对 `git status -sb` 干净且与 `origin/spike/avalonia-demo` 同步、`dotnet build avalonia`（0 warning/0 error）、Core 249 + App 36 passed、`dotnet restore <四个项目> --locked-mode` 通过。
-2. **唯一下一步是 S5 结论与交接**（原始计划 S5 段）：更新 `REPORT.md` 总表、测量对照表（Tauri / Slint / Avalonia）与最终 Go/No-Go 建议；若 Go，另写产品化计划（后端路线、身份/目录迁移、版本载体/发布线、trim/AOT、清理 helper 等；本实验不改发布线）。**不要在本实验里改 `main`、版本载体或发布线。**
+1. **S4 功能/高风险面已于 2027-01-02 完成**（代码+证据提交 `9ba75d0`，文档 `c580fa7`），但 owner 随后肉眼自测发现 **2 个视觉缺陷（见 §12）**：面板数字底部被裁切、设置窗分段选项标签未居中。**新对话第一件事是修这两项并复验**，然后再做 S5；S4 视觉验收目前记「待修后复核」，不要把 S4 说成视觉上已完全通过。开新对话先读本文件（尤其 §12）+ `REPORT.md`（S4 段与「S5 尚未完成」）+ `evidence/s4/*.json`，核对 `git status -sb` 干净且与 `origin/spike/avalonia-demo` 同步、`dotnet build avalonia`（0 warning/0 error）、Core 249 + App 36 passed、`dotnet restore <四个项目> --locked-mode` 通过。
+2. 修复 §12 两项后：重生成相关截图（面板/设置窗浅+深主题）、跑 `dotnet build/test`、S4 证据脚本与 S2/S3 回归（注意 `git checkout -- evidence/s2 evidence/s3` 还原历史证据），更新 `REPORT.md`/`HANDOFF.md` 并提交推送；随后再做 **S5 结论与交接**（原始计划 S5 段）：更新 `REPORT.md` 总表、测量对照表（Tauri / Slint / Avalonia）与最终 Go/No-Go 建议；若 Go，另写产品化计划（后端路线、身份/目录迁移、版本载体/发布线、trim/AOT、清理 helper 等；本实验不改发布线）。**不要在本实验里改 `main`、版本载体或发布线。**
 3. 进入 S5 前需 owner 决策/确认的事项：① 发布形态——S4 实测 fw 30.82 MB（+3.17，需 .NET Desktop Runtime `Microsoft.WindowsDesktop.App`）、sc-single 146.82 MB（+49.15）、**sc-trim 因 NETSDK1175 失败**；建议 S5 先评估把登录宿主拆出主壳（独立小 exe/组件或纯 Win32 宿主）后再定体积路线；② 是否要求真实账号登录闭环（当前 WebView2 通道 PASS、真实登录 UNVERIFIED）、IME 独立录制（当前 owner 自述 + 日志）与多 DPI/多屏现场验证；③ 设置「Refresh interval」在实验中没有周期轮询器，产品化需实现真实轮询与退避。
 4. S4 留下的已知限制/未验证项见 `REPORT.md` S4「已知差异 / 未验证」与 §3 表；不要把 S4 的 PASS 扩展解读为「真实登录已验证」或「产品化体积已接受」。
 
@@ -133,7 +133,7 @@ python spike/avalonia/evidence/s4/tools/capture_ime_manual.py --timeout 240
 
 ## 10. S4 完成记录（2027-01-02；下方 10.1–10.3 为当时启动清单，保留作历史）
 
-> **已完成**：Owner 要求「继续 Avalonia 实验 S4」并同意委派独立只读审查（`s4-reviewer`，`dsh-opencode-go/deepseek-v4.1-flash`，effort=max，加载 `code-review`）。S4 结果：设置窗、Skills 窗、运行时主题切换、中文 IME 手工实测（owner：候选窗/上屏/退格/Esc 全部正常）、WebView2 登录 PoC 均 PASS；独立审查结论与处理见 §11。真实账号登录未做，标 UNVERIFIED。下面 10.1–10.3 是交接时的落点提示，已按实际实现完成；实现与证据以 `REPORT.md` S4 段为准。
+> **已完成**：Owner 要求「继续 Avalonia 实验 S4」并同意委派独立只读审查（`s4-reviewer`，`dsh-opencode-go/deepseek-v4.1-flash`，effort=max，加载 `code-review`）。S4 结果：设置窗、Skills 窗、运行时主题切换、中文 IME 手工实测（owner：候选窗/上屏/退格/Esc 全部正常）、WebView2 登录 PoC 功能/高风险面均 PASS；独立审查结论与处理见 §11。**owner 后续肉眼自测发现 2 项视觉缺陷（§12），故 S4 视觉验收待修后复核**；真实账号登录未做，标 UNVERIFIED。下面 10.1–10.3 是交接时的落点提示，已按实际实现完成；实现与证据以 `REPORT.md` S4 段为准。
 
 ### 10.1 先核对基线
 
@@ -174,6 +174,26 @@ python spike/avalonia/evidence/s4/tools/capture_ime_manual.py --timeout 240
 - **首轮结论**：**Request Changes** —— Critical 0 / High 0 / Medium 2 / Low 6 / Nit 1：M-01 设置/Skills 卡片 `ClipToBounds` 裁掉阴影；M-02 `ActiveTab` 不随真实 tab 切换落盘且 DEBUG `--tab` 被 Save 回写；L-01 测试项目构建新增 MSB3277；L-02 `--no-autohide` 被“关闭 Settings 后 150 ms 收起”绕过；L-03 theme 证据的 skills 截图留白泄漏桌面窗口内容；L-04 登录报告把源码不变量当测量、`usageRequestShapeSeen` 未被任何证据覆盖；L-05 手工 IME 缺独立录制证据；L-06 IME 测试框把原文写入 DEBUG 日志；N-01 分段控件不支持键盘。
 - **处理**（全部已修复并复跑证据）：M-01 去掉两窗 Card 的 `ClipToBounds`，脚本断言阴影留白亮度（浅 121.3→127.3、深 109.4→127.3），重截全部图片；M-02 `MainWindow.TabChanged` → `AppController.OnTabChanged` 只把 ActiveTab 原子落盘，Save 保留已持久化 ActiveTab，`--tab` 强制值不回写，`verify_settings.py` 真实点击 DeepSeek tab + 重启 + 强制 tab 后 Save 三项验证；L-01 `avalonia/Directory.Build.targets` 统一丢弃未用 WebView2 WPF 引用，app/Release/Tests rebuild 全部 0 warning；L-02 `DisableAutoHide` 时收起判定短路 + `verify_windows.py` 新用例；L-03 抓图前后置顶 backdrop/目标窗并断言留白角像素（#7A8088±14），theme/skills/settings/layout 截图重生成；L-04 报告字段改名为源码不变量并显式注明，probe 增加第二次不带 probe 标记的同源 usage fetch，`usageRequestShapeSeen=true` / `usageRequestAppVersion=poc-probe-version` 纳入 PASS 条件，`verify_login.py` 同步；L-05 `ime-manual.json`/`REPORT.md` 已把证据等级降级为「owner 自述确认 + 修复前日志，无候选窗/手工态截图或录屏」，补录脚本 `capture_ime_manual.py` 等待 240 s 未取得输入（owner 回应时窗口已超时关闭）；L-06 IME 日志改为 `length/nonAscii/sha256_8`，UI 增加 never paste real credentials 提示，自动化断言原文不在日志；N-01 分段格 Focusable + 方向键/Home/End/Space/Enter + focus 样式（未自动化）。另补测发布影响：fw 30.82 MB（需 .NET Desktop Runtime）、sc-single 146.82 MB、sc-trim 因 NETSDK1175 失败（`evidence/s4/publish-size.json`）。
 - **复审**：`s4-reviewer` 只读复审结论 **Approve**：首轮 9 项全部 Closed，无 Critical/High/Medium 回归；新发现 N-1 Low（`SwitchTab` 等高中断分支漏发 `TabChanged`）、N-2 Nit（probe 等待/超时条件未含 `_usageRequestSeen`）、N-3 Nit（HANDOFF 占位/状态与 REPORT 措辞）。N-1/N-2 已修（补发 `TabChanged`；等待与超时条件/文案含 usage 标志），N-3 已随提交处理（替换本文件哈希占位并确认 worktree 干净；REPORT 改为「非裁切窗图」）。修复后主审复跑：Debug/Release/Tests rebuild 0 warning、Core 249 + App 36、S4 七个脚本全 PASS、S2/S3 回归 exit 0（`verify_tray.py` 一次启动时序 flake 后重跑 PASS）。
+
+---
+
+## 12. Owner 肉眼自测发现（2027-01-02，新对话优先处理，未修）
+
+> Owner 在自己测试时肉眼发现两个 **S4 视觉缺陷**；S4 的自动化证据（几何/像素/token 断言 + 独立代码审查）都没有覆盖到，因此 S4 功能/高风险面 PASS 不变，但**视觉验收记为「待修后复核」**，S5 之前先修这两项。以下现象、根因线索与建议修法由主审核对源码/截图后记录，尚未改代码。
+
+1. **面板数字底部被裁切**（owner 肉眼）
+   - 现象：大号数字（Kimi “31 %” / “12 %” / “99.5 %”、DeepSeek 余额 “¥45.44” 等同用 `num` 样式的数字）底部曲线/overshoot 像被一条水平线切平；可放大 `evidence/s4/theme-light-panel.png` 的 “31 %”/“12 %” 看到底缘与 “1” 的基线齐平、缺少自然的底部弧线/抗锯齿。该现象在现有证据截图里已存在，但 S1/S4 的几何/token 断言没检测字形 ink 边界，S4 之前也没人肉眼对照。
+   - 可能根因：`Themes/Styles.axaml` 的 `TextBlock.num` 与 `num-placeholder` 照抄 CSS 设了 `LineHeight=31.5`（FontSize=30，CSS `line-height:1.05`）。Chromium 不会按行盒裁剪字形 ink；Avalonia/Skia 的 TextLayout/TextBlock 可能把字形底缘裁到行高/布局框内。`num-unit`（% 符号）与 DeepSeek 的 `mcost`/`row-value` 是否受影响需一并检查。
+   - 建议排查/修法：最小复现（临时去掉或放大 `LineHeight`、或改 `MinHeight`/加 `Padding` 留出 overshoot），用同尺寸截图对比；修正后需保持与 Tauri 相同的视觉位置和间距（可通过负 margin 抵消多出的行高），并重跑高度回归（去掉/增大行高可能改变 pane 自然高，影响 S1/S2/S3 已记录的窗口高度与 `Evidence` 数字；若有意改变高度需更新 REPORT 对照并说明）。
+   - 验收建议：浅/深主题下所有 `num` 数字底缘完整（无水平切口）；与主仓库 Tauri 参考 `docs/screenshot-light.png` / `demo/ui-demo.html` 肉眼对照；重生成 `theme-*-panel.png` 等证据；`dotnet test` + S2/S3/S4 回归脚本通过。
+
+2. **设置窗分段选项标签未居中**（owner 肉眼）
+   - 现象：设置窗 Theme（System/Light/Dark）与 Refresh interval（1/5/10/30 min）分段格里文字靠左，不在格内水平/垂直居中；`evidence/s4/settings-light.png` 可直接看到。
+   - 根因（已核对源码）：`Views/SettingsWindow.axaml` 的 7 个 `Border.seg-cell` 里的 `TextBlock.seg-item` 没有设对齐；`Themes/Styles.axaml` 的 `TextBlock.seg-item` 也没有 alignment setter，TextBlock 默认左对齐。对比：面板 tab 的 TextBlock 显式写了 `HorizontalAlignment="Center" VerticalAlignment="Center"`（`MainWindow.axaml`），所以面板正常、设置窗左偏。Tauri CSS `.seg .seg-item { display:flex; align-items:center; justify-content:center; }` 即水平+垂直居中。
+   - 建议修法：给设置窗 7 个 `TextBlock.seg-item` 加 `HorizontalAlignment="Center" VerticalAlignment="Center"`，或在 `Styles.axaml` 的 `TextBlock.seg-item` 统一加水平/垂直居中 setter（面板已显式设置，不受影响）；顺带检查 Skills/其它标签/按钮文本是否有同类对齐偏差。
+   - 验收建议：Theme 三分段与 Refresh interval 四分段的文字在各自格内水平+垂直居中（浅/深主题、选中/未选中都对齐）；重生成 `settings-light.png` 等并肉眼对照 Tauri 参考。
+
+**关于「UI 能不能和 Tauri 版完全一致」**：不建议承诺与 Tauri（WebView2/Chromium）**逐像素一致**——Tauri 用 HTML/CSS 排版与 Chromium 字体 shaping，Avalonia 用 Skia/HarfBuzz 自绘文本；字形度量/抗锯齿、`line-height` 语义、flex 布局、`-webkit-line-clamp`、滚动条样式等都要手工做等价实现，像素级差异会长期存在（S1 已记录字体/数字度量 ±1–2 DIP 的抗锯齿容差）。但「结构/几何/token/层级一致、肉眼无缺陷」是可达到的；上面两项是**实现缺陷**（少了对齐 setter、行高裁切），不是引擎做不到。建议 S5 前把「肉眼视觉验收清单」纳入证据（大号数字底缘、分段/按钮文字居中、行高与两行截断、滚动条、浅/深主题截图对照 Tauri 参考），以「视觉一致性」而不是「像素完全一致」作为 Go 条件；并同步修正 `REPORT.md` 里 S4 视觉验收结论（当前已记录为待修）。
 
 ---
 
