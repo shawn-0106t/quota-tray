@@ -1,10 +1,10 @@
 # HANDOFF — Avalonia 实验分支（`spike/avalonia-demo`）
 
-> **状态：2027-01-02：S0、S1、S2、S3 PASS；S4 功能/高风险面 PASS（owner 手工中文 IME 实测通过；WebView2 登录 PoC 通道 PASS，真实账号登录未做、标 UNVERIFIED），但 owner 随后肉眼自测发现 **2 个视觉缺陷（面板数字底部被裁切、设置窗选项标签未居中，详见 §12）**——自动化几何/像素证据未覆盖，S4 视觉验收待修后复核，S5（最终 Go/No-Go）未开始，下一对话先处理 §12。** S4 代码与证据（`9ba75d0`）+ 文档（`c580fa7`）已推送 `origin/spike/avalonia-demo`；本次仅把 owner 发现记录进 HANDOFF/REPORT（另一次文档提交），未改代码。本文件是当前分支的交接入口；原始实验计划全文保留在下方「原始实验计划」。下一对话从 §7 和 §12 开始。
+> **状态：2027-01-02：S0、S1、S2、S3、S4 全部 PASS；S4 视觉缺陷（§12 面板数字底部裁切、设置窗分段选项标签未居中）已修复并复核 PASS（S12：视觉回归 baseline FAIL → final PASS + 两轮独立审查 Approve，含复审返工 H-1/H-2）；S5（最终 Go/No-Go）未开始，下一对话从 §7 和 S5 开始。** 本轮 S12 代码+测试+证据提交为 `b334797`，另加本文档提交；已推送 `origin/spike/avalonia-demo`，收尾时与远端同步、工作树干净。真实账号登录仍为 UNVERIFIED；S4 体积/trim 与 S5 待决策事项见 §7。本文件是当前分支交接入口；原始实验计划全文保留在下方「原始实验计划」。
 
 ## 1. 一句话现状
 
-**S0 骨架、S1 面板、S2 壳行为、S3 真实数据接入与资源测量全部 PASS；S4 次窗口/高风险面功能上 PASS，但 owner 肉眼自测发现 2 个视觉缺陷（§12：数字底部裁切、设置窗分段标签未居中）待修，S4 视觉验收与 S5 最终 Go/No-Go 汇总未完成。** 分支现在有：可真实托盘常驻、188px 自定义菜单（Open/Refresh/Settings/Skills/Exit 全部可用）、失焦自动隐藏、300ms guard、单实例、tab 动效、夹取滚动、右下锚定 424 宽面板；设置窗（404 宽、内容测高、90% 上限、卡片滚动、固定标题与 Save 底栏、隔离 settings 持久化、中文 IME 实测通过）；只读 Kimi Skills 窗（404×520、懒加载/刷新）；四窗运行时跟随系统主题；WebView2 InPrivate 登录 PoC（`--login-host` 独立子进程，通道自检 PASS，真实登录 UNVERIFIED）。数据默认走 `QuotaTray.exe --test-fetch/--test-deepseek` 探针，S1 样例保留给截图。仍只在主屏 225% 做了完整实测。
+**S0 骨架、S1 面板、S2 壳行为、S3 真实数据与资源测量、S4 次窗口/高风险面全部 PASS；owner 肉眼发现的 §12 两项视觉缺陷已由 S12 修复，视觉回归与两轮独立审查复核 PASS（首轮 Request Changes → 返工 → 复审 Approve），S4 视觉验收完成；仅 S5 最终 Go/No-Go 汇总与产品化决策未完成。** 分支现在有：可真实托盘常驻、188px 自定义菜单（Open/Refresh/Settings/Skills/Exit 全部可用）、失焦自动隐藏、300ms guard、单实例、tab 动效、夹取滚动、右下锚定 424 宽面板；设置窗（404 宽、内容测高、90% 上限、卡片滚动、固定标题与 Save 底栏、隔离 settings 持久化、中文 IME 实测通过）；只读 Kimi Skills 窗（404×520、懒加载/刷新）；四窗运行时跟随系统主题；WebView2 InPrivate 登录 PoC（`--login-host` 独立子进程，通道自检 PASS，真实登录 UNVERIFIED）。S12 修复了大号数字底部裁切与设置窗分段标签居中，并把补偿从共享 `.num` 拆到 `.num-big`；同时修复 `QuotaHost` 三窗口次卡重叠，新增 `--kimi all-three` 惰性样例与视觉回归证据。数据默认走 `QuotaTray.exe --test-fetch/--test-deepseek` 探针，S1 样例保留给截图与回归。仍只在主屏 225% 做了完整实测。
 
 ## 2. 分支、提交与工作区
 
@@ -14,9 +14,10 @@
 | 分支 | `spike/avalonia-demo`，已推送 `origin/spike/avalonia-demo` |
 | 基点 | `main` @ `a06147d`（未改 `main`、未改 `../quota-tray-slint`） |
 | 外部变化 | 主工作区 `main` 已由外部 PR #91 到 `2447639`（CodeQL 配置）；不属本实验改动，本分支未合并/未触碰其产品文件 |
-| 当前提交 | `9ba75d0`（S4 代码 + 证据）+ 本文档提交；与 `origin/spike/avalonia-demo` 同步，工作树干净（2027-01-02 收尾时）。上一提交 `634afb6 spike(avalonia): hand off S4 to a new conversation`（S2/S3 完成点） |
+| 当前提交 | `b334797`（S12 代码+测试+证据）+ 本文档提交；与 `origin/spike/avalonia-demo` 同步，工作树干净（2027-01-02 收尾时）。上一阶段提交 `0411e77`（S4 视觉缺陷记录）、`c580fa7`（S4 文档）、`9ba75d0`（S4 代码+证据） |
 | 本轮新增（S4） | Core：`SettingsStore.cs`、`SkillsScanner.cs`、`LoginCapture.cs` + 3 个测试文件（Core 196→249）；App：`Platform/ThemeController.cs`、`Platform/LoginHook.cs`、`LoginHost.cs`、`Views/SettingsWindow.axaml(.cs)`、`Views/SkillsWindow.axaml(.cs)`，改动 `App.axaml.cs`、`AppController.cs`、`AppOptions.cs`、`Program.cs`、`MainWindow`（Settings/TabChanged/子窗抑制/初始 tab 日志）、`MenuWindow`（Settings/Skills 启用）、`Styles.axaml`（S4 primitives/IME 输入框/开关/键盘 focus）、csproj（`UseWindowsForms`、`Microsoft.Web.WebView2 1.0.4129.50`）、`avalonia/Directory.Build.targets`（丢弃未用 WebView2 WPF 引用，app+测试项目 0 warning）、锁文件；`spike/avalonia/evidence/s4/**` 7 个证据脚本 + 辅助 `capture_ime_manual.py` + 截图/JSON/`publish-size.json`；`REPORT.md` S4 段、`HANDOFF.md` |
-| 当前可运行内容 | `dotnet build avalonia` → 0 warning / 0 error；`dotnet run --project avalonia` 默认以托盘常驻启动（live 模式）；`--open settings|skills|login|menu` 可拉起次窗口（DEBUG） |
+| 本轮新增（S12） | 产品/测试：`Themes/Styles.axaml`（`.num` 纯字体、新增 `.num-big`、`num-placeholder` 40 行盒）、`Views/KimiPane.axaml(.cs)`（`QuotaHost` 改 StackPanel、30px 使用点加 `num-big`、16px 次卡不继承补偿）、`Views/DeepSeekPane.axaml`（`BalanceTotal` 加 `num-big`）、`Views/SettingsWindow.axaml`（7 个 `seg-item` 居中）、`Models/PanelData.cs` + `Models/SampleData.cs` + `AppOptions.cs`（`KimiSampleState.AllThree` / `--kimi all-three`）；测试 `NumericTextStyleTests`、`KimiPaneLayoutTests`、`SampleDataTests`、`TestWorkspace` 与 `AppOptionsTests` 增项（App 36→46）。证据：`spike/avalonia/evidence/s12/**`（74 文件：tools 7、manifests 2、README、baseline.json/final.json、baseline 16、final 46）；`evidence/s4` 17 个 tracked 文件重生成；S1/S2/S3 历史证据未改 |
+| 当前可运行内容 | `dotnet build avalonia` → 0 warning / 0 error；`dotnet run --project avalonia` 默认以托盘常驻启动（live 模式）；`--open settings|skills|login|menu` 可拉起次窗口（DEBUG）；`--show --source sample --kimi all-three` 可渲染三窗口（5h+Monthly 主卡 + Weekly 次卡） |
 
 ## 3. 阶段状态（验收口径以 `REPORT.md` 为准）
 
@@ -26,14 +27,15 @@
 | S1 面板 POC | **PASS** | Tokens Light/Dark、Kimi/DeepSeek 全状态、424 宽测高窗、368 卡片/12 圆角/阴影/DWM 禁圆角、右下锚定、17 张截图与几何/token 实测 | 仅主屏 225%；S2 重构后 7 个浅色样例状态高度 diff=0 |
 | S2 壳行为 | **PASS** | Win32 `Shell_NotifyIconW` 托盘（真实左/右键）、188px 菜单（S2 时 Settings/Skills 为禁用占位，**S4 已启用**）、单实例、失焦隐藏、300ms guard、WM_CLOSE 仅隐藏、显隐动画、tab 200/167ms 动效、夹取 + 内部滚动、footer 动作 | 100/150/200% DPI、多屏混合 DPI、运行时缩放、TaskbarCreated 实机、Esc/Taskbar 固定图标点击未实测；`prefers-reduced-motion` 未实现 |
 | S3 真实数据与测量 | **PASS** | Core 探针接入主 app；Kimi/DeepSeek 映射；隐藏真实 Kimi 无数据的 cache/decode/CLI 块；失败/未配置/last-good/漂移文案；真实 tooltip；FixtureProbe；Core 196 + App 31 单测；冷启动/内存/发布体积实测 | 未用真实账号凭证跑有数据状态（只用隔离真实探针无凭据 + 惰性 fixtures）；无定时轮询/缓存/更新检查；trim 有 IL2026、未做生产级硬化；AOT 未尝试 |
-| S4 次窗口/高风险面 | **PASS（功能/高风险面）；视觉待修** | 设置窗（404 宽/内容测高/90% 上限/卡片内滚动/隔离 settings/重启回读/保存失败不关窗/阴影留白/主题保存即时生效/真实 tab 切换落盘 ActiveTab）；Skills 窗（404×520 三根只读、懒加载/Refresh、滚动、空态、阴影）；四窗运行时跟随系统主题；中文 IME 手工实测（owner：候选窗/上屏/退格/Esc 正常）+ 自动化文本输入预检（日志脱敏）；WebView2 登录 PoC（独立子进程、InPrivate、注入 hook、取消导航 nonce 捕获、kind=request 形状验证、无 host object/web message、不保存 token；probe PASS）；托盘/页脚菜单接线与焦点协同（含 `--no-autohide`）；Core 249 + App 36 测试，app/Release/Tests 构建 0 warning | **owner 肉眼自测发现 2 项视觉缺陷（§12）：面板数字底部被裁切、设置窗分段选项标签未居中——自动化几何/像素证据未覆盖，待新对话修复并复测后 S4 视觉验收才算完成**。真实账号登录未做（UNVERIFIED）；IME 证据等级为 owner 自述确认 + 修复前 DEBUG 日志（无候选窗/手工态截图或录屏；补录脚本等待超时未取得输入）；刷新间隔只持久化不驱动轮询；Auto-start 不写 HKCU Run；设置窗滚动以 `--settings-max-height 300` 验证（当前 225% 下自然高 675 < 上限 676.8）；标题栏拖动/保留位置、分段控件键盘操作未自动化；WebView2 PoC 不隐藏设置窗、不支持弹窗；本地数据清理 helper 不在范围。**S4 新增 WinForms+WebView2 使发布体积/trim 变差（见 §5/§11）**。详见 `REPORT.md` S4「已知差异 / 未验证」 |
-| S5 结论 | **未完成** | 初步判断：条件 Go（进入 S5 汇总） | **先修复 §12 两项 owner 肉眼发现的视觉缺陷并补视觉回归**；另需 owner 决定发布形态（S4 引入 WinForms+WebView2 后 fw 需 .NET Desktop Runtime、sc-trim 因 NETSDK1175 失败、sc-single 146.82 MB，建议评估把登录宿主拆出主壳），并评估真实账号登录/多 DPI 现场验证，才能给最终 Go/No-Go |
+| S4 次窗口/高风险面 | **PASS** | 设置窗（404 宽/内容测高/90% 上限/卡片内滚动/隔离 settings/重启回读/保存失败不关窗/阴影留白/主题保存即时生效/真实 tab 切换落盘 ActiveTab）；Skills 窗（404×520 三根只读、懒加载/Refresh、滚动、空态、阴影）；四窗运行时跟随系统主题；中文 IME 手工实测（owner：候选窗/上屏/退格/Esc 正常）+ 自动化文本输入预检（日志脱敏）；WebView2 登录 PoC（独立子进程、InPrivate、注入 hook、取消导航 nonce 捕获、kind=request 形状验证、无 host object/web message、不保存 token；probe PASS）；托盘/页脚菜单接线与焦点协同（含 `--no-autohide`）；Core 249 + App 46 测试（S4 时 36 + S12 新增 10），app/Release/Tests 构建 0 warning；S12 后 S4 七脚本与截图/JSON 重生成并全部 PASS | **S4 视觉缺陷已由 S12 修复并复核 PASS**（详见下一行与 REPORT S12 段）。真实账号登录未做（UNVERIFIED）；IME 证据等级为 owner 自述确认 + 修复前 DEBUG 日志（无候选窗/手工态截图或录屏；补录脚本等待超时未取得输入）；刷新间隔只持久化不驱动轮询；Auto-start 不写 HKCU Run；设置窗滚动以 `--settings-max-height 300` 验证（当前 225% 下自然高 675 < 上限 676.8）；标题栏拖动/保留位置、分段控件键盘操作未自动化；WebView2 PoC 不隐藏设置窗、不支持弹窗；本地数据清理 helper 不在范围。**S4 新增 WinForms+WebView2 使发布体积/trim 变差（见 §5/§11）**。详见 `REPORT.md` S4「已知差异 / 未验证」 |
+| S12 视觉缺陷修复（§12） | **PASS** | 大号数字底缘修复（`.num` 纯字体 + `.num-big` 40 行盒/-8.5 底 margin；placeholder 40 行盒 + 调用方补偿）；设置窗 7 个分段标签居中；H-1 返工（16px 次卡不继承补偿）；H-2 返工（`QuotaHost` 改 StackPanel，三窗口不重叠）；新增 `--kimi all-three` 样例与测试；`evidence/s12/final.json`：数字 38/38、mcost 18/18、% 24/24、小字 102/102、标签 42/42、all-three 12/12、选中覆盖 complete；两轮独立审查（首轮 Request Changes → 返工 → 复审 Approve）；S4 七脚本、S2/S3 回归全部 PASS；7 样例高度与 settings 高度不变 | 已记录残余：视觉判据对约 1 px 轻微裁切记为灵敏度边界（2–3 px 可检出），按 Segoe UI/225% 标定；placeholder/empty/wallet/legacy/no-key/error 的逐像素验证在 gitignored 探针与 S3/S4 中，不在 tracked manifest；`--report` 的 `options.kimi` 对 all-three 输出 `allthree`（仅 DEBUG 字段）；真实 live 账号未截图。详见 REPORT S12「已知限制 / 残余」 |
+| S5 结论 | **未完成** | 当前判断：条件 Go（进入 S5 汇总） | 视觉阻塞已解除；仍需 S5 汇总测量对照表与最终建议，并需 owner 决定发布形态（S4 引入 WinForms+WebView2 后 fw 需 .NET Desktop Runtime、sc-trim 因 NETSDK1175 失败、sc-single 146.82 MB，建议评估把登录宿主拆出主壳），评估真实账号登录/多 DPI/IME 独立录制，才能给最终 Go/No-Go |
 
 ## 4. 关键证据在哪里
 
 | 路径 | 内容 |
 |---|---|
-| `spike/avalonia/REPORT.md` | S0–S4 完整报告、验收表、资源测量与初步判断 |
+| `spike/avalonia/REPORT.md` | S0–S4 + S12 完整报告、验收表、资源测量、独立审查与初步判断 |
 | `spike/avalonia/evidence/s1/` | S1 状态矩阵、17 张 PNG、`geometry/*.json`、复现脚本 |
 | `spike/avalonia/evidence/s2/tray-interactions.json`、`menu-{light,dark}.png` | 真实托盘左/右键、菜单打开/Open/Exit/外部关闭、失焦隐藏、300ms guard、WM_CLOSE、单实例 |
 | `spike/avalonia/evidence/s2/motion.json`、`tab-motion-*.png`、`clamped-*.png` | tab 窗高时间线/中间帧、夹取与滚轮滚动前后（header/footer 像素不变） |
@@ -47,6 +49,9 @@
 | `spike/avalonia/evidence/s4/login.json`、`login-probe.json`、`login-host.png` | WebView2 登录 PoC：probe 通道 PASS、InPrivate、hook/伪造 nonce/无 host objects、交互宿主、父子进程生命周期、设置窗按钮拉起 |
 | `spike/avalonia/evidence/s4/windows.json` | 页脚/托盘菜单打开子窗、失焦抑制、关闭 Settings 后面板收起、WM_CLOSE/关闭按钮隐藏 |
 | `spike/avalonia/evidence/s4/tools/` | `verify_settings.py`、`verify_skills.py`、`verify_layout_clamp.py`、`verify_theme.py`、`verify_ime_automation.py`、`verify_login.py`、`verify_windows.py`、`s4_common.py` |
+| `spike/avalonia/evidence/s12/README.md`、`final.json`、`baseline.json` | S12 视觉回归说明、修复后最终结果（PASS）与修复前基线（FAIL）；阈值、all-three、选中态覆盖、灵敏度/字体度量限制、flake 记录 |
+| `spike/avalonia/evidence/s12/final/`、`baseline/` | S12 整窗截图（managed/all-three/DeepSeek four + 6 张设置图）与标注裁剪图（final 36、baseline 16 条，路径均校验存在） |
+| `spike/avalonia/evidence/s12/manifests/`、`tools/` | 基线与最终清单；`verify_s12_visual.py`、`s12_glyph.py`、`s12_seg.py`、`s12_allthree.py`、`capture_s12_panels.py`、`capture_s12_settings_selected.py` |
 | `spike/avalonia/evidence/s2/tools/verify_tray.py`、`verify_motion.py` | 真实 OS 输入/截图验收脚本 |
 | `spike/avalonia/evidence/s3/tools/verify_live.py`、`measure_resources.py` | live 场景/刷新验收、资源测量脚本 |
 | `spike/avalonia/tools/tray_controls.py`、`tray_click_panel.py`、`backdrop_low.py` | 托盘溢出面板定位/真实点击、干净截图背景等辅助工具 |
@@ -59,7 +64,8 @@
 - S3：核心/应用单测 **196 + 31 = 227 passed**；Release fw 冷启动到托盘就绪中位 **0.698 s**（0.686–0.768，n=5）；Debug `--show` 到面板完整显示中位 **1.343 s**（1.329–1.354，n=5）；私有工作集托盘常驻 **43.2 MB**（43.2–43.3，n=3）、面板打开 **108.4 MB**（107.9–108.6，n=3），1 进程。
 - 发布体积（payload 不含 100.16 MB PDB）：fw **27.65 MB** / 35 文件（exe 0.16 MB，需 .NET 10 运行时）；sc-single **97.67 MB**（exe 79.69 + native Skia/HarfBuzz/ANGLE 17.96 + icon）；sc-trim **37.55 MB**（exe 19.57 + 同一组 native 17.96 + icon，带 IL2026 警告）。对照：Tauri 7.2 MB/10 进程 147–205 MB；Slint 约 25 MB/1 进程 81–122 MB（来自 Slint 分支既有报告）。
 - 对照结论：启动/内存明显优于 Tauri，略优于/接近 Slint；**体积是负收益/需决策项**（自包含 trim 后 37.55 MB 仍重于 Slint 约 25 MB、远重于 Tauri 7.2 MB；fw 27.65 MB 依赖 .NET 10 运行时）。
-- S4（2027-01-02）：核心/应用单测 **249 + 36 = 285 passed**；设置窗自然高 **618 DIP** → 窗 **675 DIP**（+56+1），225% 下 909×1519 px、居中偏差 0.5 px、DWM=1；夹取用 `--settings-max-height 300` → 窗 404×300 DIP（`clamped=True`，标题/底栏不动）；Skills 窗 404×520 DIP、夹具 15 条 → Refresh 后 16 条；主题运行时切换四窗 median luma 250↔24（约 0.7–2 s 内落地）；WebView2 probe：InPrivate=true、hook=true、probe capture ok、fetch capture ok、forged nonce dropped=1、hostObjects=0、耗时 **3.34 s**；交互 host 客户端 2025×1530 px（900×680 DIP@225%）、HTTP 200；`--parent-pid` 父死 → exit 3；中文 IME owner 手工实测通过。
+- S4（2027-01-02）：核心/应用单测 **249 + 36 = 285 passed**（S4 当时；S12 后 App 为 46，见下）；设置窗自然高 **618 DIP** → 窗 **675 DIP**（+56+1），225% 下 909×1519 px、居中偏差 0.5 px、DWM=1；夹取用 `--settings-max-height 300` → 窗 404×300 DIP（`clamped=True`，标题/底栏不动）；Skills 窗 404×520 DIP、夹具 15 条 → Refresh 后 16 条；主题运行时切换四窗 median luma 250↔24（约 0.7–2 s 内落地）；WebView2 probe：InPrivate=true、hook=true、probe capture ok、fetch capture ok、forged nonce dropped=1、hostObjects=0、耗时 **3.34 s**；交互 host 客户端 2025×1530 px（900×680 DIP@225%）、HTTP 200；`--parent-pid` 父死 → exit 3；中文 IME owner 手工实测通过。
+- S12（2027-01-02）：核心/应用单测 **249 + 46 = 295 passed**（S4 的 36 + S12 新增 10：NumericTextStyleTests 6、KimiPaneLayoutTests 1、SampleDataTests 2、AppOptionsTests 1）；`evidence/s12` baseline 数字目标 14/14 FAIL（0 PASS）、标签 28/28 FAIL → final 数字目标 **38/38**、mcost 18/18、`%` 单位 24/24、小字 102/102、标签 **42/42**、all-three **12/12**、选中覆盖 complete；7 样例状态高度与 S4 设置窗 675 DIP 均不变；all-three 窗高 **608.0 DIP**（954×1368 px）、次卡 50.222 DIP、16 DIP 值盒高 19.556 DIP、值盒底→bar 7.111 DIP、主卡 notes 底→次卡发丝线 clear gap 14.222 DIP；S4 七脚本重跑 PASS、S2/S3 回归 PASS；两轮独立审查（首轮 Request Changes → 返工 → 复审 Approve）。
 - S4 体积（`evidence/s4/publish-size.json`）：fw **30.82 MB / 41 文件**（S3 27.65 MB；+3.17 MB，runtimeconfig 新增 `Microsoft.WindowsDesktop.App` 10.0.0）；sc-single **146.82 MB**（S3 97.67 MB；exe 126.99 + native 18.84 + loader/xml/icon）；**sc-trim 发布失败 NETSDK1175**（Windows Forms 不支持/不推荐裁剪；S3 为 37.55 MB + IL2026）。trim 阻断与体积上涨是 S4 的主要负面发现，产品化需把登录宿主拆出主壳或改纯 Win32 宿主后重测；publish 会改写 RID 锁文件，跑完已从 `.shots/s4/lock-before-publish/` 拷回当前锁文件。
 
 ## 6. 运行与验证命令（worktree 根）
@@ -68,10 +74,11 @@
 cd ../quota-tray-avalonia
 dotnet build avalonia                                             # 0 warning / 0 error
 dotnet test avalonia/QuotaTray.Avalonia.Core.Tests                 # 249 passed
-dotnet test avalonia/QuotaTray.Avalonia.Tests                      # 36 passed
+dotnet test avalonia/QuotaTray.Avalonia.Tests                      # 46 passed（S4 时 36）
 dotnet build spike/avalonia/tools/FixtureProbe                     # 0 warning / 0 error
 dotnet run --project avalonia                                     # live 模式；默认只驻留托盘
 dotnet run --project avalonia -- --show --source sample --kimi managed --deepseek four
+dotnet run --project avalonia -- --show --source sample --kimi all-three   # 5h+Monthly 主卡 + Weekly 次卡（S12）
 dotnet run --project avalonia -- --show --no-autohide --theme dark --tab deepseek --deepseek four --report .shots/report.json
 dotnet run --project avalonia -- --theme light --source sample --open settings
 dotnet run --project avalonia -- --theme light --source sample --open settings --settings-max-height 300
@@ -102,27 +109,33 @@ python spike/avalonia/evidence/s4/tools/verify_theme.py
 python spike/avalonia/evidence/s4/tools/verify_ime_automation.py
 python spike/avalonia/evidence/s4/tools/verify_login.py
 python spike/avalonia/evidence/s4/tools/verify_windows.py
+# S12 视觉回归（需先构建 Debug；capture 使用隔离状态目录/独立进程；S4 截图需已重生成）
+python spike/avalonia/evidence/s12/tools/capture_s12_panels.py
+python spike/avalonia/evidence/s12/tools/capture_s12_settings_selected.py
+python spike/avalonia/evidence/s12/tools/verify_s12_visual.py --manifest spike/avalonia/evidence/s12/manifests/baseline.json --out spike/avalonia/evidence/s12/baseline.json --crops spike/avalonia/evidence/s12/baseline --expect fail
+python spike/avalonia/evidence/s12/tools/verify_s12_visual.py --manifest spike/avalonia/evidence/s12/manifests/final.json --out spike/avalonia/evidence/s12/final.json --crops spike/avalonia/evidence/s12/final --expect pass
 # 可选：owner 在场时手工 IME 补录（等待上屏 → 自动截图 + 脱敏日志；本次等待超时未取得输入）
 python spike/avalonia/evidence/s4/tools/capture_ime_manual.py --timeout 240
 ```
 
 - 托盘自动化说明：实验图标在 Windows 11 溢出面板里；`tray_controls.open_overflow` 用 `Shell_NotifyIconGetRect` 打开溢出，再按紫色双条像素定位图标做真实鼠标点击，不会去点子任务栏上生产版的固定图标。
 - S4 证据脚本环境：设置状态默认走 `QUOTA_TRAY_AVALONIA_STATE_DIR`（脚本统一放 `.shots/s4/...`）；WebView2 PoC profile 走 `QUOTA_TRAY_AVALONIA_WEBVIEW2_DIR`（脚本用 `.shots/s4/verify-wv2`）；Skills 证据用 `USERPROFILE` + `KIMI_CODE_HOME` 指向 `.shots/s4/...` 夹具目录，不读真实技能内容。
+- S12 样例/证据：`--kimi` 新增 `all-three`（惰性样例：5-Hour 31% + Monthly 12% + Weekly 73%；`--report` 的 `options.kimi` 仍输出 `allthree`，属已知小差异）。S12 验证脚本离线读截图，输出 `baseline.json`/`final.json` 与标注图；捕获脚本与 S4 相同走隔离状态目录，不读真实账号数据。
 
-## 7. 继续时的第一步（先修 §12 视觉缺陷，再做 S5）
+## 7. 继续时的第一步（S5 结论与交接）
 
-1. **S4 功能/高风险面已于 2027-01-02 完成**（代码+证据提交 `9ba75d0`，文档 `c580fa7`），但 owner 随后肉眼自测发现 **2 个视觉缺陷（见 §12）**：面板数字底部被裁切、设置窗分段选项标签未居中。**新对话第一件事是修这两项并复验**，然后再做 S5；S4 视觉验收目前记「待修后复核」，不要把 S4 说成视觉上已完全通过。开新对话先读本文件（尤其 §12）+ `REPORT.md`（S4 段与「S5 尚未完成」）+ `evidence/s4/*.json`，核对 `git status -sb` 干净且与 `origin/spike/avalonia-demo` 同步、`dotnet build avalonia`（0 warning/0 error）、Core 249 + App 36 passed、`dotnet restore <四个项目> --locked-mode` 通过。
-2. 修复 §12 两项后：重生成相关截图（面板/设置窗浅+深主题）、跑 `dotnet build/test`、S4 证据脚本与 S2/S3 回归（注意 `git checkout -- evidence/s2 evidence/s3` 还原历史证据），更新 `REPORT.md`/`HANDOFF.md` 并提交推送；随后再做 **S5 结论与交接**（原始计划 S5 段）：更新 `REPORT.md` 总表、测量对照表（Tauri / Slint / Avalonia）与最终 Go/No-Go 建议；若 Go，另写产品化计划（后端路线、身份/目录迁移、版本载体/发布线、trim/AOT、清理 helper 等；本实验不改发布线）。**不要在本实验里改 `main`、版本载体或发布线。**
-3. 进入 S5 前需 owner 决策/确认的事项：① 发布形态——S4 实测 fw 30.82 MB（+3.17，需 .NET Desktop Runtime `Microsoft.WindowsDesktop.App`）、sc-single 146.82 MB（+49.15）、**sc-trim 因 NETSDK1175 失败**；建议 S5 先评估把登录宿主拆出主壳（独立小 exe/组件或纯 Win32 宿主）后再定体积路线；② 是否要求真实账号登录闭环（当前 WebView2 通道 PASS、真实登录 UNVERIFIED）、IME 独立录制（当前 owner 自述 + 日志）与多 DPI/多屏现场验证；③ 设置「Refresh interval」在实验中没有周期轮询器，产品化需实现真实轮询与退避。
-4. S4 留下的已知限制/未验证项见 `REPORT.md` S4「已知差异 / 未验证」与 §3 表；不要把 S4 的 PASS 扩展解读为「真实登录已验证」或「产品化体积已接受」。
+1. **S12 视觉修复已完成并复核 PASS**（代码+测试+证据提交 `b334797` + 文档）：§12 两项缺陷已修；返工关闭了首轮审查的 H-1（`.num` 负 margin 泄漏到 16px 次卡）、H-2（`QuotaHost` 三窗口重叠）；视觉回归 baseline FAIL → final PASS；独立复审 Approve。开新对话先读本文件（尤其 §2/§3/§7/§12）+ `REPORT.md`（S12 段与「S5 尚未完成」）+ `evidence/s12/README.md`，核对 `git status -sb` 干净且与 `origin/spike/avalonia-demo` 同步、`dotnet build avalonia`（0 warning/0 error）、Core 249 + App 46 passed、`dotnet restore <四个项目> --locked-mode` 通过。
+2. 下一步做 **S5 结论与交接**（原始计划 S5 段）：更新 `REPORT.md` 总表、测量对照表（Tauri / Slint / Avalonia）与最终 Go/No-Go 建议；若 Go，另写产品化计划（后端路线、身份/目录迁移、版本载体/发布线、trim/AOT、清理 helper 等；本实验不改发布线）。**不要在本实验里改 `main`、版本载体或发布线。** S4/S12 的已知限制/未验证项见 `REPORT.md` S4「已知差异 / 未验证」、S12「已知限制 / 残余」与 §3 表；不要把 S4 的 PASS 扩展解读为「真实登录已验证」或「产品化体积已接受」。
+3. 进入 S5 前需 owner 决策/确认的事项：① 发布形态——S4 实测 fw 30.82 MB（+3.17，需 .NET Desktop Runtime `Microsoft.WindowsDesktop.App`）、sc-single 146.82 MB（+49.15）、**sc-trim 因 NETSDK1175 失败**；建议 S5 先评估把登录宿主拆出主壳（独立小 exe/组件或纯 Win32 宿主）后再定体积路线；② 是否要求真实账号登录闭环（当前 WebView2 通道 PASS、真实登录 UNVERIFIED）、IME 独立录制（当前 owner 自述 + 日志）与多 DPI/多屏现场验证；③ 设置「Refresh interval」在实验中没有周期轮询器，产品化需实现真实轮询与退避；④ 是否把 `--report` 的 `options.kimi=allthree` 等已知 Nit、S12 次要状态未进 tracked manifest 的覆盖残余带入后续 S5/产品化计划。
 
 ## 8. 本轮安全/隔离说明
 
 - 启动/刷新默认用 `QUOTA_TRAY_PROBE_EXE`；真实 Tauri 探针只在临时 `KIMI_CODE_HOME`/`APPDATA`/`LOCALAPPDATA`/`QUOTA_TRAY_APP_DATA_DIR` 且移除 `DEEPSEEK_*` 环境变量下运行，只产生无凭据的 `Not configured` 状态，证据中无真实账号数据。
 - 所有有数据截图来自惰性 FixtureProbe（`full` 的数值是手写/既有 demo 样例；`tall` 的 18 行是压力夹具），文件名/报告均标注 fixture。
 - `QUOTA_TRAY_AVALONIA_LOG` 仅 DEBUG 生效；记录生命周期/tooltip；不打印 token/凭据；Release 无日志。
-- 未在真实 `%APPDATA%` 数据或凭证上做清理/删除操作（本轮也不涉及清理 helper）。
+- 未在真实 `%APPDATA%` 数据或凭证上做清理/删除操作（S12 也不涉及清理 helper）。
 - **S4 隔离**：所有设置读写只落 `QUOTA_TRAY_AVALONIA_STATE_DIR`（证据脚本放 `.shots/s4/...`），默认才是 `%APPDATA%\QuotaTray-Avalonia`；`verify_settings.py` 断言真实 `%APPDATA%\QuotaTray\settings.json` 与 HKCU Run `QuotaTray` 前后未变。Skills 证据用夹具 `USERPROFILE`/`KIMI_CODE_HOME`，不读真实技能内容。WebView2 PoC 用独立 profile（`QUOTA_TRAY_AVALONIA_WEBVIEW2_DIR`→`.shots/s4/verify-wv2`，默认 `%LOCALAPPDATA%\QuotaTray-Avalonia\WebView2`），不碰 `%LOCALAPPDATA%\com.shawnqi.quotatray`；token 从不落盘/进日志/进报告（探针只用假 token，断言证据与日志不含该值）。`verify_theme.py` 会短暂改 HKCU `AppsUseLightTheme` 并在 finally 恢复原值后读回确认。**IME 日志（S4 修复后）只记 `length/nonAscii/sha256_8`，不记原文**；`ime-manual-log.txt` 是修复前采集的手工测试日志（仅合成试验文本，无凭据）并已在 `ime-manual.json` 标明历史来源。截图抓取时临时把 backdrop 与目标窗先后置顶以隔离桌面其它窗口，抓后恢复。
+- **S12 隔离**：`--kimi all-three` 仅使用 `SampleData` 的内存样例（5-Hour 31 / Monthly 12 / Weekly 73），无网络/凭据；S12 捕获脚本使用 `.shots/s12-verify/` 隔离状态目录与独立进程；最终证据仅来自惰性样例截图，不含真实账号数据。S12 重跑 S4/S2/S3 脚本沿用各自隔离环境；S2/S3 回归改写的历史证据已 `git restore` 还原，未混入提交。`evidence/s12/**` 与 `evidence/s4/**` 文本扫描无本机绝对路径、用户名或凭据；`annotatedCrops` 采用仓库相对路径。
 
 ## 9. 复现/证据脚本的依赖与环境
 
@@ -130,10 +143,11 @@ python spike/avalonia/evidence/s4/tools/capture_ime_manual.py --timeout 240
 - 截图背景由 `spike/avalonia/tools/backdrop_low.py`（普通非置顶纯色窗，留出任务栏）或 S1 的 `evidence/s1/tools/backdrop.py` 提供；`.shots/` 为 gitignored 临时产物，不入库。
 - `artifacts/`（publish 产物）、`bin/`、`obj/` 均被 `.gitignore` 忽略；`packages.lock.json` 只提交正常 restore 状态（RID-less；`dotnet restore --locked-mode` 对 app/Core/Tests/Core.Tests 均通过）。注意 `dotnet publish -r win-x64` 会按 RID 改写 app/Core 锁文件（trim 还会加入 `Microsoft.NET.ILLink.Tasks`）；复跑 publish 前先把当前锁文件备份到 `.shots/`，publish 后拷回（不要用 `git restore`——S4 起 app/Tests 锁文件含 WebView2 的合法改动；还原到 HEAD 会丢掉它），不要把 RID/ILLink 改写带进正常构建的锁文件；`-p:RestorePackagesWithLockFile=false` 不能与已有锁文件并用（NU1005）。
 - 未新增 `.github/workflows/ci-avalonia.yml`（计划中可选）；本轮没有从 CI runner 跑 Avalonia 构建/测试。
+- S12 视觉回归额外依赖 Pillow + 标准库 + `WINDIR\Fonts\seguisb.ttf` 的 FreeType 自检（字体缺失时自检标记 `available=false` 并跳过，不影响 PASS/FAIL 的 app 断言）；无需网络或额外 NuGet。脚本按自身位置与 worktree 相对路径定位，不写本机用户绝对路径。
 
 ## 10. S4 完成记录（2027-01-02；下方 10.1–10.3 为当时启动清单，保留作历史）
 
-> **已完成**：Owner 要求「继续 Avalonia 实验 S4」并同意委派独立只读审查（`s4-reviewer`，`dsh-opencode-go/deepseek-v4.1-flash`，effort=max，加载 `code-review`）。S4 结果：设置窗、Skills 窗、运行时主题切换、中文 IME 手工实测（owner：候选窗/上屏/退格/Esc 全部正常）、WebView2 登录 PoC 功能/高风险面均 PASS；独立审查结论与处理见 §11。**owner 后续肉眼自测发现 2 项视觉缺陷（§12），故 S4 视觉验收待修后复核**；真实账号登录未做，标 UNVERIFIED。下面 10.1–10.3 是交接时的落点提示，已按实际实现完成；实现与证据以 `REPORT.md` S4 段为准。
+> **已完成**：Owner 要求「继续 Avalonia 实验 S4」并同意委派独立只读审查（`s4-reviewer`，`dsh-opencode-go/deepseek-v4.1-flash`，effort=max，加载 `code-review`）。S4 结果：设置窗、Skills 窗、运行时主题切换、中文 IME 手工实测（owner：候选窗/上屏/退格/Esc 全部正常）、WebView2 登录 PoC 功能/高风险面均 PASS；独立审查结论与处理见 §11。**owner 后续肉眼自测发现 2 项视觉缺陷（§12），已由 S12 修复并复核通过（见 §12.1）**；真实账号登录未做，标 UNVERIFIED。下面 10.1–10.3 是交接时的落点提示，已按实际实现完成；实现与证据以 `REPORT.md` S4 段为准。
 
 ### 10.1 先核对基线
 
@@ -177,9 +191,9 @@ python spike/avalonia/evidence/s4/tools/capture_ime_manual.py --timeout 240
 
 ---
 
-## 12. Owner 肉眼自测发现（2027-01-02，新对话优先处理，未修）
+## 12. Owner 肉眼自测发现（2027-01-02，已修复并复核 PASS）
 
-> Owner 在自己测试时肉眼发现两个 **S4 视觉缺陷**；S4 的自动化证据（几何/像素/token 断言 + 独立代码审查）都没有覆盖到，因此 S4 功能/高风险面 PASS 不变，但**视觉验收记为「待修后复核」**，S5 之前先修这两项。以下现象、根因线索与建议修法由主审核对源码/截图后记录，尚未改代码。
+> Owner 在自己测试时肉眼发现两个 **S4 视觉缺陷**；S4 的自动化证据（几何/像素/token 断言 + 独立代码审查）都没有覆盖到，因此 S4 功能/高风险面 PASS 不变，视觉验收当时记为「待修后复核」。以下现象、根因线索与建议修法由主审核对源码/截图后记录；**两项已于 2027-01-02 由 S12 修复并复核 PASS，结果见 §12.1（原文保留作缺陷记录）。**
 
 1. **面板数字底部被裁切**（owner 肉眼）
    - 现象：大号数字（Kimi “31 %” / “12 %” / “99.5 %”、DeepSeek 余额 “¥45.44” 等同用 `num` 样式的数字）底部曲线/overshoot 像被一条水平线切平；可放大 `evidence/s4/theme-light-panel.png` 的 “31 %”/“12 %” 看到底缘与 “1” 的基线齐平、缺少自然的底部弧线/抗锯齿。该现象在现有证据截图里已存在，但 S1/S4 的几何/token 断言没检测字形 ink 边界，S4 之前也没人肉眼对照。
@@ -193,7 +207,15 @@ python spike/avalonia/evidence/s4/tools/capture_ime_manual.py --timeout 240
    - 建议修法：给设置窗 7 个 `TextBlock.seg-item` 加 `HorizontalAlignment="Center" VerticalAlignment="Center"`，或在 `Styles.axaml` 的 `TextBlock.seg-item` 统一加水平/垂直居中 setter（面板已显式设置，不受影响）；顺带检查 Skills/其它标签/按钮文本是否有同类对齐偏差。
    - 验收建议：Theme 三分段与 Refresh interval 四分段的文字在各自格内水平+垂直居中（浅/深主题、选中/未选中都对齐）；重生成 `settings-light.png` 等并肉眼对照 Tauri 参考。
 
-**关于「UI 能不能和 Tauri 版完全一致」**：不建议承诺与 Tauri（WebView2/Chromium）**逐像素一致**——Tauri 用 HTML/CSS 排版与 Chromium 字体 shaping，Avalonia 用 Skia/HarfBuzz 自绘文本；字形度量/抗锯齿、`line-height` 语义、flex 布局、`-webkit-line-clamp`、滚动条样式等都要手工做等价实现，像素级差异会长期存在（S1 已记录字体/数字度量 ±1–2 DIP 的抗锯齿容差）。但「结构/几何/token/层级一致、肉眼无缺陷」是可达到的；上面两项是**实现缺陷**（少了对齐 setter、行高裁切），不是引擎做不到。建议 S5 前把「肉眼视觉验收清单」纳入证据（大号数字底缘、分段/按钮文字居中、行高与两行截断、滚动条、浅/深主题截图对照 Tauri 参考），以「视觉一致性」而不是「像素完全一致」作为 Go 条件；并同步修正 `REPORT.md` 里 S4 视觉验收结论（当前已记录为待修）。
+**关于「UI 能不能和 Tauri 版完全一致」**：不建议承诺与 Tauri（WebView2/Chromium）**逐像素一致**——Tauri 用 HTML/CSS 排版与 Chromium 字体 shaping，Avalonia 用 Skia/HarfBuzz 自绘文本；字形度量/抗锯齿、`line-height` 语义、flex 布局、`-webkit-line-clamp`、滚动条样式等都要手工做等价实现，像素级差异会长期存在（S1 已记录字体/数字度量 ±1–2 DIP 的抗锯齿容差）。但「结构/几何/token/层级一致、肉眼无缺陷」是可达到的；上面两项是**实现缺陷**（少了对齐 setter、行高裁切），不是引擎做不到。S12 已把「肉眼视觉验收清单」（大号数字底缘、分段标签居中、选中/未选中、浅/深主题、三窗口次卡）落实为可复现视觉回归，以「视觉一致性」而不是「像素完全一致」作为 Go 条件；S4 视觉验收结论已更新为 PASS。
+
+### 12.1 修复与复核结果（2027-01-02，PASS）
+
+- **状态**：两项缺陷均已修复；S12 视觉回归 baseline FAIL（14/14 数字目标、28/28 标签）→ final PASS（数字 38/38、mcost 18/18、`%` 24/24、小字 102/102、标签 42/42、all-three 12/12、选中覆盖 complete）；两轮独立只读审查（首轮 Request Changes → 返工 → 复审 Approve）；S4 视觉验收 **PASS**。代码+测试+证据提交 `b334797`；完整证据 `evidence/s12/README.md`、`final.json`，摘要 `REPORT.md` S12 段。
+- **数字裁切根因与修法**：`LineHeight=31.5` 的布局盒底部高于 baseline 约 0.87 DIP，Avalonia/Skia 按盒底裁掉 ink 底部 2–3 px（225%）。`.num` 改为纯字体样式；新增 `.num-big`（LineHeight=40 + Margin 0,0,0,-8.5）由 30 DIP 使用点（Kimi 主卡/cache、DeepSeek 余额）显式使用，行占位仍 31.5 DIP；`num-placeholder` 保留 40 行盒，调用方把底 margin 调为 2.5 DIP；16 DIP 次卡只使用 `.num` + 本地 LineHeight=19.2，无补偿。
+- **分段标签**：`SettingsWindow.axaml` 7 个 `seg-item` 显式加水平+垂直居中（与面板 tab 一致）；浅/深、选中/未选中全查（新增 Light+1min、Light+30min 选中态截图）。
+- **复审返工 H-1/H-2**：H-1 把补偿从共享 `.num` 移出，避免压扁 16 DIP 次卡数字（修复后值盒高 19.556 DIP、值盒底→bar 7.111 DIP、次卡高 50.222 DIP）；H-2 把 `QuotaHost` 从无 RowDefinitions 的 Grid 改为 StackPanel，修复 live managed 三窗口时 Weekly 次卡与主卡重叠（新增 `--kimi all-three` 与测试；窗高 608.0 DIP、主卡 notes 底→次卡发丝线 clear gap 14.222 DIP）。App 测试 36→46，Core 249；7 个样例高度与 S4 设置窗 675 DIP 均不变。
+- **残余限制**：视觉判据按 225% + Segoe UI 标定，约 1 px 轻微裁切可能漏检；placeholder/wallet/legacy/no-key/error 的逐像素证据在 gitignored 探针与 S1–S4 回归中，未进 tracked manifest；`--report` 的 `options.kimi` 对 all-three 输出 `allthree`；真实 live 账号截图与真实登录仍 UNVERIFIED。详见 REPORT S12「已知限制 / 残余」。
 
 ---
 
