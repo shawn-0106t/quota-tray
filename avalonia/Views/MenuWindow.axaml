@@ -31,10 +31,10 @@
         <Border x:Name="RefreshItem" Classes="menu-item">
           <TextBlock Classes="menu-text" Text="Refresh" />
         </Border>
-        <Border x:Name="SettingsItem" Classes="menu-item disabled">
+        <Border x:Name="SettingsItem" Classes="menu-item">
           <TextBlock Classes="menu-text" Text="Settings" />
         </Border>
-        <Border x:Name="SkillsItem" Classes="menu-item disabled">
+        <Border x:Name="SkillsItem" Classes="menu-item">
           <TextBlock Classes="menu-text" Text="Skills" />
         </Border>
         <Border x:Name="ExitItem" Classes="menu-item">

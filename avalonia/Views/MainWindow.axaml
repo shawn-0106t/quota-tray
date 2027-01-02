@@ -87,7 +87,7 @@
                 <TextBlock Classes="footer-label" Text="Refresh" HorizontalAlignment="Center" />
               </StackPanel>
             </Border>
-            <Border x:Name="SettingsAction" Grid.Column="2" Height="42" Background="Transparent">
+            <Border x:Name="SettingsAction" Grid.Column="2" Height="42" Background="Transparent" Cursor="Hand">
               <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="3">
                 <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center"
                       Data="{StaticResource IconSettings}" Fill="{DynamicResource Ink2Brush}" />

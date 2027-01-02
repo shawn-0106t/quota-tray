@@ -14,6 +14,14 @@ class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // S4 sign-in PoC: --login-host runs a short-lived WebView2 host process
+        // before the single-instance mutex, so it can open next to the running
+        // tray app (same rule the Tauri --test-* probes follow).
+        if (Array.IndexOf(args, "--login-host") >= 0)
+        {
+            return LoginHost.Run(args);
+        }
+
         if (!TryAcquireSingleInstance(out var instanceMutex))
         {
             // SPEC §20 / PLAN §7: a second launch is a silent no-op.

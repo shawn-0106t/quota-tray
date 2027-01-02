@@ -1,0 +1,21 @@
+{
+  "geometry": {
+    "scale": 2.25,
+    "windowDip": [
+      404.0,
+      300.0
+    ],
+    "naturalCardDip": 618.0,
+    "capDip": 300.0,
+    "clamped": true
+  },
+  "scroll": {
+    "headerUnchanged": true,
+    "saveFooterUnchanged": true,
+    "middleChanged": true
+  },
+  "layoutLog": [
+    "2027-01-02T17:43:35.9167633+08:00 SettingsWindow layout naturalCard=618.00 naturalWindow=675.00 height=300.00 maxWindow=300.00 clamped=True heightChanged=True card=348.00x244.00 pos=986, 508 placed=True dwmHr=0"
+  ],
+  "verdict": "PASS"
+}

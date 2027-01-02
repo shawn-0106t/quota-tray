@@ -1,0 +1,38 @@
+2027-01-02T15:57:05.6505401+08:00 Theme effective=light configured=light forced=light
+2027-01-02T15:57:05.8769128+08:00 MainWindow initial tab=Kimi theme=light
+2027-01-02T15:57:06.0173733+08:00 Start source=Sample show=False report=False
+2027-01-02T15:57:06.0365488+08:00 Tray created hwnd=0x270832 added=True
+2027-01-02T15:57:06.0993924+08:00 SettingsWindow backfill theme=system interval=5 autostart=False
+2027-01-02T15:57:06.4206405+08:00 SettingsWindow layout naturalCard=618.00 naturalWindow=675.00 height=675.00 maxWindow=676.80 clamped=False heightChanged=True card=348.00x619.11 pos=986, 87 placed=True dwmHr=0
+2027-01-02T15:57:06.4215436+08:00 Settings opened
+2027-01-02T15:57:06.4218689+08:00 OpenOnStart settings
+2027-01-02T15:57:06.4226807+08:00 ImeBox text="" length=0
+2027-01-02T15:57:32.2256225+08:00 ImeBox text="p" length=1
+2027-01-02T15:57:32.4120372+08:00 ImeBox text="pi" length=2
+2027-01-02T15:57:32.4914426+08:00 ImeBox text="pin" length=3
+2027-01-02T15:57:33.2176909+08:00 ImeBox text="piny" length=4
+2027-01-02T15:57:33.4676535+08:00 ImeBox text="pinyi" length=5
+2027-01-02T15:57:33.6203460+08:00 ImeBox text="pinyin" length=6
+2027-01-02T15:57:34.5244712+08:00 ImeBox text="pinyi" length=5
+2027-01-02T15:57:34.6617641+08:00 ImeBox text="piny" length=4
+2027-01-02T15:57:34.7709725+08:00 ImeBox text="pin" length=3
+2027-01-02T15:57:34.8967376+08:00 ImeBox text="pi" length=2
+2027-01-02T15:57:34.9761624+08:00 ImeBox text="p" length=1
+2027-01-02T15:57:35.0756928+08:00 ImeBox text="" length=0
+2027-01-02T15:57:36.6961956+08:00 ImeBox text="是什么" length=3
+2027-01-02T15:57:57.4413924+08:00 ImeBox text="是什" length=2
+2027-01-02T15:57:57.8310249+08:00 ImeBox text="是" length=1
+2027-01-02T15:57:58.0613724+08:00 ImeBox text="" length=0
+2027-01-02T15:58:03.0397593+08:00 ImeBox text="里的快结束了附近的邻居" length=11
+2027-01-02T15:58:04.1827327+08:00 ImeBox text="里的快结束了附近的邻" length=10
+2027-01-02T15:58:04.6836769+08:00 ImeBox text="里的快结束了附近的" length=9
+2027-01-02T15:58:04.7132414+08:00 ImeBox text="里的快结束了附近" length=8
+2027-01-02T15:58:04.7428168+08:00 ImeBox text="里的快结束了附" length=7
+2027-01-02T15:58:04.7737349+08:00 ImeBox text="里的快结束了" length=6
+2027-01-02T15:58:04.8034580+08:00 ImeBox text="里的快结束" length=5
+2027-01-02T15:58:04.8333320+08:00 ImeBox text="里的快结" length=4
+2027-01-02T15:58:04.8635572+08:00 ImeBox text="里的快" length=3
+2027-01-02T15:58:04.8932709+08:00 ImeBox text="里的" length=2
+2027-01-02T15:58:04.9230571+08:00 ImeBox text="里" length=1
+2027-01-02T15:58:04.9532554+08:00 ImeBox text="" length=0
+2027-01-02T15:58:10.9455012+08:00 Settings closed

@@ -64,9 +64,40 @@ public class AppOptionsTests
     [InlineData("--tab", "other")]
     [InlineData("--kimi", "unknown")]
     [InlineData("--deepseek", "unknown")]
+    [InlineData("--open", "login-host")]
+    [InlineData("--settings-max-height", "50")]
+    [InlineData("--settings-max-height", "abc")]
     [InlineData("--unknown")]
     public void Invalid_arguments_are_rejected(params string[] args)
     {
         Assert.Throws<ArgumentException>(() => AppOptions.FromCommandLine(args));
+    }
+
+    [Fact]
+    public void S4_secondary_window_and_clamp_options_parse()
+    {
+        var settings = AppOptions.FromCommandLine(["--open", "settings", "--settings-max-height", "300"]);
+        Assert.Equal("settings", settings.OpenOnStart);
+        Assert.Equal(300d, settings.SettingsMaxHeight);
+        Assert.False(settings.ShowOnStart);
+
+        Assert.Equal("skills", AppOptions.FromCommandLine(["--open", "skills"]).OpenOnStart);
+        Assert.Equal("login", AppOptions.FromCommandLine(["--open", "login"]).OpenOnStart);
+        Assert.Equal("settings,skills", AppOptions.FromCommandLine(["--open", "settings,skills"]).OpenOnStart);
+        Assert.Equal("menu", AppOptions.FromCommandLine(["--open", "menu"]).OpenOnStart);
+    }
+
+    [Fact]
+    public void Theme_and_tab_flags_are_remembered_as_explicit_overrides()
+    {
+        AppOptions plain = AppOptions.FromCommandLine(["--show", "--source", "sample"]);
+        Assert.False(plain.ThemeSpecified);
+        Assert.False(plain.TabSpecified);
+
+        AppOptions flagged = AppOptions.FromCommandLine(["--theme", "dark", "--tab", "deepseek", "--source", "sample"]);
+        Assert.True(flagged.ThemeSpecified);
+        Assert.True(flagged.TabSpecified);
+        Assert.Equal("dark", flagged.Theme);
+        Assert.Equal(ProviderTab.DeepSeek, flagged.Tab);
     }
 }

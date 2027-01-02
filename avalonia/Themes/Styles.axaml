@@ -66,6 +66,9 @@
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
   </Style>
+  <Style Selector="TextBlock.note.bad">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
   <Style Selector="TextBlock.extra-note">
     <Setter Property="FontSize" Value="10.5" />
     <Setter Property="FontWeight" Value="Normal" />
@@ -196,5 +199,159 @@
   <Style Selector="controls|MeterBar.meter">
     <Setter Property="TrackBrush" Value="{DynamicResource HairSoftBrush}" />
     <Setter Property="FillBrush" Value="{DynamicResource AccentBarBrush}" />
+  </Style>
+
+  <!-- S4 settings / skills primitives (theme.css .seg, .btn, .link-btn, .chrome-close) -->
+  <Style Selector="Border.seg-track">
+    <Setter Property="Background" Value="{DynamicResource SegTrackBrush}" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="3" />
+  </Style>
+  <Style Selector="Border.seg-cell:pointerover TextBlock.seg-item">
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+  </Style>
+  <Style Selector="Border.seg-cell:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBarBrush}" />
+  </Style>
+
+  <Style Selector="Border.btn">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Border.btn:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SegTrackBrush}" />
+  </Style>
+  <Style Selector="TextBlock.btn-text">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.chrome-close">
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.chrome-close:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SegTrackBrush}" />
+  </Style>
+  <Style Selector="Border.chrome-close:pointerover Path.close-glyph">
+    <Setter Property="Stroke" Value="{DynamicResource Ink1Brush}" />
+  </Style>
+  <Style Selector="Path.close-glyph">
+    <Setter Property="Stroke" Value="{DynamicResource Ink2Brush}" />
+    <Setter Property="StrokeThickness" Value="1.2" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+  </Style>
+
+  <Style Selector="Border.link-btn">
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="7,2" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Border.link-btn:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SegTrackBrush}" />
+  </Style>
+  <Style Selector="Border.link-btn:pointerover TextBlock.link-text">
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+  </Style>
+  <Style Selector="TextBlock.link-text">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+
+  <!-- skills window (skills.css): group labels and hairline-separated rows -->
+  <Style Selector="TextBlock.group-title">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="LetterSpacing" Value="0.8" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+  </Style>
+  <Style Selector="Border.skill-row">
+    <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="0,9,0,9" />
+  </Style>
+  <Style Selector="TextBlock.skill-name">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style Selector="TextBlock.skill-desc">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="15.2" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="2" />
+  </Style>
+
+  <!-- IME test input: hairline box from the tokens, not Fluent's fill -->
+  <Style Selector="TextBox.ime-box">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="Padding" Value="8,0,8,0" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource Ink1Brush}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource TintBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="TextBox.ime-box /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="TextBox.ime-box:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource Ink3Brush}" />
+  </Style>
+  <Style Selector="TextBox.ime-box:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBarBrush}" />
+  </Style>
+
+  <!-- Autostart switch (settings.css): monochrome, ink track when on -->
+  <Style Selector="Border.switch-track">
+    <Setter Property="Width" Value="38" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Ink2Brush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.switch-track.on">
+    <Setter Property="BorderBrush" Value="{DynamicResource Ink1Brush}" />
+    <Setter Property="Background" Value="{DynamicResource Ink1Brush}" />
+  </Style>
+  <Style Selector="Ellipse.switch-knob">
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="Fill" Value="{DynamicResource Ink2Brush}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="2,0,0,0" />
+  </Style>
+  <Style Selector="Border.switch-track.on Ellipse.switch-knob">
+    <Setter Property="Fill" Value="{DynamicResource PaperBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Margin" Value="0,0,2,0" />
   </Style>
 </Styles>

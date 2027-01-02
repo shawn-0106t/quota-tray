@@ -1,0 +1,98 @@
+{
+  "originalAppsUseLightTheme": 1,
+  "restoredAppsUseLightTheme": 1,
+  "shots": {
+    "settingsLight": {
+      "file": "theme-light-settings.png",
+      "sizePx": [
+        909,
+        1519
+      ],
+      "medianLuma": 250
+    },
+    "panelLight": {
+      "file": "theme-light-panel.png",
+      "sizePx": [
+        954,
+        1255
+      ],
+      "medianLuma": 250
+    },
+    "settingsDark": {
+      "file": "theme-dark-settings.png",
+      "sizePx": [
+        909,
+        1519
+      ],
+      "medianLuma": 24
+    },
+    "panelDark": {
+      "file": "theme-dark-panel.png",
+      "sizePx": [
+        954,
+        1255
+      ],
+      "medianLuma": 24
+    },
+    "skillsLight": {
+      "file": "theme-light-skills.png",
+      "sizePx": [
+        909,
+        1170
+      ],
+      "medianLuma": 250
+    },
+    "skillsDark": {
+      "file": "theme-dark-skills.png",
+      "sizePx": [
+        909,
+        1170
+      ],
+      "medianLuma": 24
+    },
+    "skillsLightAgain": {
+      "file": "theme-light-skills-again.png",
+      "sizePx": [
+        909,
+        1170
+      ],
+      "medianLuma": 250
+    },
+    "menuLight": {
+      "file": "theme-light-menu.png",
+      "sizePx": [
+        423,
+        495
+      ],
+      "medianLuma": 250
+    },
+    "menuDark": {
+      "file": "theme-dark-menu.png",
+      "sizePx": [
+        423,
+        495
+      ],
+      "medianLuma": 24
+    }
+  },
+  "runALogThemeLines": [
+    "2027-01-02T17:43:40.6342471+08:00 Theme effective=light configured=system forced=-",
+    "2027-01-02T17:43:44.2679277+08:00 Theme effective=dark configured=system forced=-"
+  ],
+  "runBLogThemeLines": [
+    "2027-01-02T17:43:47.8452146+08:00 Theme effective=light configured=system forced=-",
+    "2027-01-02T17:43:50.8625044+08:00 Theme effective=dark configured=system forced=-",
+    "2027-01-02T17:43:52.2987242+08:00 Theme effective=light configured=system forced=-"
+  ],
+  "runCLogThemeLines": [
+    "2027-01-02T17:43:55.0891685+08:00 Theme effective=light configured=system forced=-",
+    "2027-01-02T17:43:57.2869253+08:00 Theme effective=dark configured=system forced=-"
+  ],
+  "windows": [
+    "panel",
+    "settings",
+    "skills",
+    "menu"
+  ],
+  "verdict": "PASS"
+}

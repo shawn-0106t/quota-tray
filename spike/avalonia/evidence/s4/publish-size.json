@@ -1,0 +1,136 @@
+{
+  "fw": {
+    "payloadBytes": 30819278,
+    "payloadMB": 30.82,
+    "files": 41,
+    "top": [
+      {
+        "file": "libSkiaSharp.dll",
+        "bytes": 11628896,
+        "MB": 11.63
+      },
+      {
+        "file": "av_libglesv2.dll",
+        "bytes": 5394096,
+        "MB": 5.39
+      },
+      {
+        "file": "Avalonia.Base.dll",
+        "bytes": 2630144,
+        "MB": 2.63
+      },
+      {
+        "file": "libHarfBuzzSharp.dll",
+        "bytes": 1816088,
+        "MB": 1.82
+      },
+      {
+        "file": "Avalonia.Controls.dll",
+        "bytes": 1406976,
+        "MB": 1.41
+      },
+      {
+        "file": "Avalonia.Win32.dll",
+        "bytes": 984064,
+        "MB": 0.98
+      },
+      {
+        "file": "Avalonia.Themes.Fluent2.dll",
+        "bytes": 870400,
+        "MB": 0.87
+      },
+      {
+        "file": "Microsoft.Web.WebView2.Core.dll",
+        "bytes": 698208,
+        "MB": 0.7
+      },
+      {
+        "file": "Microsoft.Web.WebView2.Core.xml",
+        "bytes": 612031,
+        "MB": 0.61
+      },
+      {
+        "file": "Avalonia.FreeDesktop.AtSpi.dll",
+        "bytes": 564736,
+        "MB": 0.56
+      },
+      {
+        "file": "SkiaSharp.dll",
+        "bytes": 489824,
+        "MB": 0.49
+      },
+      {
+        "file": "Avalonia.X11.dll",
+        "bytes": 436736,
+        "MB": 0.44
+      }
+    ]
+  },
+  "sc-single": {
+    "payloadBytes": 146820721,
+    "payloadMB": 146.82,
+    "files": 9,
+    "top": [
+      {
+        "file": "QuotaTray.Avalonia.exe",
+        "bytes": 126988292,
+        "MB": 126.99
+      },
+      {
+        "file": "libSkiaSharp.dll",
+        "bytes": 11628896,
+        "MB": 11.63
+      },
+      {
+        "file": "av_libglesv2.dll",
+        "bytes": 5394096,
+        "MB": 5.39
+      },
+      {
+        "file": "libHarfBuzzSharp.dll",
+        "bytes": 1816088,
+        "MB": 1.82
+      },
+      {
+        "file": "Microsoft.Web.WebView2.Core.xml",
+        "bytes": 612031,
+        "MB": 0.61
+      },
+      {
+        "file": "runtimes/win-x64/native/WebView2Loader.dll",
+        "bytes": 164704,
+        "MB": 0.16
+      },
+      {
+        "file": "WebView2Loader.dll",
+        "bytes": 164704,
+        "MB": 0.16
+      },
+      {
+        "file": "Microsoft.Web.WebView2.WinForms.xml",
+        "bytes": 41869,
+        "MB": 0.04
+      },
+      {
+        "file": "Assets/tray.ico",
+        "bytes": 10041,
+        "MB": 0.01
+      }
+    ]
+  },
+  "fwRuntimeConfig": [
+    {
+      "name": "Microsoft.NETCore.App",
+      "version": "10.0.0"
+    },
+    {
+      "name": "Microsoft.WindowsDesktop.App",
+      "version": "10.0.0"
+    }
+  ],
+  "trimAttempt": {
+    "exit": 1,
+    "error": "NETSDK1175: trimming with Windows Forms is not supported/recommended"
+  },
+  "note": "S4 adds UseWindowsForms + Microsoft.Web.WebView2; sc-trim (S3: 37.55 MB) no longer publishes with Windows Forms enabled."
+}

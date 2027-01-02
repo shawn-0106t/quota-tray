@@ -8,9 +8,9 @@ using QuotaTray.Avalonia.Platform;
 namespace QuotaTray.Avalonia.Views;
 
 /// <summary>
-/// The custom 188px tray menu (S2). Open, Refresh and Exit are wired; Settings
-/// and Skills stay disabled placeholders until the S4 windows exist. The menu
-/// closes on deactivation, Escape, Alt+F4 and after any item click.
+/// The custom 188px tray menu (S2). All five rows are wired since S4: Open,
+/// Refresh, Settings, Skills and Exit. The menu closes on deactivation, Escape,
+/// Alt+F4 and after any item click.
 /// </summary>
 public partial class MenuWindow : Window
 {
@@ -20,6 +20,8 @@ public partial class MenuWindow : Window
 
     public event Action? OpenRequested;
     public event Action? RefreshRequested;
+    public event Action? SettingsRequested;
+    public event Action? SkillsRequested;
     public event Action? ExitRequested;
 
     public MenuWindow()
@@ -27,6 +29,8 @@ public partial class MenuWindow : Window
         InitializeComponent();
         OpenItem.PointerPressed += (_, _) => Choose(OpenRequested);
         RefreshItem.PointerPressed += (_, _) => Choose(RefreshRequested);
+        SettingsItem.PointerPressed += (_, _) => Choose(SettingsRequested);
+        SkillsItem.PointerPressed += (_, _) => Choose(SkillsRequested);
         ExitItem.PointerPressed += (_, _) => Choose(ExitRequested);
         Deactivated += (_, _) =>
         {

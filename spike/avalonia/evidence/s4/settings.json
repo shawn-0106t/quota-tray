@@ -1,0 +1,76 @@
+{
+  "geometry": {
+    "scale": 2.25,
+    "windowPx": [
+      909,
+      1519
+    ],
+    "widthDip": 404.0,
+    "heightDip": 675.11,
+    "naturalCardDip": 618.0,
+    "shadowRoomDip": 56.0,
+    "roundingSpareDip": 1.0,
+    "workAreaPx": [
+      0,
+      0,
+      2880,
+      1692
+    ],
+    "centerOffsetPx": [
+      0.5,
+      0.5
+    ],
+    "dwmCornerPreference": 1,
+    "clamped": false,
+    "shadowMargin": {
+      "minLuma": 121.3,
+      "maxLuma": 127.3,
+      "samples": 59
+    }
+  },
+  "save": {
+    "settingsPath": "isolated QUOTA_TRAY_AVALONIA_STATE_DIR/settings.json",
+    "saved": {
+      "Theme": "dark",
+      "RefreshMinutes": 10,
+      "AutoStart": true,
+      "ActiveTab": "kimi"
+    },
+    "windowHiddenAfterSave": true,
+    "hiddenAfterS": 0.06,
+    "realAppDataSettingsUnchanged": true,
+    "runValueUnchanged": true,
+    "processAlive": true,
+    "themeAppliedImmediately": {
+      "panelMedianLumaBefore": 250,
+      "panelMedianLumaAfter": 24
+    }
+  },
+  "restartReadback": {
+    "themeAppliedAtStartup": "dark",
+    "backfill": {
+      "theme": "dark",
+      "refreshMinutes": 10,
+      "autoStart": true
+    },
+    "widthDip": 404.0,
+    "heightDip": 675.11,
+    "shadowMarginDark": {
+      "minLuma": 109.4,
+      "maxLuma": 127.3,
+      "samples": 59
+    }
+  },
+  "failedSave": {
+    "stayedOpen": true,
+    "logReportedFailure": true,
+    "targetLeftUntouched": true
+  },
+  "activeTabRoundTrip": {
+    "clickedTabPersisted": "deepseek",
+    "otherPreferencesUntouched": true,
+    "reopenedWithoutFlag": "DeepSeek",
+    "forcedTabSaveDidNotOverwrite": "deepseek"
+  },
+  "verdict": "PASS"
+}

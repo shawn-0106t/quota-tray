@@ -38,6 +38,7 @@ public partial class MainWindow : Window
     private bool _hiding;
     private bool _allowClose;
     private bool _suppressAutoHide;
+    private bool _childWindowOpen;
     private double _panelOpacity;
     private double _panelTranslate = 16;
     private DateTime _lastHideUtc = DateTime.MinValue;
@@ -62,10 +63,13 @@ public partial class MainWindow : Window
     public event Action? RefreshRequested;
     public event Action? ExitRequested;
     public event Action? ConsoleRequested;
+    public event Action? SettingsRequested;
+    public event Action<ProviderTab>? TabChanged;
 
     public bool IsPanelOpen => _panelShown;
     public bool IsHiding => _hiding;
     public DateTime LastHideUtc => _lastHideUtc;
+    public ProviderTab CurrentTab => _tab;
 
     /// <summary>Designer / parameterless entry point: debug defaults only.</summary>
     public MainWindow() : this(AppOptions.Default)
@@ -92,6 +96,7 @@ public partial class MainWindow : Window
         }
 
         _tab = options.Tab;
+        DebugLog.Write($"MainWindow initial tab={_tab} theme={options.Theme}");
         KimiView.Render(_kimi);
         DeepSeekView.Render(_deepSeek);
 
@@ -99,6 +104,7 @@ public partial class MainWindow : Window
         DeepSeekTab.PointerPressed += (_, _) => SwitchTab(ProviderTab.DeepSeek);
         ConsoleAction.PointerPressed += (_, _) => ConsoleRequested?.Invoke();
         RefreshAction.PointerPressed += (_, _) => RefreshRequested?.Invoke();
+        SettingsAction.PointerPressed += (_, _) => SettingsRequested?.Invoke();
         ExitAction.PointerPressed += (_, _) => ExitRequested?.Invoke();
 
         Deactivated += (_, _) =>
@@ -142,7 +148,8 @@ public partial class MainWindow : Window
     /// <summary>Suppress focus-loss hiding while a child window (S4) is open.</summary>
     public void SetChildWindowOpen(bool open)
     {
-        _suppressAutoHide = open;
+        _childWindowOpen = open;
+        _suppressAutoHide = _options.DisableAutoHide || _childWindowOpen;
     }
 
     /// <summary>Replace the visible content (live probe results, or S1 samples).</summary>
@@ -357,6 +364,7 @@ public partial class MainWindow : Window
         {
             _tab = next;
             ApplyTabFinal();
+            TabChanged?.Invoke(next);
             return;
         }
 
@@ -375,6 +383,7 @@ public partial class MainWindow : Window
             _tab = next;
             ApplyTabFinal();
             RefreshNaturalLayout();
+            TabChanged?.Invoke(next);
             return;
         }
 
@@ -382,6 +391,7 @@ public partial class MainWindow : Window
         SetTabSelection(next);
         // The stamp belongs to the content, so it flips with the panes.
         ApplyStamp();
+        TabChanged?.Invoke(next);
 
         var currentHeight = Height;
         var preWindow = Math.Min(

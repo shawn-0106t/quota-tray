@@ -1,0 +1,24 @@
+{
+  "scope": "committed Unicode text input + editing precheck (not a real IME test)",
+  "entered": {
+    "text": "中文输入测试：你好，世界！",
+    "length": 13
+  },
+  "afterBackspace": {
+    "text": "中文输入测试：你好，世",
+    "length": 11
+  },
+  "debugLogShape": {
+    "entered": "ImeBox length=13 nonAscii=True sha256_8=acfb2372",
+    "afterBackspace": "ImeBox length=11 nonAscii=True sha256_8=668a6001",
+    "rawTextLogged": false
+  },
+  "savedSettings": {
+    "Theme": "system",
+    "RefreshMinutes": 5,
+    "AutoStart": false,
+    "ActiveTab": "kimi"
+  },
+  "imeTextPersisted": false,
+  "verdict": "PASS"
+}

@@ -1,0 +1,38 @@
+{
+  "footerSettings": {
+    "opened": true,
+    "panelVisible": true
+  },
+  "blurSuppressed": {
+    "panelStillVisible": true,
+    "settingsStillVisible": true
+  },
+  "closeSettingsCollapsesPanel": {
+    "settingsHidden": true,
+    "panelHidden": true
+  },
+  "trayMenuSettings": {
+    "menuRow": "Settings",
+    "settingsVisible": true,
+    "menuHidden": true
+  },
+  "settingsWmClose": {
+    "hidden": true,
+    "processAlive": true
+  },
+  "trayMenuSkills": {
+    "menuRow": "Skills",
+    "skillsVisible": true,
+    "menuHidden": true
+  },
+  "skillsRenderLog": "rendered count=15",
+  "skillsClose": {
+    "hidden": true,
+    "processAlive": true
+  },
+  "noAutohideSuppressesCollapse": {
+    "panelStillVisible": true,
+    "collapseLogAbsent": true
+  },
+  "verdict": "PASS"
+}

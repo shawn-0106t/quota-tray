@@ -1,0 +1,35 @@
+{
+  "method": "owner manual test in the running settings sheet with a real Chinese IME",
+  "when": "2027-01-02 15:57-15:58 +08:00",
+  "window": "Quota Tray Settings -> Input test (IME)",
+  "ownerConfirmation": "已实测：全部正常（候选窗出现、选词上屏、退格删除、Esc 取消组合）",
+  "evidenceGrade": "owner self-report + DEBUG log from the pre-hardening build; no independent screen recording or screenshot of the manual/candidate state. The log cannot by itself distinguish Esc-cancelling a composition from deleting already committed letters, so the candidate-window and Esc behaviours rest on the owner's confirmation.",
+  "logFile": "ime-manual-log.txt",
+  "logNote": "This log was captured before the review fix that removed raw text from IME logging (test input only, never a credential). Current code logs only ImeBox length / nonAscii / sha256_8; see verify_ime_automation.py. A re-capture attempt with the sanitized logger timed out with no input observed (the test window had already auto-closed), so no manual-state screenshot exists.",
+  "logEvidence": {
+    "committedChineseSeenInLog": [
+      "是什么",
+      "里的快结束了附近的邻居"
+    ],
+    "backspaceProgressionFromLog": [
+      "里的快结束了附近的邻居 (11)",
+      "里的快结束了附近的邻 (10)",
+      "里的快结束了附近的 (9)",
+      "里的快结束了附近 (8)",
+      "里的快结束了附 (7)",
+      "里的快结束了 (6)",
+      "里的快结束 (5)",
+      "里的快结 (4)",
+      "里的快 (3)",
+      "里的 (2)",
+      "里 (1)",
+      ""
+    ],
+    "compositionLettersBeforeClear": [
+      "pinyin"
+    ]
+  },
+  "screenshot": "ime-entered.png",
+  "screenshotNote": "ime-entered.png / ime-after-delete.png are the automated committed-Unicode precheck screenshots (0 characters -> Chinese text -> Backspace), not the owner's manual run.",
+  "verdict": "PASS (manual, owner-confirmed; evidence grade owner self-report + log, not independently recorded)"
+}

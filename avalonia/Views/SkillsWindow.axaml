@@ -1,0 +1,58 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="QuotaTray.Avalonia.Views.SkillsWindow"
+        Title="Kimi Skills"
+        Width="404"
+        Height="520"
+        SizeToContent="Manual"
+        CanResize="False"
+        WindowDecorations="None"
+        ShowInTaskbar="False"
+        ShowActivated="True"
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        FontFamily="{DynamicResource AppFontFamily}">
+  <!-- Kimi Skills (skills.html / skills.css): 404 x 520 fixed sheet, hidden
+       until the tray menu opens it (lazy first scan). Header fixed, the skill
+       list is the only scrolling region. -->
+  <Grid Background="Transparent">
+    <Border x:Name="Card"
+            Margin="28"
+            Background="{DynamicResource PaperBrush}"
+            BorderBrush="{DynamicResource HairBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            BoxShadow="{DynamicResource CardShadow}">
+      <Grid RowDefinitions="Auto,*">
+        <Border x:Name="TitleBar" Grid.Row="0" Padding="14,12,14,0" Background="Transparent">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Classes="brand" Text="Kimi Skills" VerticalAlignment="Center" />
+            <Border x:Name="CloseButton" Grid.Column="1" Classes="chrome-close" Focusable="True"
+                    ToolTip.Tip="Close">
+              <Path Classes="close-glyph" Data="M0 0 L7 7 M7 0 L0 7" Width="8" Height="8"
+                    Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" RowDefinitions="Auto,*" Margin="14,14,14,14">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,0,0,8">
+            <TextBlock x:Name="SummaryText" Classes="label" Text="Loading…" VerticalAlignment="Center" />
+            <Border x:Name="RefreshButton" Grid.Column="1" Classes="link-btn" Focusable="True"
+                    ToolTip.Tip="Rescan skills">
+              <TextBlock Classes="link-text" Text="Refresh" />
+            </Border>
+          </Grid>
+          <ScrollViewer x:Name="ListScroller" Grid.Row="1"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled"
+                        Background="Transparent">
+            <StackPanel x:Name="ListHost" />
+          </ScrollViewer>
+        </Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

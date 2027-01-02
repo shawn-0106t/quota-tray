@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using QuotaTray.Avalonia.Models;
 
 namespace QuotaTray.Avalonia;
@@ -30,6 +31,18 @@ public sealed record AppOptions
     public KimiSampleState KimiState { get; init; } = KimiSampleState.Managed;
     public DeepSeekSampleState DeepSeekState { get; init; } = DeepSeekSampleState.Four;
     public PanelDataSource Source { get; init; } = PanelDataSource.Live;
+
+    /// <summary>True when --theme was passed: the flag overrides the saved Theme.</summary>
+    public bool ThemeSpecified { get; init; }
+
+    /// <summary>True when --tab was passed: the flag overrides the saved ActiveTab.</summary>
+    public bool TabSpecified { get; init; }
+
+    /// <summary>DEBUG-only: open window(s) once the shell is up (settings|skills|login|menu).</summary>
+    public string? OpenOnStart { get; init; }
+
+    /// <summary>DEBUG-only: override the settings window's 90% work-area cap (DIP) for clamp tests.</summary>
+    public double? SettingsMaxHeight { get; init; }
 
     /// <summary>DEBUG-only: open the panel once at startup instead of staying tray-only.</summary>
     public bool ShowOnStart { get; init; }
@@ -62,6 +75,8 @@ public sealed record AppOptions
     ///   --show                     (open the panel at startup; default is tray-only)
     ///   --no-autohide              (DEBUG: suppress focus-loss hiding for capture runs)
     ///   --report &lt;path&gt;            (geometry JSON; testing aid; implies --show)
+    ///   --open settings|skills|login|menu (DEBUG: open window(s) at startup; comma-separated)
+    ///   --settings-max-height &lt;dip&gt; (DEBUG: override the settings 90% work-area cap)
     /// Unknown or malformed arguments throw ArgumentException.
     /// </summary>
     private static AppOptions Parse(string[] args)
@@ -93,7 +108,7 @@ public sealed record AppOptions
                         throw new ArgumentException($"Invalid --theme '{value}' (expected system|light|dark)");
                     }
 
-                    options = options with { Theme = value };
+                    options = options with { Theme = value, ThemeSpecified = true };
                     break;
                 }
                 case "--tab":
@@ -101,6 +116,7 @@ public sealed record AppOptions
                     var value = Next();
                     options = options with
                     {
+                        TabSpecified = true,
                         Tab = value switch
                         {
                             "kimi" => ProviderTab.Kimi,
@@ -174,6 +190,35 @@ public sealed record AppOptions
 
                     options = options with { ReportPath = Path.GetFullPath(value) };
                     report = true;
+                    break;
+                }
+                case "--open":
+                {
+                    var value = Next();
+                    var tokens = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    if (tokens.Length == 0 || tokens.Any(token => token is not ("settings" or "skills" or "login" or "menu")))
+                    {
+                        throw new ArgumentException($"Invalid --open '{value}' (expected settings|skills|login|menu, comma-separated)");
+                    }
+
+                    options = options with { OpenOnStart = string.Join(",", tokens) };
+                    break;
+                }
+                case "--settings-max-height":
+                {
+                    var value = Next();
+                    if (!double.TryParse(
+                            value,
+                            System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            out double cap)
+                        || cap < 120
+                        || cap > 10000)
+                    {
+                        throw new ArgumentException($"Invalid --settings-max-height '{value}' (expected 120..10000)");
+                    }
+
+                    options = options with { SettingsMaxHeight = cap };
                     break;
                 }
                 default:

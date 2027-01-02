@@ -1,0 +1,14 @@
+<Project>
+  <!-- The Microsoft.Web.WebView2 package references its WPF control assembly,
+       which neither the app nor its test project uses. Its WindowsBase 5.0
+       reference conflicts with the net10.0 WindowsBase 4.0 and produces
+       MSB3277 whenever a project that references the app is built (the test
+       project gets it through the package's buildTransitive targets). Drop
+       that one unused reference in every Avalonia project before assembly
+       resolution; it is a no-op for projects without the WebView2 package. -->
+  <Target Name="DropUnusedWebView2WpfReference" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+</Project>

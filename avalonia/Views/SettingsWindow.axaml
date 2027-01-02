@@ -1,0 +1,135 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="QuotaTray.Avalonia.Views.SettingsWindow"
+        Title="Quota Tray Settings"
+        Width="404"
+        Height="500"
+        SizeToContent="Manual"
+        CanResize="False"
+        WindowDecorations="None"
+        ShowInTaskbar="False"
+        ShowActivated="True"
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        FontFamily="{DynamicResource AppFontFamily}">
+  <!-- Settings sheet (settings.html / settings.css, PLAN §4): 404 DIP wide,
+       28 DIP shadow room, card fixed header + scrolling pane + fixed footer.
+       The window height is content-measured in code (card + 56, capped at 90%
+       of the work area) so the Save button never scrolls out of reach. -->
+  <Grid Background="Transparent">
+    <Border x:Name="Card"
+            Margin="28"
+            Background="{DynamicResource PaperBrush}"
+            BorderBrush="{DynamicResource HairBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            BoxShadow="{DynamicResource CardShadow}">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <Border x:Name="TitleBar" Grid.Row="0" Padding="14,12,14,14" Background="Transparent">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Classes="brand" Text="Quota Tray Settings" VerticalAlignment="Center" />
+            <Border x:Name="CloseButton" Grid.Column="1" Classes="chrome-close" Focusable="True"
+                    ToolTip.Tip="Close">
+              <Path Classes="close-glyph" Data="M0 0 L7 7 M7 0 L0 7" Width="8" Height="8"
+                    Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </Grid>
+        </Border>
+
+        <ScrollViewer x:Name="PaneScroller" Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Background="Transparent">
+          <StackPanel x:Name="PaneContent" Margin="14,0,14,14">
+            <!-- General (PLAN §4): the three persisted preferences -->
+            <TextBlock Classes="label" Text="Theme" />
+            <Border Classes="seg-track" Margin="0,8,0,0">
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="2">
+                <Border x:Name="ThemeSystemCell" Grid.Column="0" Classes="seg-cell" Cursor="Hand" Focusable="True">
+                  <TextBlock Classes="seg-item" Text="System" />
+                </Border>
+                <Border x:Name="ThemeLightCell" Grid.Column="1" Classes="seg-cell" Cursor="Hand" Focusable="True">
+                  <TextBlock Classes="seg-item" Text="Light" />
+                </Border>
+                <Border x:Name="ThemeDarkCell" Grid.Column="2" Classes="seg-cell" Cursor="Hand" Focusable="True">
+                  <TextBlock Classes="seg-item" Text="Dark" />
+                </Border>
+              </Grid>
+            </Border>
+
+            <TextBlock Classes="label" Margin="0,18,0,0" Text="Refresh interval" />
+            <Border Classes="seg-track" Margin="0,8,0,0">
+              <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="2">
+                <Border x:Name="Interval1Cell" Grid.Column="0" Classes="seg-cell" Cursor="Hand" Focusable="True">
+                  <TextBlock Classes="seg-item" Text="1 min" />
+                </Border>
+                <Border x:Name="Interval5Cell" Grid.Column="1" Classes="seg-cell" Cursor="Hand" Focusable="True">
+                  <TextBlock Classes="seg-item" Text="5 min" />
+                </Border>
+                <Border x:Name="Interval10Cell" Grid.Column="2" Classes="seg-cell" Cursor="Hand" Focusable="True">
+                  <TextBlock Classes="seg-item" Text="10 min" />
+                </Border>
+                <Border x:Name="Interval30Cell" Grid.Column="3" Classes="seg-cell" Cursor="Hand" Focusable="True">
+                  <TextBlock Classes="seg-item" Text="30 min" />
+                </Border>
+              </Grid>
+            </Border>
+
+            <Border x:Name="AutoStartRow" Margin="0,20,0,0" Padding="0,12,0,0"
+                    BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0"
+                    Background="Transparent" Cursor="Hand" Focusable="True">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock Classes="row-label" Text="Launch at Windows startup"
+                           VerticalAlignment="Center" />
+                <Border x:Name="AutoStartTrack" Grid.Column="1" Classes="switch-track">
+                  <Ellipse Classes="switch-knob" />
+                </Border>
+              </Grid>
+            </Border>
+            <TextBlock Classes="note" Margin="0,8,0,0" TextWrapping="Wrap"
+                       Text="Stored in this experiment's own settings file; the Windows startup entry is not changed." />
+
+            <!-- IME manual test box: local-only text, never saved, never a credential -->
+            <Border Margin="0,18,0,0" Padding="0,12,0,0"
+                    BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+              <StackPanel>
+                <TextBlock Classes="label" Text="Input test (IME)" />
+                <TextBlock Classes="note" Margin="0,7,0,0" TextWrapping="Wrap"
+                           Text="Type/edit/paste to test Chinese IME. Local-only: never saved; never paste real credentials." />
+                <TextBox x:Name="ImeBox" Classes="ime-box" Margin="0,8,0,0"
+                         PlaceholderText="中文输入测试…" AcceptsReturn="False" MaxLength="200" />
+                <TextBlock x:Name="ImeEcho" Classes="note" Margin="0,6,0,0" TextWrapping="Wrap"
+                           Text="0 characters" />
+              </StackPanel>
+            </Border>
+
+            <!-- WebView2 sign-in PoC (S4): no credential is saved by this experiment -->
+            <Border Margin="0,18,0,0" Padding="0,12,0,0"
+                    BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+              <StackPanel>
+                <TextBlock Classes="label" Text="DeepSeek sign-in (PoC)" />
+                <TextBlock Classes="note" Margin="0,7,0,0" TextWrapping="Wrap"
+                           Text="Opens the experimental sign-in host: an InPrivate WebView2 window with no app IPC. Nothing is saved; closing the window discards the session." />
+                <Border x:Name="OpenLoginButton" Classes="btn" Margin="0,10,0,0" Focusable="True">
+                  <TextBlock Classes="btn-text" Text="Open sign-in window…" />
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="SaveNote" Classes="note" Margin="0,12,0,0" TextWrapping="Wrap"
+                       IsVisible="False" />
+          </StackPanel>
+        </ScrollViewer>
+
+        <Border x:Name="FooterBar" Grid.Row="2" BorderBrush="{DynamicResource HairBrush}"
+                BorderThickness="0,1,0,0" Padding="14,12,14,14">
+          <Border x:Name="SaveButton" Classes="btn" Focusable="True">
+            <TextBlock Classes="btn-text" Text="Save settings" />
+          </Border>
+        </Border>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

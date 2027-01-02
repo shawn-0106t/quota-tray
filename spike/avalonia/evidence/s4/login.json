@@ -1,0 +1,67 @@
+{
+  "probe": {
+    "verdict": "PASS",
+    "elapsedS": 3.19,
+    "report": {
+      "verdict": "PASS",
+      "mode": "probe",
+      "consoleUrl": "https://platform.deepseek.com/",
+      "inPrivate": true,
+      "pageOrigin": "https://platform.deepseek.com",
+      "hookInjected": true,
+      "navigationCompleted": true,
+      "navigationSuccess": true,
+      "httpStatusCode": 200,
+      "probeCaptureReceived": true,
+      "probeTokenCaptured": true,
+      "probeCandidateLength": 35,
+      "otherCandidatesSeen": 0,
+      "forgedNonceDropped": 1,
+      "captureNavigations": 5,
+      "hostObjectsCount": 0,
+      "hasWebViewBridge": true,
+      "usageRequestShapeSeen": true,
+      "usageRequestAppVersion": "poc-probe-version",
+      "unknownCaptureKinds": 0,
+      "elapsedMs": 2951,
+      "error": null,
+      "tokenPersistenceImplemented": false,
+      "webMessageReceivedSubscribed": false,
+      "webResourceRequestedSubscribed": false,
+      "note": "PoC only: captured candidates are never stored, verified or logged. usageRequestShapeSeen/hostObjectsCount/hookInjected/forgedNonceDropped are runtime observations; tokenPersistenceImplemented, webMessageReceivedSubscribed and webResourceRequestedSubscribed are source-level invariants (no such code exists in LoginHost), not runtime measurements."
+    },
+    "stdout": "login-host: verdict=PASS inprivate=1 hook=1 sender=ok fetch=ok forgedDropped=1 hostObjects=0 error=none",
+    "tokenValueWrittenToEvidenceOrLog": false,
+    "invariantsNote": "tokenPersistenceImplemented / webMessageReceivedSubscribed / webResourceRequestedSubscribed are source-level invariants, not runtime measurements."
+  },
+  "interactive": {
+    "windowTitle": "DeepSeek sign-in",
+    "clientPx": [
+      2025,
+      1530
+    ],
+    "scale": 2.25,
+    "clientDip": [
+      900.0,
+      680.0
+    ],
+    "pageLoaded": true,
+    "inPrivate": true,
+    "closedByWmClose": true,
+    "exitCode": 0,
+    "screenshot": "login-host.png"
+  },
+  "parentWatch": {
+    "exitCode": 3,
+    "note": "parent killed -> host exits 3"
+  },
+  "appButton": {
+    "spawnedVia": "settings sheet -> Open sign-in window…",
+    "hostPid": 23380,
+    "hostIsSeparateProcess": true,
+    "hostClosedAfterS": 0.03,
+    "trayAppStillAlive": true,
+    "logLine": "2027-01-02T17:44:18.8110346+08:00 Login host started pid=23380"
+  },
+  "verdict": "PASS"
+}
