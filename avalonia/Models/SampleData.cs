@@ -31,6 +31,7 @@ public static class SampleData
         KimiSampleState.Wallet => KimiManaged(walletActive: true),
         KimiSampleState.Legacy => KimiLegacy(),
         KimiSampleState.Empty => KimiEmpty(),
+        KimiSampleState.AllThree => KimiManaged(walletActive: false, withWeekly: true),
         _ => throw new ArgumentOutOfRangeException(nameof(state)),
     };
 
@@ -42,13 +43,20 @@ public static class SampleData
         _ => throw new ArgumentOutOfRangeException(nameof(state)),
     };
 
-    private static KimiPanelData KimiManaged(bool walletActive)
+    private static KimiPanelData KimiManaged(bool walletActive, bool withWeekly = false)
     {
-        var windows = new[]
+        var windows = new List<QuotaWindowData>
         {
-            new QuotaWindowData(QuotaWindowKind.FiveHour, 31, "Resets in 3h 33m"),
-            new QuotaWindowData(QuotaWindowKind.Monthly, 12, "Resets in 17d 16h"),
+            new(QuotaWindowKind.FiveHour, 31, "Resets in 3h 33m"),
+            new(QuotaWindowKind.Monthly, 12, "Resets in 17d 16h"),
         };
+        if (withWeekly)
+        {
+            // Inert all-three sample (S12-FIX2): a managed response that also
+            // carries limit_7d renders the Weekly value as the compact
+            // full-width secondary card below the 5-hour + Monthly pair.
+            windows.Add(new(QuotaWindowKind.Weekly, 73, "Resets in 2d 18h"));
+        }
 
         return new KimiPanelData(
             StampText: UpdatedStamp,

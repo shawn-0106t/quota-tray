@@ -23,6 +23,13 @@ public enum KimiSampleState
 
     /// <summary>No windows and no cache: neutral `--` placeholder.</summary>
     Empty,
+
+    /// <summary>
+    /// Weekly arriving beside 5-hour + Monthly (a managed response that also
+    /// carries limit_7d): the primary pair on top plus the compact full-width
+    /// Weekly secondary card below it (S12-FIX2 / review H-2).
+    /// </summary>
+    AllThree,
 }
 
 /// <summary>Debug sample states for the DeepSeek pane (S1 scope).</summary>

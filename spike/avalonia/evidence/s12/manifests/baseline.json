@@ -1,0 +1,76 @@
+{
+  "profile": "baseline",
+  "title": "S12 pre-fix baseline: S4/S1 evidence committed at 0411e77",
+  "description": "Before the S12 fixes (num bottom clipping, settings seg label centring). Images are read with git show at baselineCommit so concurrent edits, rebuilds or regenerated evidence cannot change this baseline.",
+  "baselineCommit": "0411e77ca78fb7be5a5392273a2605b1f0f87116",
+  "images": [
+    {
+      "role": "panel_kimi_light",
+      "kind": "kimi-managed",
+      "theme": "light",
+      "path": "spike/avalonia/evidence/s4/theme-light-panel.png",
+      "rev": "0411e77ca78fb7be5a5392273a2605b1f0f87116",
+      "note": "S4 theme run A light; Kimi managed sample (31% / 12% / 99.5% / 99.7%)"
+    },
+    {
+      "role": "panel_kimi_dark",
+      "kind": "kimi-managed",
+      "theme": "dark",
+      "path": "spike/avalonia/evidence/s4/theme-dark-panel.png",
+      "rev": "0411e77ca78fb7be5a5392273a2605b1f0f87116",
+      "note": "S4 theme run A dark; Kimi managed sample (31% / 12% / 99.5% / 99.7%)"
+    },
+    {
+      "role": "panel_deepseek_light",
+      "kind": "deepseek-four",
+      "theme": "light",
+      "path": "spike/avalonia/evidence/s1/light-deepseek-four.png",
+      "rev": "0411e77ca78fb7be5a5392273a2605b1f0f87116",
+      "note": "S1 state matrix light; DeepSeek four (balance and four model costs)"
+    },
+    {
+      "role": "panel_deepseek_dark",
+      "kind": "deepseek-four",
+      "theme": "dark",
+      "path": "spike/avalonia/evidence/s1/dark-deepseek-four.png",
+      "rev": "0411e77ca78fb7be5a5392273a2605b1f0f87116",
+      "note": "S1 state matrix dark; DeepSeek four (balance and four model costs)"
+    },
+    {
+      "role": "settings_light",
+      "kind": "settings",
+      "theme": "light",
+      "path": "spike/avalonia/evidence/s4/settings-light.png",
+      "rev": "0411e77ca78fb7be5a5392273a2605b1f0f87116",
+      "note": "S4 verify_settings; System active, 5 min active",
+      "expectedSelected": {"theme": "System", "refresh-interval": "5 min"}
+    },
+    {
+      "role": "settings_dark",
+      "kind": "settings",
+      "theme": "dark",
+      "path": "spike/avalonia/evidence/s4/theme-dark-settings.png",
+      "rev": "0411e77ca78fb7be5a5392273a2605b1f0f87116",
+      "note": "S4 verify_theme dark; System active, 5 min active",
+      "expectedSelected": {"theme": "System", "refresh-interval": "5 min"}
+    },
+    {
+      "role": "settings_selected",
+      "kind": "settings",
+      "theme": "light",
+      "path": "spike/avalonia/evidence/s4/settings-selected.png",
+      "rev": "0411e77ca78fb7be5a5392273a2605b1f0f87116",
+      "note": "S4 verify_settings after real clicks: Dark active, 10 min active",
+      "expectedSelected": {"theme": "Dark", "refresh-interval": "10 min"}
+    },
+    {
+      "role": "settings_dark_restarted",
+      "kind": "settings",
+      "theme": "dark",
+      "path": "spike/avalonia/evidence/s4/settings-restarted-dark.png",
+      "rev": "0411e77ca78fb7be5a5392273a2605b1f0f87116",
+      "note": "S4 verify_settings restart readback: Dark active, 10 min active",
+      "expectedSelected": {"theme": "Dark", "refresh-interval": "10 min"}
+    }
+  ]
+}

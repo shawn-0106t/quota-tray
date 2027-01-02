@@ -1,7 +1,7 @@
 {
   "probe": {
     "verdict": "PASS",
-    "elapsedS": 3.19,
+    "elapsedS": 3.57,
     "report": {
       "verdict": "PASS",
       "mode": "probe",
@@ -23,7 +23,7 @@
       "usageRequestShapeSeen": true,
       "usageRequestAppVersion": "poc-probe-version",
       "unknownCaptureKinds": 0,
-      "elapsedMs": 2951,
+      "elapsedMs": 3288,
       "error": null,
       "tokenPersistenceImplemented": false,
       "webMessageReceivedSubscribed": false,
@@ -57,11 +57,11 @@
   },
   "appButton": {
     "spawnedVia": "settings sheet -> Open sign-in window…",
-    "hostPid": 23380,
+    "hostPid": 16156,
     "hostIsSeparateProcess": true,
-    "hostClosedAfterS": 0.03,
+    "hostClosedAfterS": 0.07,
     "trayAppStillAlive": true,
-    "logLine": "2027-01-02T17:44:18.8110346+08:00 Login host started pid=23380"
+    "logLine": "2027-01-02T19:28:28.1561049+08:00 Login host started pid=16156"
   },
   "verdict": "PASS"
 }

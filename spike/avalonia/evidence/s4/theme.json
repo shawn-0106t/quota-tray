@@ -76,17 +76,17 @@
     }
   },
   "runALogThemeLines": [
-    "2027-01-02T17:43:40.6342471+08:00 Theme effective=light configured=system forced=-",
-    "2027-01-02T17:43:44.2679277+08:00 Theme effective=dark configured=system forced=-"
+    "2027-01-02T19:27:40.1608965+08:00 Theme effective=light configured=system forced=-",
+    "2027-01-02T19:27:43.8669937+08:00 Theme effective=dark configured=system forced=-"
   ],
   "runBLogThemeLines": [
-    "2027-01-02T17:43:47.8452146+08:00 Theme effective=light configured=system forced=-",
-    "2027-01-02T17:43:50.8625044+08:00 Theme effective=dark configured=system forced=-",
-    "2027-01-02T17:43:52.2987242+08:00 Theme effective=light configured=system forced=-"
+    "2027-01-02T19:27:48.1405649+08:00 Theme effective=light configured=system forced=-",
+    "2027-01-02T19:27:51.2710708+08:00 Theme effective=dark configured=system forced=-",
+    "2027-01-02T19:27:52.6929327+08:00 Theme effective=light configured=system forced=-"
   ],
   "runCLogThemeLines": [
-    "2027-01-02T17:43:55.0891685+08:00 Theme effective=light configured=system forced=-",
-    "2027-01-02T17:43:57.2869253+08:00 Theme effective=dark configured=system forced=-"
+    "2027-01-02T19:27:55.9351711+08:00 Theme effective=light configured=system forced=-",
+    "2027-01-02T19:27:58.2019983+08:00 Theme effective=dark configured=system forced=-"
   ],
   "windows": [
     "panel",

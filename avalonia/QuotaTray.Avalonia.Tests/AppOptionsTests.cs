@@ -27,6 +27,16 @@ public class AppOptionsTests
     }
 
     [Fact]
+    public void All_three_kimi_sample_parses_and_selects_the_sample_set()
+    {
+        var options = AppOptions.FromCommandLine(["--kimi", "all-three"]);
+
+        Assert.Equal(KimiSampleState.AllThree, options.KimiState);
+        Assert.Equal(PanelDataSource.Sample, options.Source);
+        Assert.Equal(DeepSeekSampleState.Four, options.DeepSeekState);
+    }
+
+    [Fact]
     public void An_explicit_source_wins_over_sample_flags()
     {
         var options = AppOptions.FromCommandLine(["--source", "live", "--kimi", "managed"]);

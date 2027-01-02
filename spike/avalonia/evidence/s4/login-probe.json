@@ -19,7 +19,7 @@
   "usageRequestShapeSeen": true,
   "usageRequestAppVersion": "poc-probe-version",
   "unknownCaptureKinds": 0,
-  "elapsedMs": 2951,
+  "elapsedMs": 3288,
   "error": null,
   "tokenPersistenceImplemented": false,
   "webMessageReceivedSubscribed": false,

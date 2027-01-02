@@ -48,13 +48,16 @@
             <Border Classes="seg-track" Margin="0,8,0,0">
               <Grid ColumnDefinitions="*,*,*" ColumnSpacing="2">
                 <Border x:Name="ThemeSystemCell" Grid.Column="0" Classes="seg-cell" Cursor="Hand" Focusable="True">
-                  <TextBlock Classes="seg-item" Text="System" />
+                  <TextBlock Classes="seg-item" Text="System"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <Border x:Name="ThemeLightCell" Grid.Column="1" Classes="seg-cell" Cursor="Hand" Focusable="True">
-                  <TextBlock Classes="seg-item" Text="Light" />
+                  <TextBlock Classes="seg-item" Text="Light"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <Border x:Name="ThemeDarkCell" Grid.Column="2" Classes="seg-cell" Cursor="Hand" Focusable="True">
-                  <TextBlock Classes="seg-item" Text="Dark" />
+                  <TextBlock Classes="seg-item" Text="Dark"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
               </Grid>
             </Border>
@@ -63,16 +66,20 @@
             <Border Classes="seg-track" Margin="0,8,0,0">
               <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="2">
                 <Border x:Name="Interval1Cell" Grid.Column="0" Classes="seg-cell" Cursor="Hand" Focusable="True">
-                  <TextBlock Classes="seg-item" Text="1 min" />
+                  <TextBlock Classes="seg-item" Text="1 min"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <Border x:Name="Interval5Cell" Grid.Column="1" Classes="seg-cell" Cursor="Hand" Focusable="True">
-                  <TextBlock Classes="seg-item" Text="5 min" />
+                  <TextBlock Classes="seg-item" Text="5 min"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <Border x:Name="Interval10Cell" Grid.Column="2" Classes="seg-cell" Cursor="Hand" Focusable="True">
-                  <TextBlock Classes="seg-item" Text="10 min" />
+                  <TextBlock Classes="seg-item" Text="10 min"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <Border x:Name="Interval30Cell" Grid.Column="3" Classes="seg-cell" Cursor="Hand" Focusable="True">
-                  <TextBlock Classes="seg-item" Text="30 min" />
+                  <TextBlock Classes="seg-item" Text="30 min"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
               </Grid>
             </Border>

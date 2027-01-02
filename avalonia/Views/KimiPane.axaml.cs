@@ -11,6 +11,13 @@ namespace QuotaTray.Avalonia.Views;
 
 public partial class KimiPane : UserControl
 {
+    // S12-NUM: TextBlock.num-placeholder carries a 40 DIP ink line box (the CSS
+    // 31.5 DIP row would clip 30px digits). The placeholder absorbs the extra
+    // 8.5 DIP in its own bottom margin, next to the field's 10/11 padding.
+    // The 30 DIP readouts get the same ink box + compensation from the
+    // `.num-big` class; the compact 16 DIP secondary value never does.
+    private const double NumLineBoxCompensation = 8.5;
+
     public KimiPane()
     {
         InitializeComponent();
@@ -61,7 +68,11 @@ public partial class KimiPane : UserControl
         if (data.Quota.Placeholder)
         {
             // No window at all: one neutral `--` placeholder, no labelled cards.
-            var placeholder = new TextBlock { Text = "--", Margin = new Thickness(0, 10, 0, 11) };
+            // TextBlock.num-placeholder carries a 40 DIP line box (S12-NUM: a
+            // 31.5 DIP box clips the 30px digits' ink), so the 8.5 DIP it adds
+            // comes off the bottom margin: 10 top / 11 bottom padding and the
+            // resulting 52.5 DIP row height match the CSS field placeholder.
+            var placeholder = new TextBlock { Text = "--", Margin = new Thickness(0, 10, 0, 11 - NumLineBoxCompensation) };
             placeholder.Classes.Add("num-placeholder");
             QuotaHost.Children.Add(placeholder);
             return;
@@ -132,6 +143,10 @@ public partial class KimiPane : UserControl
             VerticalAlignment = VerticalAlignment.Bottom,
         };
         value.Classes.Add("num");
+        // 30 DIP readout: `.num-big` adds the 40 DIP ink box and the -8.5 DIP
+        // bottom margin that keep the row at the CSS 31.5 DIP line-height
+        // (S12-NUM). `.num` itself is typography only (review H-1).
+        value.Classes.Add("num-big");
         var unit = new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Bottom };
         unit.Classes.Add("num-unit");
         num.Children.Add(value);
@@ -152,8 +167,9 @@ public partial class KimiPane : UserControl
     /// <summary>
     /// A Weekly that still arrives beside Monthly is a compact full-width row:
     /// hair top line, inline label + 16/600 value + right-aligned countdown,
-    /// then its own bar (src/main.css .field.secondary). No S1 sample uses it;
-    /// kept so the ported quotaLayout() stays renderable for S3 data.
+    /// then its own bar (src/main.css .field.secondary). Reachable from live
+    /// managed responses that also carry limit_7d, and from the all-three
+    /// sample; it stacks below the primary pair in QuotaHost (H-2).
     /// </summary>
     private static Control BuildSecondaryCard(QuotaCard card, QuotaWindowData window)
     {
@@ -184,6 +200,14 @@ public partial class KimiPane : UserControl
         {
             Text = Formats.PercentText(window.Percent),
             FontSize = 16,
+            // Compact 16/600 value: `.num` typography only — never `num-big`.
+            // Its box is the CSS line-height 1.2 = 19.2 DIP; the 16px ink ends
+            // at ~16.9 DIP from the box top, inside that box, so it needs no
+            // ink-box compensation (S12-NUM probe). `.num-big`'s 40 DIP box and
+            // -8.5 DIP bottom margin belong to the 30 DIP readouts only; adding
+            // them here (or in `.num`) shrinks this box and collides with the
+            // bar (review H-1). Keep LineHeight local and no top/bottom margin
+            // on this value so the gap to the bar stays the CSS 7 DIP.
             LineHeight = 19.2,
             VerticalAlignment = VerticalAlignment.Bottom,
         };

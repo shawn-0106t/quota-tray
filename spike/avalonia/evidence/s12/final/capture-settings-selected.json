@@ -1,0 +1,81 @@
+{
+  "schema": "s12-capture-settings-selected/1",
+  "generatedAtUtc": "2027-01-02T11:26:27Z",
+  "worktreeHead": "0411e77ca78fb7be5a5392273a2605b1f0f87116",
+  "shotCount": 2,
+  "shots": [
+    {
+      "file": "settings-light-light-1min.png",
+      "theme": "light",
+      "themeCell": "Light",
+      "intervalCell": "1 min",
+      "expectedSelected": {
+        "theme": "Light",
+        "refresh-interval": "1 min"
+      },
+      "themeClickDip": [
+        202.0,
+        111.0
+      ],
+      "intervalClickDip": [
+        84.25,
+        189.0
+      ],
+      "scale": 2.25,
+      "size": [
+        909,
+        1519
+      ],
+      "sha256": "d5cddef07ec1948667f122a9be3621ae6b29ef857979006be511295c548f3b2a",
+      "args": [
+        "--theme",
+        "light",
+        "--source",
+        "sample",
+        "--open",
+        "settings"
+      ],
+      "stateDir": ".shots/s12-verify/settings-sel-settings-light-light-1min",
+      "settingsLogBackfill": [
+        "2027-01-02T19:26:29.5244288+08:00 SettingsWindow backfill theme=system interval=5 autostart=False"
+      ]
+    },
+    {
+      "file": "settings-dark-light-30min.png",
+      "theme": "dark",
+      "themeCell": "Light",
+      "intervalCell": "30 min",
+      "expectedSelected": {
+        "theme": "Light",
+        "refresh-interval": "30 min"
+      },
+      "themeClickDip": [
+        202.0,
+        111.0
+      ],
+      "intervalClickDip": [
+        319.75,
+        189.0
+      ],
+      "scale": 2.25,
+      "size": [
+        909,
+        1519
+      ],
+      "sha256": "70d8678a49ac162f389cd4e580d6c16958bd62e02af8a9341edd18dafb244245",
+      "args": [
+        "--theme",
+        "dark",
+        "--source",
+        "sample",
+        "--open",
+        "settings"
+      ],
+      "stateDir": ".shots/s12-verify/settings-sel-settings-dark-light-30min",
+      "settingsLogBackfill": [
+        "2027-01-02T19:26:35.0953659+08:00 SettingsWindow backfill theme=system interval=5 autostart=False"
+      ]
+    }
+  ],
+  "errors": []
+}

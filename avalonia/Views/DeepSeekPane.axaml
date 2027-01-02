@@ -10,7 +10,7 @@
         <TextBlock x:Name="BalanceStatus" Grid.Column="1" Classes="status" VerticalAlignment="Center" />
       </Grid>
       <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-        <TextBlock x:Name="BalanceTotal" Classes="num" />
+        <TextBlock x:Name="BalanceTotal" Classes="num num-big" />
       </StackPanel>
       <TextBlock x:Name="BalanceDetail" Classes="note" Margin="0,7,0,0" />
     </StackPanel>

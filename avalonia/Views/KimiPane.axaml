@@ -3,9 +3,13 @@
              xmlns:controls="using:QuotaTray.Avalonia.Controls"
              x:Class="QuotaTray.Avalonia.Views.KimiPane">
   <!-- Kimi pane (index.html #pane-kimi). The quota readout host is filled from
-       KimiPanelData by KimiPane.axaml.cs (quotaLayout rules in Models/QuotaLayout.cs). -->
+       KimiPanelData by KimiPane.axaml.cs (quotaLayout rules in Models/QuotaLayout.cs).
+       QuotaHost is a vertical StackPanel: BuildQuota adds one row Grid per layout
+       row, so a Weekly secondary card must stack *below* the primary 5-hour /
+       Monthly pair (H-2). A Grid without RowDefinitions put every row in row 0
+       and overlapped them. -->
   <StackPanel>
-    <Grid x:Name="QuotaHost" Margin="0,0,0,10" />
+    <StackPanel x:Name="QuotaHost" Margin="0,0,0,10" />
 
     <!-- Cache / decode block (PLAN §5.1): shown only when the scan produced numbers. -->
     <Border x:Name="CacheBlock"
@@ -15,7 +19,7 @@
         <StackPanel Grid.Column="0" Margin="0,10,0,11">
           <TextBlock Classes="label" Text="CACHE 7D · LOCAL" />
           <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,6,0,0">
-            <TextBlock x:Name="CacheWeekValue" Classes="num" VerticalAlignment="Bottom" />
+            <TextBlock x:Name="CacheWeekValue" Classes="num num-big" VerticalAlignment="Bottom" />
             <TextBlock Classes="num-unit" Text="%" VerticalAlignment="Bottom" />
           </StackPanel>
           <controls:MeterBar x:Name="CacheWeekBar" Classes="meter" Height="4" Margin="0,9,0,0" />
@@ -24,7 +28,7 @@
         <StackPanel Grid.Column="1" Margin="0,10,0,11">
           <TextBlock Classes="label" Text="CACHE TODAY" />
           <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,6,0,0">
-            <TextBlock x:Name="CacheTodayValue" Classes="num" VerticalAlignment="Bottom" />
+            <TextBlock x:Name="CacheTodayValue" Classes="num num-big" VerticalAlignment="Bottom" />
             <TextBlock Classes="num-unit" Text="%" VerticalAlignment="Bottom" />
           </StackPanel>
           <controls:MeterBar x:Name="CacheTodayBar" Classes="meter" Height="4" Margin="0,9,0,0" />

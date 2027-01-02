@@ -70,7 +70,7 @@ public sealed record AppOptions
     ///   --theme system|light|dark
     ///   --tab kimi|deepseek
     ///   --source live|sample       (sample, or any --kimi/--deepseek flag, uses sample data)
-    ///   --kimi managed|wallet|legacy|empty
+    ///   --kimi managed|wallet|legacy|empty|all-three
     ///   --deepseek four|no-key|error
     ///   --show                     (open the panel at startup; default is tray-only)
     ///   --no-autohide              (DEBUG: suppress focus-loss hiding for capture runs)
@@ -153,7 +153,8 @@ public sealed record AppOptions
                             "wallet" => KimiSampleState.Wallet,
                             "legacy" => KimiSampleState.Legacy,
                             "empty" => KimiSampleState.Empty,
-                            _ => throw new ArgumentException($"Invalid --kimi '{value}' (expected managed|wallet|legacy|empty)"),
+                            "all-three" => KimiSampleState.AllThree,
+                            _ => throw new ArgumentException($"Invalid --kimi '{value}' (expected managed|wallet|legacy|empty|all-three)"),
                         },
                     };
                     break;

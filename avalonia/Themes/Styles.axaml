@@ -34,20 +34,45 @@
     <Setter Property="LineHeight" Value="12" />
     <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
   </Style>
+  <!-- S12-NUM: `.num` is numeric typography only. It is shared by the 30 DIP
+       readouts (primary cards, cache cells, DeepSeek balance) and by the
+       compact 16/600 Weekly value in KimiPane.BuildSecondaryCard, which
+       overrides FontSize/LineHeight locally. Keep LineHeight and Margin out of
+       this style: a layout side effect here leaks into that compact value
+       (review H-1: the -8.5 bottom margin shrank its box and collided with the
+       bar). The 30 DIP readouts opt into `.num-big`; the placeholder uses
+       `.num-placeholder`. -->
   <Style Selector="TextBlock.num">
     <Setter Property="FontSize" Value="30" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LineHeight" Value="31.5" />
     <Setter Property="LetterSpacing" Value="-0.3" />
     <Setter Property="Foreground" Value="{DynamicResource Ink1Brush}" />
   </Style>
   <Style Selector="TextBlock.num.danger">
     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
   </Style>
+  <!-- Opt-in for the 30 DIP readouts: CacheWeekValue / CacheTodayValue
+       (KimiPane.axaml), BalanceTotal (DeepSeekPane.axaml) and the primary-card
+       value built in KimiPane.BuildPrimaryCard. The CSS line-height 1.05
+       (31.5 at 30px) is a line-box primitive; Chromium paints glyph ink outside
+       it, but Avalonia/Skia clips ink at the layout box bottom. With
+       LineHeight=31.5 the 30px baseline sits ~0.9 DIP below that box, slicing
+       the digits' bottom curve/overshoot (S12-NUM). Keep a 40 DIP box for the
+       full Segoe UI line (natural line height ~39.94 DIP) so the ink is never
+       clipped, then cancel the extra 8.5 DIP with a negative bottom margin so
+       the number row still occupies 31.5 DIP and keeps its baseline and
+       following content's offsets. -->
+  <Style Selector="TextBlock.num-big">
+    <Setter Property="LineHeight" Value="40" />
+    <Setter Property="Margin" Value="0,0,0,-8.5" />
+  </Style>
+  <!-- Placeholder: same 40 DIP ink box as `.num-big`; no Margin here because
+       KimiPane.BuildQuota owns the field's 10 top / 11 bottom padding and takes
+       the 8.5 DIP line-box compensation off the bottom margin itself. -->
   <Style Selector="TextBlock.num-placeholder">
     <Setter Property="FontSize" Value="30" />
     <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="LineHeight" Value="31.5" />
+    <Setter Property="LineHeight" Value="40" />
     <Setter Property="LetterSpacing" Value="-0.3" />
     <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}" />
   </Style>

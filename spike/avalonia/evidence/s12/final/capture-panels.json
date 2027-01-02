@@ -1,0 +1,159 @@
+{
+  "schema": "s12-capture/1",
+  "generatedAtUtc": "2027-01-02T11:25:54Z",
+  "worktreeHead": "0411e77ca78fb7be5a5392273a2605b1f0f87116",
+  "exe": "avalonia/bin/Debug/net10.0-windows/QuotaTray.Avalonia.exe",
+  "shots": [
+    {
+      "file": "panel-kimi-light.png",
+      "kind": "kimi",
+      "sample": "managed",
+      "theme": "light",
+      "size": [
+        954,
+        1255
+      ],
+      "sha256": "d673e036b6948c062698bbc0b3cc23144c9ca11436ef6d3c83fce2a911fc73d6",
+      "args": [
+        "--theme",
+        "light",
+        "--source",
+        "sample",
+        "--tab",
+        "kimi",
+        "--kimi",
+        "managed",
+        "--deepseek",
+        "four",
+        "--show",
+        "--no-autohide"
+      ]
+    },
+    {
+      "file": "panel-kimi-dark.png",
+      "kind": "kimi",
+      "sample": "managed",
+      "theme": "dark",
+      "size": [
+        954,
+        1255
+      ],
+      "sha256": "59cd47819f282ea9c9374dc4b6593a69f0966ee5fd1b343fbf3260621310452b",
+      "args": [
+        "--theme",
+        "dark",
+        "--source",
+        "sample",
+        "--tab",
+        "kimi",
+        "--kimi",
+        "managed",
+        "--deepseek",
+        "four",
+        "--show",
+        "--no-autohide"
+      ]
+    },
+    {
+      "file": "panel-kimi-allthree-light.png",
+      "kind": "kimi",
+      "sample": "all-three",
+      "theme": "light",
+      "size": [
+        954,
+        1368
+      ],
+      "sha256": "d9e57728a140a91fb3646ec0decb39543ea59d844a1d90b02c9f64199e71bbb6",
+      "args": [
+        "--theme",
+        "light",
+        "--source",
+        "sample",
+        "--tab",
+        "kimi",
+        "--kimi",
+        "all-three",
+        "--deepseek",
+        "four",
+        "--show",
+        "--no-autohide"
+      ]
+    },
+    {
+      "file": "panel-kimi-allthree-dark.png",
+      "kind": "kimi",
+      "sample": "all-three",
+      "theme": "dark",
+      "size": [
+        954,
+        1368
+      ],
+      "sha256": "e1cf3ba1945f46f06fc9f7a5914394753e4af53f18bb7145ce2a304911b723cc",
+      "args": [
+        "--theme",
+        "dark",
+        "--source",
+        "sample",
+        "--tab",
+        "kimi",
+        "--kimi",
+        "all-three",
+        "--deepseek",
+        "four",
+        "--show",
+        "--no-autohide"
+      ]
+    },
+    {
+      "file": "panel-deepseek-light.png",
+      "kind": "deepseek",
+      "sample": "four",
+      "theme": "light",
+      "size": [
+        954,
+        1352
+      ],
+      "sha256": "8b7b0a7f2ce98b83895d994a40a511acacab34a9825274d10e6955ad96086356",
+      "args": [
+        "--theme",
+        "light",
+        "--source",
+        "sample",
+        "--tab",
+        "deepseek",
+        "--kimi",
+        "managed",
+        "--deepseek",
+        "four",
+        "--show",
+        "--no-autohide"
+      ]
+    },
+    {
+      "file": "panel-deepseek-dark.png",
+      "kind": "deepseek",
+      "sample": "four",
+      "theme": "dark",
+      "size": [
+        954,
+        1352
+      ],
+      "sha256": "d6846d345520bbff0d92eb75ede9757ba3c5976d77a1c1c6a827edcffecd676b",
+      "args": [
+        "--theme",
+        "dark",
+        "--source",
+        "sample",
+        "--tab",
+        "deepseek",
+        "--kimi",
+        "managed",
+        "--deepseek",
+        "four",
+        "--show",
+        "--no-autohide"
+      ]
+    }
+  ],
+  "errors": []
+}
